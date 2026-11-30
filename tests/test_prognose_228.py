@@ -142,7 +142,9 @@ def test_met_een_rustig_vrijdagteam_kiest_de_prognose_de_ruime_grenzen(db):
     _kantine(db, vrijdagteam=True)
     m = voorspelling.maak_prognose(db, dagen=7, nu=NU)["model"]
     assert m["berekening"] in ("ruim", "per_soort")
-    assert m["vergelijking"][m["berekening"]]["mape_model"] < m["vergelijking"]["gewoon"]["mape_model"]
+    gewoon, gekozen = m["vergelijking"]["gewoon"], m["vergelijking"][m["berekening"]]
+    assert gekozen["fout_product"] <= gewoon["fout_product"] - voorspelling.PRODUCT_WINST
+    assert gekozen["mape_model"] <= gewoon["mape_model"] + voorspelling.OMZET_RUIMTE
 
 
 # ---------- De keuze ----------
@@ -160,12 +162,13 @@ def _u(product, omzet):
     return {"fout_product": product, "mape_model": omzet, "mape_naief": 1.0, "aantal": 8, "gemiddeld_model": omzet, "verbetering": 0}
 
 
-def test_de_keuze_neemt_de_eenvoudigste_tenzij_een_andere_in_de_omzet_echt_beter_is(monkeypatch):
-    # _u(per product, omzet). Sinds 2.28.1 telt de omzet; per product mag het hooguit 5 punten slechter.
-    assert _keuze(monkeypatch, [_u(0.93, 0.50), _u(0.95, 0.35), _u(0.95, 0.345)]) == "ruim"  # per soort maar een half punt beter
-    assert _keuze(monkeypatch, [_u(0.93, 0.50), _u(0.95, 0.35), _u(0.96, 0.25)]) == "per_soort"
-    assert _keuze(monkeypatch, [_u(0.40, 0.50), _u(0.50, 0.30), _u(0.60, 0.20)]) == "gewoon"  # per product veel slechter
-    assert _keuze(monkeypatch, [_u(0.40, 0.30), _u(0.20, 0.30), _u(0.10, 0.295)]) == "gewoon"  # in de omzet niet beter
+def test_de_keuze_neemt_de_eenvoudigste_tenzij_een_andere_per_product_echt_beter_is(monkeypatch):
+    # _u(per product, omzet). Sinds 2.28.3 telt de fout per product (minstens 5 punten beter); de omzet mag hooguit 3
+    # punten slechter.
+    assert _keuze(monkeypatch, [_u(0.93, 0.50), _u(0.90, 0.59), _u(0.86, 0.52)]) == "per_soort"  # de echte cijfers van 1 december
+    assert _keuze(monkeypatch, [_u(0.93, 0.50), _u(0.87, 0.51), _u(0.84, 0.50)]) == "ruim"  # per soort maar 3 punten beter dan ruim
+    assert _keuze(monkeypatch, [_u(0.93, 0.50), _u(0.80, 0.55), _u(0.70, 0.60)]) == "gewoon"  # de omzet veel slechter
+    assert _keuze(monkeypatch, [_u(0.93, 0.50), _u(0.90, 0.30), _u(0.89, 0.25)]) == "gewoon"  # per product niet duidelijk beter
     assert _keuze(monkeypatch, [None, None, None]) == "gewoon"  # te weinig tellingen
 
 
@@ -176,7 +179,7 @@ def test_de_prognose_zegt_welke_berekening_ze_gebruikt(db):
     assert set(m["vergelijking"]) == set(basis.BEREKENINGEN)
     assert m["berekening"] != "gewoon"  # bij deze kantine is de woensdag echt veel rustiger
     gewoon, gekozen = m["vergelijking"]["gewoon"], m["vergelijking"][m["berekening"]]
-    assert gekozen["mape_model"] < gewoon["mape_model"]
+    assert gekozen["fout_product"] <= gewoon["fout_product"] - voorspelling.PRODUCT_WINST
     assert gewoon["per_telling"] and set(gewoon["per_telling"]) == set(gekozen["per_telling"])  # dezelfde tellingen
 
 
