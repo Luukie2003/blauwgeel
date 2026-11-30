@@ -6,8 +6,15 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.28.0"
+HUIDIGE_VERSIE = "2.28.1"
 WIJZIGINGEN = [
+    {
+        "versie": "2.28.1",
+        "datum": "1 december 2026",
+        "punten": [
+            "De prognose kiest haar manier van rekenen nu op de fout in de totale omzet, zoals Prognose en verkoop die laat zien, zolang het per product niet duidelijk slechter wordt. Daar staat ook een tabel met de drie manieren naast elkaar, en per telling wat de andere manieren hadden voorspeld.",
+        ],
+    },
     {
         "versie": "2.28.0",
         "datum": "1 december 2026",
@@ -1645,7 +1652,7 @@ MODULES_UITLEG = (
 MODULES = [
     {"naam": "Voorraad & tellen", "versie": "1.20.1", "sinds": "0.1.0", "laatst": "2.28.0",
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
-    {"naam": "Bestellen & prognose", "versie": "1.28.0", "sinds": "0.4.0", "laatst": "2.28.0",
+    {"naam": "Bestellen & prognose", "versie": "1.28.1", "sinds": "0.4.0", "laatst": "2.28.1",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
     {"naam": "Producten & prijzen", "versie": "1.18.2", "sinds": "0.1.0", "laatst": "2.27.0",
      "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie)"},

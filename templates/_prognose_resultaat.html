@@ -142,7 +142,7 @@
         ({{ '%.1f'|format(m.weken_data) }} weken), voor {{ m.aantal_producten_in_model }} producten.
         Zolang er te weinig data is, houdt het systeem de standaard aanname aan en leert het stap voor stap bij.
         {% if m.berekening %}Het rekent nu met <strong>{{ m.berekening_naam }}</strong>: van de drie manieren die het
-        terugtoetst, scoorde die het best (zie <a href="{{ url_for('prognose_terugblik') }}">Prognose en verkoop</a>).{% endif %}
+        terugtoetst, zat die het minst naast in de omzet (zie <a href="{{ url_for('prognose_terugblik') }}">Prognose en verkoop</a>).{% endif %}
     </p>
     {% if m.dagwaarde and m.dagwaarde.rijen %}
     {% set dw = m.dagwaarde %}

@@ -5,13 +5,32 @@
 {% set s = samenvatting %}
 {% if berekening and berekening.vergelijking %}
 {% set v = berekening.vergelijking %}
-<div class="cs-melding cs-melding-info">
-    <span><strong>De prognose rekent met {{ berekening.naam }}.</strong>
-        Ze toetst drie manieren van rekenen op de laatste tellingen terug en neemt de eenvoudigste die het best scoort.
-        Per product zat het er meestal zoveel naast:
-        {% for naam in ['gewoon', 'ruim', 'per_soort'] if naam in v %}{{ v[naam].naam }}: {{ '%.0f'|format(v[naam].fout_product * 100) }}%{% if not loop.last %}; {% endif %}{% endfor %}.
-        Hieronder per telling, met de gekozen manier.</span>
-</div>
+{% set volgorde = ['gewoon', 'ruim', 'per_soort'] %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop">
+        <h2>Drie manieren van rekenen</h2>
+        <span class="cs-zacht">teruggetoetst op de laatste {{ (v.values()|list)[0].aantal }} tellingen</span>
+    </div>
+    <div class="tabel-wrap">
+        <table>
+            <thead><tr><th>Manier</th><th class="cs-getal">Omzet meestal ernaast</th><th class="cs-getal">Per product meestal ernaast</th><th></th></tr></thead>
+            <tbody>
+                {% for naam in volgorde if naam in v %}
+                <tr>
+                    <td>{{ v[naam].naam[:1]|upper }}{{ v[naam].naam[1:] }}</td>
+                    <td class="cs-getal">{{ '%.0f'|format(v[naam].mape_model * 100) }}%</td>
+                    <td class="cs-getal">{{ '%.0f'|format(v[naam].fout_product * 100) }}%</td>
+                    <td>{% if naam == berekening.berekening %}<span class="badge badge-ok">gebruikt</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="cs-paneel-tekst cs-zacht">De prognose neemt de eenvoudigste manier met de kleinste fout in de omzet: een
+        uitgebreidere moet daar minstens 1 procentpunt beter zijn, en mag per product hooguit 5 punten slechter zijn. Per
+        product zit het er altijd verder naast dan in de omzet, vooral bij producten die met grote stappen gaan, zoals
+        fusten. Hieronder per telling wat de gebruikte manier voorspelde, en bij de laatste tellingen ook de andere.</p>
+</section>
 {% endif %}
 {% if s %}
 <div class="statgrid">
@@ -62,6 +81,14 @@
         </div>
         {% endif %}
         {% if p.zonder_geschiedenis > 0.5 %}<p class="tekst-zacht" style="margin:0.3rem 0 0">Plus {{ euro(p.zonder_geschiedenis) }} aan producten die toen nog niet vaak genoeg geteld waren om te voorspellen.</p>{% endif %}
+        {% if berekening and berekening.vergelijking %}
+        {% set iso = p.tot.isoformat() %}
+        {% set anders = [] %}
+        {% for naam in ['gewoon', 'ruim', 'per_soort'] if naam in berekening.vergelijking and naam != berekening.berekening and iso in berekening.vergelijking[naam].per_telling %}
+        {% set _ = anders.append(berekening.vergelijking[naam].naam ~ ' ' ~ euro(berekening.vergelijking[naam].per_telling[iso])) %}
+        {% endfor %}
+        {% if anders %}<p class="tekst-zacht" style="margin:0.4rem 0 0">Voorspeld met de andere manieren: {{ anders|join(' · ') }}.</p>{% endif %}
+        {% endif %}
         <div style="margin-top:0.5rem">{{ wat_wist_het_model(p) }}</div>
         {% if p.pct is not none and p.pct >= 40 and not p.heeft_evenement %}
         {{ iets_bijzonders(p, 'terugblik') }}

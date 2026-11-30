@@ -275,7 +275,8 @@ def _prognose_fit(db, nu):
             "berekening": berekening,
             "berekening_naam": BEREKENING_NAMEN[berekening],
             "vergelijking": {
-                naam: {"naam": BEREKENING_NAMEN[naam], "fout_product": u["fout_product"], "mape_model": u["mape_model"]}
+                naam: {"naam": BEREKENING_NAMEN[naam], "fout_product": u["fout_product"], "mape_model": u["mape_model"],
+                       "aantal": u["aantal"], "per_telling": keuze["per_telling"].get(naam, {})}
                 for naam, u in keuze["uitslag"].items() if u
             },
             "dagwaarde": _dagwaarde(effecten, snelheid, rijen_per_product, soorten),
@@ -1156,11 +1157,16 @@ def week_samenvatting(db, maandag, nu=None, data=None):
 # De prognose kan op drie manieren rekenen (basis.BEREKENINGEN): zoals voor 2.28.0, met de woensdag apart (ruimere
 # grenzen) en daarbovenop met een eigen patroon per soort product. Welke het beste past, verschilt per kantine en kan
 # veranderen. Daarom toetst de prognose ze alle drie terug op de laatste tellingen en neemt ze de eenvoudigste die
-# daar het best scoort: een uitgebreidere moet per product echt beter zijn (KEUZE_MARGE) en de totale omzet niet slechter
-# voorspellen. Het terugtoetsen van een telling verandert daarna niet meer (alleen wat ervoor lag telt), dus elke
+# daar het best scoort. Sinds 2.28.1 telt daarbij de fout in de totale omzet (wat Prognose en verkoop laat zien): een
+# uitgebreidere manier moet daar minstens KEUZE_MARGE beter zijn, en per product hooguit PRODUCT_RUIMTE slechter. Per
+# product alleen kiezen (2.28.0) werkte bij de echte tellingen niet: daar zit elke manier er per product meestal ver naast
+# (rond 93%), vooral door producten die met grote stappen gaan, zoals fusten, en dan zegt een verschil van een paar
+# punten niets. Het terugtoetsen van een telling verandert daarna niet meer (alleen wat ervoor lag telt), dus elke
 # getoetste telling wordt bewaard (_TOETS, ook op schijf): een nieuwe telling kost dan nog maar één toets per berekening.
 
-KEUZE_MARGE = 0.01
+KEUZE_MARGE = 0.01  # in de omzet minstens 1 procentpunt beter
+PRODUCT_RUIMTE = 0.05  # per product hooguit 5 procentpunten slechter
+TOETS_TELLINGEN = 12  # zoveel van de laatste tellingen tellen mee voor de keuze en de nauwkeurigheid
 _LAATSTE_KEUZE = {}  # database -> de laatst gekozen berekening, voor wie het model zelf moet leren (_licht_model)
 _TOETS = {}  # sleutel (zie _toets_effecten) -> de geleerde effecten
 _TOETS_MAX = 800
@@ -1281,18 +1287,21 @@ def _toets_effecten(trein, einde, naam, geheugen):
 
 def _kies_berekening(rijen, nu, map_=None):
     """Toetst de drie berekeningen terug op de laatste tellingen (model.toets_tellingen) en kiest de eenvoudigste die het
-    best scoort. Geeft {"gekozen": naam, "uitslag": {naam: samenvatting (model.vat_toets_samen) of None}}. Zonder genoeg
-    tellingen om terug te toetsen blijft het de berekening van voor 2.28.0."""
+    best scoort, zie hierboven. Geeft {"gekozen": naam, "uitslag": {naam: samenvatting (model.vat_toets_samen) of None},
+    "per_telling": {naam: {einde (iso): voorspelde omzet}}}. Zonder genoeg tellingen om terug te toetsen blijft het de
+    berekening van voor 2.28.0."""
     geheugen = _Toetsgeheugen(map_)
-    uitslag = {naam: vat_toets_samen(toets_tellingen(rijen, nu, geheugen.leer(naam))) for naam in BEREKENINGEN}
+    getoetst = {naam: toets_tellingen(rijen, nu, geheugen.leer(naam), aantal=TOETS_TELLINGEN) for naam in BEREKENINGEN}
     geheugen.bewaar()
+    uitslag = {naam: vat_toets_samen(lijst) for naam, lijst in getoetst.items()}
     gekozen = "gewoon"
     for naam in ("ruim", "per_soort"):
         nieuw, nu_gekozen = uitslag[naam], uitslag[gekozen]
-        if (nieuw and nu_gekozen and nieuw["fout_product"] < nu_gekozen["fout_product"] - KEUZE_MARGE
-                and nieuw["mape_model"] <= nu_gekozen["mape_model"] + KEUZE_MARGE):
+        if (nieuw and nu_gekozen and nieuw["mape_model"] < nu_gekozen["mape_model"] - KEUZE_MARGE
+                and nieuw["fout_product"] <= nu_gekozen["fout_product"] + PRODUCT_RUIMTE):
             gekozen = naam
-    return {"gekozen": gekozen, "uitslag": uitslag}
+    per_telling = {naam: {t["einde"].isoformat(): t["voorspeld"] for t in lijst} for naam, lijst in getoetst.items()}
+    return {"gekozen": gekozen, "uitslag": uitslag, "per_telling": per_telling}
 
 
 # Wat een dag ongeveer oplevert (2.28.0), voor op de prognosepagina: een paar herkenbare dagen in euro's.
