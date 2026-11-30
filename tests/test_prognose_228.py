@@ -15,10 +15,15 @@ WOENSDAG = {"Bier": 3, "Voorgemixte": 0}  # per product op een woensdag (trainin
 ZATERDAG = {"Bier": 20, "Voorgemixte": 25}  # per product op een zaterdag met een thuiswedstrijd
 
 
-def _kantine(db, weken=10, evenement=None):
+VRIJDAG = {"Bier": 2, "Voorgemixte": 1}  # per product op een vrijdag met 18+1 (zie _kantine: vrijdagteam)
+
+
+def _kantine(db, weken=10, evenement=None, vrijdagteam=False):
     """Een kantine die alleen op woensdag (training) en op zaterdag met een thuiswedstrijd open is, met bier dat ook op
-    woensdag een beetje gaat en Bozu (Voorgemixte) dat alleen op zaterdag gaat. Om en om op maandag en donderdag geteld."""
-    db.execute("UPDATE instellingen SET verkoopdagen = '2', verkoopdagen_wedstrijd = '5' WHERE id = 1")
+    woensdag een beetje gaat en Bozu (Voorgemixte) dat alleen op zaterdag gaat. Om en om op maandag en donderdag geteld.
+    vrijdagteam: daarbij om de week een rustige vrijdag met 18+1 (7-tegen-7), zoals bij jullie."""
+    db.execute("UPDATE instellingen SET verkoopdagen = '2', verkoopdagen_wedstrijd = ? WHERE id = 1",
+               ("4,5" if vrijdagteam else "5",))
     pids = {}
     for soort in ("Bier", "Voorgemixte"):
         for i in range(3):
@@ -34,6 +39,9 @@ def _kantine(db, weken=10, evenement=None):
         if w % 2:
             db.execute("INSERT INTO wedstrijden (team, datum, omschrijving, thuis, afgelast) VALUES ('Team B', ?, 'Team B - Y', 1, 0)",
                        (dag.isoformat(),))
+        if vrijdagteam and w % 2 == 0:
+            db.execute("INSERT INTO wedstrijden (team, datum, omschrijving, thuis, afgelast) VALUES ('18+1', ?, '18+1 - Z', 1, 0)",
+                       ((dag - timedelta(days=1)).isoformat(),))
     if evenement:
         db.execute("INSERT INTO evenementen (datum, naam, soort, aangemaakt_op) VALUES (?, ?, 'druk', '2026-08-01 10:00')", evenement)
     momenten, moment = [], EERSTE
@@ -52,6 +60,8 @@ def _kantine(db, weken=10, evenement=None):
                         verkocht += WOENSDAG[soort]
                     elif dag.weekday() == 5:
                         verkocht += ZATERDAG[soort]
+                    elif dag.weekday() == 4 and vrijdagteam and ((dag + timedelta(days=1)) - (EERSTE.date() + timedelta(days=5))).days // 7 % 2 == 0:
+                        verkocht += VRIJDAG[soort]
                     dag += timedelta(days=1)
             db.execute(
                 "INSERT INTO telling_regels (telling_id, product_id, voorraad_voor, geteld_aantal, verkocht, correctie, verkoopprijs) "
@@ -114,6 +124,25 @@ def test_met_de_ruime_grenzen_mag_de_woensdag_rustiger_zijn_dan_een_gewone_dag(d
     ruim, _, _ = model.pas_model_aan(_rijen(db), ruim=True)
     assert gewoon["training"] >= 0.0
     assert ruim["training"] < 0.0
+
+
+def test_met_de_ruime_grenzen_mag_een_team_rustige_thuiswedstrijden_hebben(db):
+    _kantine(db, vrijdagteam=True)
+    sleutel = basis.team_sleutel("18+1")
+    gewoon, _, _ = model.pas_model_aan(_rijen(db))
+    ruim, _, _ = model.pas_model_aan(_rijen(db), ruim=True)
+    assert gewoon[sleutel] >= basis.TEAM_GRENZEN[0]  # de gewone grens: hooguit 30% rustiger
+    assert ruim[sleutel] < -0.5
+    vrijdag = {"open": True, "wedstrijden": 1, "training": False, "teams": (sleutel,)}
+    zaterdag = {"open": True, "wedstrijden": 1, "training": False, "teams": (basis.team_sleutel("Team A"),)}
+    assert basis.dag_drukte(vrijdag, ruim) < 0.5 * basis.dag_drukte(zaterdag, ruim)
+
+
+def test_met_een_rustig_vrijdagteam_kiest_de_prognose_de_ruime_grenzen(db):
+    _kantine(db, vrijdagteam=True)
+    m = voorspelling.maak_prognose(db, dagen=7, nu=NU)["model"]
+    assert m["berekening"] in ("ruim", "per_soort")
+    assert m["vergelijking"][m["berekening"]]["mape_model"] < m["vergelijking"]["gewoon"]["mape_model"]
 
 
 # ---------- De keuze ----------

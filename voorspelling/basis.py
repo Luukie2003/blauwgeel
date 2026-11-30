@@ -69,6 +69,11 @@ def groep_sleutel(groep):
 TEAM_PREFIX = "team:"
 TEAM_ONZEKERHEID = 0.4
 TEAM_GRENZEN = (-0.3, 1.0)
+# Met de ruimere grenzen (2.28.2) mag een team ook rustige thuiswedstrijden hebben: de 7-tegen-7 van 18+1 op vrijdagavond
+# trekt veel minder dan een zaterdag met het tweede. In de gewone grenzen zat 18+1 tegen de ondergrens (-30%), en dan
+# rekenden de manieren met de woensdag apart zo'n vrijdag als een drukke wedstrijddag.
+TEAM_GRENZEN_RUIM = (-2.5, 1.5)
+TEAM_ONZEKERHEID_RUIM = 1.0
 
 
 def team_sleutel(team):
@@ -100,8 +105,8 @@ BEREKENINGEN = {
 }
 BEREKENING_NAMEN = {
     "gewoon": "de berekening van voor 2.28.0",
-    "ruim": "de woensdag apart",
-    "per_soort": "de woensdag apart, per soort product",
+    "ruim": "de woensdag en rustige wedstrijden apart",
+    "per_soort": "de woensdag en rustige wedstrijden apart, per soort product",
 }
 
 
@@ -110,9 +115,9 @@ def aanname(naam):
     return PRIOR.get(naam, 0.0)
 
 
-def onzekerheid(naam):
+def onzekerheid(naam, ruim=False):
     if naam.startswith(TEAM_PREFIX):
-        return TEAM_ONZEKERHEID
+        return TEAM_ONZEKERHEID_RUIM if ruim else TEAM_ONZEKERHEID
     if naam.startswith(SOORT_PREFIX):
         return SOORT_ONZEKERHEID
     return ONZEKERHEID.get(naam, GROEP_ONZEKERHEID)
@@ -122,7 +127,7 @@ def grenzen(naam, ruim=False):
     if ruim and naam in GRENZEN_RUIM:
         return GRENZEN_RUIM[naam]
     if naam.startswith(TEAM_PREFIX):
-        return TEAM_GRENZEN
+        return TEAM_GRENZEN_RUIM if ruim else TEAM_GRENZEN
     if naam.startswith(SOORT_PREFIX):
         return SOORT_GRENZEN[naam.rsplit(":", 1)[1]]
     return GRENZEN.get(naam, GROEP_GRENZEN)

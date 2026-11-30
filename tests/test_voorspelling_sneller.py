@@ -34,3 +34,6 @@ def test_de_ruimere_grenzen_gelden_alleen_als_erom_gevraagd_wordt():
     assert basis.grenzen("training") == basis.GRENZEN["training"]
     assert basis.grenzen("training", ruim=True)[0] < 0
     assert basis.grenzen("wedstrijd", ruim=True) == basis.GRENZEN["wedstrijd"]
+    assert basis.grenzen("team:18+1") == basis.TEAM_GRENZEN
+    assert basis.grenzen("team:18+1", ruim=True)[0] < -1  # een team mag rustige thuiswedstrijden hebben (2.28.2)
+    assert basis.onzekerheid("team:18+1", ruim=True) > basis.onzekerheid("team:18+1")

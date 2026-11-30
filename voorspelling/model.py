@@ -216,11 +216,12 @@ class _Doel:
     effecten. Een product waar het effect niet voorkomt (een team dat in zijn perioden niet speelde) verandert dan niet
     mee en wordt één keer gerekend in plaats van bij elke proefwaarde. De uitkomst is dezelfde als _doelfunctie."""
 
-    def __init__(self, rijen, k, per_soort=False):
+    def __init__(self, rijen, k, per_soort=False, ruim=False):
         per_product = {}
         for r in rijen:
             per_product.setdefault(r["pid"], []).append(r)
         self.k = k
+        self.ruim = ruim  # de ruimere grenzen, en voor een team ook een ruimere onzekerheid (basis.TEAM_ONZEKERHEID_RUIM)
         self.producten = []
         for lijst in per_product.values():
             kolommen = {naam: [r["b"].get(sleutel, 0.0) for r in lijst] for naam, sleutel in _KOLOM.items()}
@@ -266,9 +267,8 @@ class _Doel:
                 totaal += wv * 10.0 if mu <= 1e-9 else vast + w * mu - (wv * log(mu) if v > 0 else 0.0)
         return totaal
 
-    @staticmethod
-    def _straf(effecten, zonder=None):
-        return sum(0.5 * ((effecten[n] - aanname(n)) / onzekerheid(n)) ** 2 for n in effecten if n != zonder)
+    def _straf(self, effecten, zonder=None):
+        return sum(0.5 * ((effecten[n] - aanname(n)) / onzekerheid(n, self.ruim)) ** 2 for n in effecten if n != zonder)
 
     def _sommen(self, p, effecten, zonder=None):
         """Per periode 1 + alle effecten (behalve 'zonder'), nog niet afgekapt op 0."""
@@ -295,7 +295,7 @@ class _Doel:
             else:
                 beweeglijk.append((p, self._sommen(p, effecten, zonder=naam), kolom))
         straf_rest = self._straf(effecten, zonder=naam)
-        aan, onz = aanname(naam), onzekerheid(naam)
+        aan, onz = aanname(naam), onzekerheid(naam, self.ruim)
 
         def score(waarde):
             afwijking = vast
@@ -313,7 +313,7 @@ def _leer_effecten(rijen, k, vrij, ronden=4, ruim=False, per_soort=False):
     beste waarde. 'vrij' bepaalt welke effecten data hebben om van te leren;
     de rest blijft bij de aanname. ruim: met de ruimere grenzen (basis.GRENZEN_RUIM);
     per_soort: met een eigen patroon per soort product (basis.SOORT_PREFIX)."""
-    doel = _Doel(rijen, k, per_soort=per_soort)
+    doel = _Doel(rijen, k, per_soort=per_soort, ruim=ruim)
     effecten = {**PRIOR, **{naam: aanname(naam) for naam in vrij}}
     beste = doel.score(effecten)
     for ronde in range(ronden):

@@ -1188,7 +1188,8 @@ def _instellingen_vingerafdruk():
     from voorspelling import basis
 
     return repr((basis.PRIOR, basis.ONZEKERHEID, basis.GRENZEN, basis.GRENZEN_RUIM, basis.SOORT_GRENZEN,
-                 basis.SOORT_ONZEKERHEID, basis.TEAM_GRENZEN, basis.TEAM_ONZEKERHEID, basis.GROEP_GRENZEN,
+                 basis.SOORT_ONZEKERHEID, basis.TEAM_GRENZEN, basis.TEAM_ONZEKERHEID, basis.TEAM_GRENZEN_RUIM,
+                 basis.TEAM_ONZEKERHEID_RUIM, basis.GROEP_GRENZEN,
                  basis.GROEP_ONZEKERHEID, basis.MODEL_MAX_PRODUCTEN, basis.MIN_RIJEN_PER_PRODUCT, basis.HALVERING_WEKEN))
 
 

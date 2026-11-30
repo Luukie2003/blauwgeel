@@ -6,8 +6,15 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.28.1"
+HUIDIGE_VERSIE = "2.28.2"
 WIJZIGINGEN = [
+    {
+        "versie": "2.28.2",
+        "datum": "1 december 2026",
+        "punten": [
+            "De nieuwe manieren van rekenen mogen nu ook leren dat een team rustige thuiswedstrijden heeft, zoals 18+1 met de 7-tegen-7 op vrijdagavond. Zat die grens vast, dan rekenden ze zo'n vrijdag als een drukke wedstrijddag. Bij Prognose en verkoop zie je of het daarmee beter gaat; alleen dan gebruikt de prognose het.",
+        ],
+    },
     {
         "versie": "2.28.1",
         "datum": "1 december 2026",
@@ -1652,7 +1659,7 @@ MODULES_UITLEG = (
 MODULES = [
     {"naam": "Voorraad & tellen", "versie": "1.20.1", "sinds": "0.1.0", "laatst": "2.28.0",
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
-    {"naam": "Bestellen & prognose", "versie": "1.28.1", "sinds": "0.4.0", "laatst": "2.28.1",
+    {"naam": "Bestellen & prognose", "versie": "1.28.2", "sinds": "0.4.0", "laatst": "2.28.2",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
     {"naam": "Producten & prijzen", "versie": "1.18.2", "sinds": "0.1.0", "laatst": "2.27.0",
      "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie)"},
