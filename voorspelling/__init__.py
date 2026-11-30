@@ -55,6 +55,11 @@ from helpers import TRAININGSDAG, bestel_suggesties, omzet_per_eenheid
 
 from voorspelling.basis import (  # noqa: F401
     aanname,
+    BEREKENING_NAMEN,
+    BEREKENINGEN,
+    dag_drukte,
+    SOORT_PREFIX,
+    soort_sleutel,
     lees_wedstrijddagen,
     blootstelling,
     GROEP_PREFIX,
@@ -104,6 +109,8 @@ from voorspelling.model import (  # noqa: F401
     _snelheden,
     START_OVERSPREIDING,
     terugtoetsen,
+    toets_tellingen,
+    vat_toets_samen,
     _voeg_blootstelling_toe,
     _voorbewerk,
 )
@@ -147,7 +154,7 @@ def _gemeenschappelijke_schommeling(rijen, effecten, snelheid):
     Staat tussen 0,10 en 0,70; zonder genoeg tellingen 0,30."""
     per_telling = {}
     for r in rijen:
-        mu = snelheid.get(r["pid"], 0.0) * drukte(r["b"], effecten) * r["prijs"]
+        mu = snelheid.get(r["pid"], 0.0) * drukte(r["b"], effecten, r.get("soort")) * r["prijs"]
         groep = per_telling.setdefault(r["tid"], [0.0, 0.0, 0, 0.0])
         groep[0] += r["V"] * r["prijs"]
         groep[1] += mu
@@ -203,11 +210,13 @@ def _prognose_fit(db, nu):
 
     kalender = lees_kalender(db, min(r["start"] for r in rijen).date() - timedelta(days=2), nu.date() + timedelta(days=2))
     _voeg_blootstelling_toe(rijen, kalender, nu)
-    effecten, overspreiding, informatie = pas_model_aan(rijen)
+    # Welke berekening (2.28.0): de eenvoudigste die in de terugtoets het best scoort, zie _kies_berekening.
+    keuze = _kies_berekening(rijen, nu, _toets_map(db))
+    berekening = keuze["gekozen"]
+    _LAATSTE_KEUZE[_db_pad(db)] = berekening
+    effecten, overspreiding, informatie = pas_model_aan(rijen, **BEREKENINGEN[berekening])
     snelheid = _snelheden(rijen, effecten)
     sigma_gemeenschappelijk = _gemeenschappelijke_schommeling(rijen, effecten, snelheid)
-
-
 
     rijen_per_product = {}
     for r in rijen:
@@ -241,7 +250,7 @@ def _prognose_fit(db, nu):
             }
         )
     eerste = min(r["start"] for r in rijen)
-    nauwkeurigheid = terugtoetsen(rijen, nu)
+    nauwkeurigheid = keuze["uitslag"][berekening]  # dezelfde terugtoets, met de gekozen berekening
     weken_data = (nu - eerste).total_seconds() / (7 * 86400)
     if len(tellingen) < 15 or weken_data < 8 or nauwkeurigheid is None:
         betrouwbaarheid = "laag"
@@ -251,16 +260,25 @@ def _prognose_fit(db, nu):
         betrouwbaarheid = "redelijk"
     else:
         betrouwbaarheid = "laag"
+    soorten = {pid: lijst[-1].get("soort") or "" for pid, lijst in rijen_per_product.items()}
     return {
         "beschikbaar": True,
         "effecten": effecten,
         "overspreiding": overspreiding,
         "snelheid": snelheid,
+        "soorten": soorten,  # product -> soort (de categorie), voor het patroon per soort
         "sigma_gemeenschappelijk": sigma_gemeenschappelijk,
         "rijen_per_product": rijen_per_product,
         "gewicht_som": gewicht_som,
         "gewicht_blootstelling": gewicht_blootstelling,
         "model": {
+            "berekening": berekening,
+            "berekening_naam": BEREKENING_NAMEN[berekening],
+            "vergelijking": {
+                naam: {"naam": BEREKENING_NAMEN[naam], "fout_product": u["fout_product"], "mape_model": u["mape_model"]}
+                for naam, u in keuze["uitslag"].items() if u
+            },
+            "dagwaarde": _dagwaarde(effecten, snelheid, rijen_per_product, soorten),
             "effecten": effect_lijst,
             "overspreiding": overspreiding,
             "sigma_gemeenschappelijk": sigma_gemeenschappelijk,
@@ -288,6 +306,8 @@ def _prognose_model(db, dagen, nu):
     # --- blootstelling in het voorspelvenster, ook per dag voor het overzicht
     venster = blootstelling(nu, eind, kalender)
     E_h = drukte(venster, effecten)
+    soorten = sorted(set(fit.get("soorten", {}).values()))
+    E_h_soort = {soort: drukte(venster, effecten, soort) for soort in soorten}  # het patroon per soort (2.28.0)
     dagen_overzicht = []
     dag = (nu - timedelta(hours=DAG_BEGIN_UUR)).date()
     while _dag_venster(dag)[0] < eind:
@@ -296,13 +316,7 @@ def _prognose_model(db, dagen, nu):
         if deel > 0.05:
             kenmerken = kalender.get(dag) or _LEGE_DAG
             open_ = kenmerken.get("open", True)
-            m = 1 + effecten["wedstrijd"] * wedstrijd_gewicht(kenmerken["wedstrijden"]) + effecten["training"] * (
-                1.0 if kenmerken["training"] else 0.0
-            ) + effecten["weer"] * (kenmerken["weer"] or 0.0) + effecten["evenement"] * (
-                1.0 if kenmerken.get("evenementen") else 0.0
-            ) + effecten["rustig"] * (1.0 if kenmerken.get("rustig") else 0.0) + _bijstellingen(kenmerken, effecten)
-            if not open_:
-                m = 0.0  # gesloten: er wordt niets verkocht
+            m = dag_drukte(kenmerken, effecten)  # 0 als de kantine dicht is
             dagen_overzicht.append(
                 {
                     "open": open_,
@@ -318,12 +332,13 @@ def _prognose_model(db, dagen, nu):
                     "training": kenmerken["training"],
                     "weer_score": kenmerken["weer"],
                     "drukte": m,
+                    "drukte_soort": {soort: dag_drukte(kenmerken, effecten, soort) for soort in soorten},
                     "weekend": dag.weekday() >= 5,
                 }
             )
         dag += timedelta(days=1)
 
-    return dict(fit, dagen_overzicht=dagen_overzicht, E_h=E_h)
+    return dict(fit, dagen_overzicht=dagen_overzicht, E_h=E_h, E_h_soort=E_h_soort)
 
 
 def _maak_prognose(db, dagen=7, nu=None, serviceniveau=DEKKING_SERVICENIVEAU):
@@ -336,6 +351,7 @@ def _maak_prognose(db, dagen=7, nu=None, serviceniveau=DEKKING_SERVICENIVEAU):
     if not m["beschikbaar"]:
         return dict(m)
     E_h, overspreiding, snelheid = m["E_h"], m["overspreiding"], m["snelheid"]
+    soorten, E_h_soort = m.get("soorten", {}), m.get("E_h_soort", {})
     sigma_gemeenschappelijk = m["sigma_gemeenschappelijk"]
     rijen_per_product, gewicht_som, gewicht_blootstelling = m["rijen_per_product"], m["gewicht_som"], m["gewicht_blootstelling"]
     dagen_overzicht = [dict(d) for d in m["dagen_overzicht"]]  # de omzet per dag hieronder is van deze aanroep
@@ -359,11 +375,13 @@ def _maak_prognose(db, dagen=7, nu=None, serviceniveau=DEKKING_SERVICENIVEAU):
         print(f"[voorspelling] verkoop sinds de telling mislukt: {fout}")
         sinds_telling = {}
     uitkomst, omzet_gem, omzet_toeval = [], 0.0, 0.0
+    gewone_dag_soort = {}  # per soort de omzet op een gewone dag (drukte 1), voor de omzet per dag hieronder
     for pid, snel in snelheid.items():
         product = producten.get(pid)
         if product is None or snel <= 0:
             continue
-        mu = snel * E_h
+        soort = soorten.get(pid, "")
+        mu = snel * E_h_soort.get(soort, E_h)
         # Onzekerheid: gewone toevalsspreiding (Poisson) + de extra schommeling
         # tussen periodes (overspreiding) + onzekerheid over de snelheid zelf.
         rel_snelheid_var = 1.0 / max(snel * gewicht_blootstelling[pid], 1e-9) + overspreiding / max(gewicht_som[pid], 1.0)
@@ -381,6 +399,7 @@ def _maak_prognose(db, dagen=7, nu=None, serviceniveau=DEKKING_SERVICENIVEAU):
         per_dag = mu / dagen if dagen else 0
         opbrengst = omzet_per_eenheid(product)  # een fust, of een fles die per glas gaat: de glazen maal de prijs per glas
         omzet_gem += mu * opbrengst
+        gewone_dag_soort[soort] = gewone_dag_soort.get(soort, 0.0) + snel * opbrengst
         omzet_toeval += (opbrengst ** 2) * mu
         aantal_waarnemingen = len(rijen_per_product[pid])
         uitkomst.append(
@@ -414,10 +433,12 @@ def _maak_prognose(db, dagen=7, nu=None, serviceniveau=DEKKING_SERVICENIVEAU):
         "omzet": omzet_gem,
         "laag": omzet_gem * math.exp(-1.2816 * sigma_ln),
         "hoog": omzet_gem * math.exp(1.2816 * sigma_ln),
-        "gewone_dag": (omzet_gem / E_h) if E_h > 1e-9 else 0.0,
+        "gewone_dag": sum(gewone_dag_soort.values()),
     }
     for d in dagen_overzicht:
-        d["omzet"] = totaal["gewone_dag"] * d["drukte"] * d["deel"]
+        # Per soort de eigen drukte van die dag (2.28.0): op een woensdag telt het bier mee, de Bozu bijna niet.
+        per_soort = d.get("drukte_soort") or {}
+        d["omzet"] = sum(waarde * per_soort.get(soort, d["drukte"]) for soort, waarde in gewone_dag_soort.items()) * d["deel"]
     drukste = max(dagen_overzicht, key=lambda d: d["omzet"], default=None)
 
     return {
@@ -482,7 +503,7 @@ def _licht_model(db, nu):
         return {"beschikbaar": False}
     kalender = lees_kalender(db, min(r["start"] for r in rijen).date() - timedelta(days=2), nu.date() + timedelta(days=2))
     _voeg_blootstelling_toe(rijen, kalender, nu)
-    effecten, overspreiding, _informatie = pas_model_aan(rijen)
+    effecten, overspreiding, _informatie = pas_model_aan(rijen, **BEREKENINGEN[_LAATSTE_KEUZE.get(_db_pad(db), "gewoon")])
     rijen_per_product = {}
     for r in rijen:
         rijen_per_product.setdefault(r["pid"], []).append(r)
@@ -491,6 +512,7 @@ def _licht_model(db, nu):
         "effecten": effecten,
         "overspreiding": overspreiding,
         "snelheid": _snelheden(rijen, effecten),
+        "soorten": {pid: lijst[-1].get("soort") or "" for pid, lijst in rijen_per_product.items()},
         "rijen_per_product": rijen_per_product,
         "gewicht_som": _gewicht_som(rijen_per_product),
         "gewicht_blootstelling": _gewicht_blootstelling(rijen_per_product, effecten),
@@ -506,8 +528,8 @@ def _gewicht_som(rijen_per_product):
 
 def _gewicht_blootstelling(rijen_per_product, effecten):
     return {
-        pid: sum(r["w"] * drukte(r["b"], effecten) for r in lijst if not r["afgekapt"]) or
-        sum(r["w"] * drukte(r["b"], effecten) for r in lijst)
+        pid: sum(r["w"] * drukte(r["b"], effecten, r.get("soort")) for r in lijst if not r["afgekapt"]) or
+        sum(r["w"] * drukte(r["b"], effecten, r.get("soort")) for r in lijst)
         for pid, lijst in rijen_per_product.items()
     }
 
@@ -521,10 +543,11 @@ def verwacht_tussen(db, van, tot, nu=None):
     if not fit["beschikbaar"] or tot <= van:
         return {}
     kalender = lees_kalender(db, van.date() - timedelta(days=1), tot.date() + timedelta(days=1))
-    E_h = drukte(blootstelling(van, tot, kalender), fit["effecten"])
+    venster = blootstelling(van, tot, kalender)
+    soorten = fit.get("soorten", {})
     uit = {}
     for pid, snel in fit["snelheid"].items():
-        mu = snel * E_h
+        mu = snel * drukte(venster, fit["effecten"], soorten.get(pid))
         if mu <= 0:
             continue
         rel = 1.0 / max(snel * fit["gewicht_blootstelling"][pid], 1e-9) + fit["overspreiding"] / max(fit["gewicht_som"][pid], 1.0)
@@ -580,7 +603,7 @@ def verwachte_verkoop_sinds_telling(db, nu=None, alleen_bewaard=False):
             if snel <= 0 or sinds is None or sinds >= nu or len(lijst) < MIN_WAARNEMINGEN_VERWACHTING:
                 continue
             gewicht_som, gewicht_blootstelling = fit["gewicht_som"][pid], fit["gewicht_blootstelling"][pid]
-            mu = snel * drukte(blootstelling(sinds, nu, kalender), effecten)
+            mu = snel * drukte(blootstelling(sinds, nu, kalender), effecten, fit.get("soorten", {}).get(pid))
             rel_snelheid_var = 1.0 / max(snel * gewicht_blootstelling, 1e-9) + overspreiding / max(gewicht_som, 1.0)
             var = mu + (mu ** 2) * (overspreiding + rel_snelheid_var + 0.03 ** 2)
             uitkomst[pid] = {
@@ -631,21 +654,11 @@ def telling_ver_van_verwachting(verwachting, voorraad, geteld):
 # ---------------------------------------------------------------------------
 
 
-def _dagdrukte(dag, kalender, effecten):
+def _dagdrukte(dag, kalender, effecten, soort=None):
     kenmerken = kalender.get(dag) or {
         "wedstrijden": 0, "training": dag.weekday() == TRAININGSDAG, "weer": None, "open": True,
     }
-    if not kenmerken.get("open", True):
-        return 0.0  # gesloten: daar wordt niets verkocht
-    return (
-        1.0
-        + effecten["wedstrijd"] * wedstrijd_gewicht(kenmerken["wedstrijden"])
-        + effecten["training"] * (1.0 if kenmerken["training"] else 0.0)
-        + effecten["weer"] * (kenmerken["weer"] or 0.0)
-        + effecten.get("evenement", 0.0) * (1.0 if kenmerken.get("evenementen") else 0.0)
-        + effecten.get("rustig", 0.0) * (1.0 if kenmerken.get("rustig") else 0.0)
-        + _bijstellingen(kenmerken, effecten)
-    )
+    return dag_drukte(kenmerken, effecten, soort)  # 0 als de kantine dicht is
 
 
 def _verdeling(db, nu=None):
@@ -674,15 +687,22 @@ def _verdeling(db, nu=None):
     )
     # De effecten komen uit de recente tellingen (zoals de prognose); oudere perioden
     # worden daarmee verdeeld.
-    recent = [
-        r for r in rijen if r["einde"] >= nu - timedelta(weeks=MAX_WEKEN_GESCHIEDENIS) and not r.get("eerste")
-    ]
-    _voeg_blootstelling_toe(recent, kalender, nu)
-    effecten = pas_model_aan(recent)[0] if recent else dict(PRIOR)
+    # Liefst de effecten van het bewaarde model (2.28.0): dat is er na het voorverwarmen bijna altijd, en dan hoeft het
+    # model hier niet nog eens geleerd te worden. Anders zelf, met de laatst gekozen berekening.
+    fit = _bewaard_model(db, nu)
+    if fit is not None and fit.get("beschikbaar"):
+        effecten = fit["effecten"]
+    else:
+        recent = [
+            r for r in rijen if r["einde"] >= nu - timedelta(weeks=MAX_WEKEN_GESCHIEDENIS) and not r.get("eerste")
+        ]
+        _voeg_blootstelling_toe(recent, kalender, nu)
+        effecten = (pas_model_aan(recent, **BEREKENINGEN[_LAATSTE_KEUZE.get(_db_pad(db), "gewoon")])[0]
+                    if recent else dict(PRIOR))
 
     gewichten_per_periode = {}
     for r in rijen:
-        sleutel = (r["start"], r["einde"])
+        sleutel = (r["start"], r["einde"], r.get("soort"))
         if sleutel not in gewichten_per_periode:
             gewichten, delen = {}, {}
             dag = (r["start"] - timedelta(hours=DAG_BEGIN_UUR)).date()
@@ -691,8 +711,8 @@ def _verdeling(db, nu=None):
                 deel = (min(r["einde"], d_eind) - max(r["start"], d_begin)).total_seconds() / 86400
                 if deel > 0:
                     delen[dag] = deel
-                    drukte_dag = _dagdrukte(dag, kalender, effecten)
-                    uitkomst["drukte"][dag] = drukte_dag
+                    drukte_dag = _dagdrukte(dag, kalender, effecten, r.get("soort"))
+                    uitkomst["drukte"][dag] = _dagdrukte(dag, kalender, effecten)
                     gewichten[dag] = deel * drukte_dag
                 dag += timedelta(days=1)
             totaal = sum(gewichten.values())
@@ -994,6 +1014,10 @@ def _recent_gebruikt(sleutel):
 def wis_bewaarde_resultaten():
     with _CACHE_SLOT:
         _CACHE.clear()
+    with _TOETS_SLOT:
+        _TOETS.clear()
+        _TOETS_GELADEN.clear()
+    _LAATSTE_KEUZE.clear()
 
 
 @functools.wraps(_maak_prognose)
@@ -1127,6 +1151,185 @@ def week_samenvatting(db, maandag, nu=None, data=None):
 
 
 # ---------------------------------------------------------------------------
+# Welke berekening? (2.28.0)
+# ---------------------------------------------------------------------------
+# De prognose kan op drie manieren rekenen (basis.BEREKENINGEN): zoals voor 2.28.0, met de woensdag apart (ruimere
+# grenzen) en daarbovenop met een eigen patroon per soort product. Welke het beste past, verschilt per kantine en kan
+# veranderen. Daarom toetst de prognose ze alle drie terug op de laatste tellingen en neemt ze de eenvoudigste die
+# daar het best scoort: een uitgebreidere moet per product echt beter zijn (KEUZE_MARGE) en de totale omzet niet slechter
+# voorspellen. Het terugtoetsen van een telling verandert daarna niet meer (alleen wat ervoor lag telt), dus elke
+# getoetste telling wordt bewaard (_TOETS, ook op schijf): een nieuwe telling kost dan nog maar één toets per berekening.
+
+KEUZE_MARGE = 0.01
+_LAATSTE_KEUZE = {}  # database -> de laatst gekozen berekening, voor wie het model zelf moet leren (_licht_model)
+_TOETS = {}  # sleutel (zie _toets_effecten) -> de geleerde effecten
+_TOETS_MAX = 800
+_TOETS_SLOT = threading.Lock()
+_TOETS_GELADEN = set()  # mappen waarvan het bestand al gelezen is
+_TOETS_BESTAND = "terugtoets.toets"
+
+
+def _db_pad(db):
+    return db.execute("PRAGMA database_list").fetchone()[2]
+
+
+def _toets_map(db):
+    pad = _db_pad(db)
+    return Path(pad).parent / "voorspelling_cache" if pad else None
+
+
+def _instellingen_vingerafdruk():
+    from voorspelling import basis
+
+    return repr((basis.PRIOR, basis.ONZEKERHEID, basis.GRENZEN, basis.GRENZEN_RUIM, basis.SOORT_GRENZEN,
+                 basis.SOORT_ONZEKERHEID, basis.TEAM_GRENZEN, basis.TEAM_ONZEKERHEID, basis.GROEP_GRENZEN,
+                 basis.GROEP_ONZEKERHEID, basis.MODEL_MAX_PRODUCTEN, basis.MIN_RIJEN_PER_PRODUCT, basis.HALVERING_WEKEN))
+
+
+def _rij_handtekening(r):
+    b = r["b"]
+    return repr((r["pid"], r["tid"], r["start"], r["einde"], r["V"], r["afgekapt"], r.get("soort"), b["D"], b["M"],
+                 b.get("MD"), b["T"], b["S"], b.get("E"), b.get("R"), sorted((b.get("G") or {}).items())))
+
+
+def _toets_aan():
+    return CACHE_AAN and SCHIJF_AAN
+
+
+def _laad_toetsen(map_):
+    if map_ is None or not _toets_aan() or map_ in _TOETS_GELADEN:
+        return
+    _TOETS_GELADEN.add(map_)
+    try:
+        with open(map_ / _TOETS_BESTAND, "rb") as f:
+            bewaard = pickle.load(f)
+    except FileNotFoundError:
+        return
+    except Exception as fout:  # kapot of onleesbaar: gewoon opnieuw toetsen
+        print(f"[voorspelling] bewaarde terugtoets onleesbaar: {fout}")
+        return
+    with _TOETS_SLOT:
+        for sleutel, effecten in bewaard.items():
+            _TOETS.setdefault(sleutel, effecten)
+
+
+def _bewaar_toetsen(map_):
+    if map_ is None or not _toets_aan():
+        return
+    try:
+        map_.mkdir(exist_ok=True)
+        try:
+            with open(map_ / _TOETS_BESTAND, "rb") as f:
+                samen = pickle.load(f)
+        except Exception:
+            samen = {}
+        with _TOETS_SLOT:
+            samen.update(_TOETS)
+        while len(samen) > _TOETS_MAX:
+            samen.pop(next(iter(samen)))
+        with tempfile.NamedTemporaryFile(dir=map_, suffix=".tmp", delete=False) as f:
+            pickle.dump(samen, f, protocol=pickle.HIGHEST_PROTOCOL)
+            tijdelijk = f.name
+        os.replace(tijdelijk, map_ / _TOETS_BESTAND)
+    except Exception as fout:  # niet kunnen bewaren mag het rekenen nooit laten mislukken
+        print(f"[voorspelling] terugtoets bewaren mislukt: {fout}")
+
+
+class _Toetsgeheugen:
+    """Het bewaren van de terugtoets per telling, voor één keer rekenen (zie _toets_effecten). De handtekening van een rij
+    wordt één keer gemaakt, ook als die rij in tientallen toetsen meedoet."""
+
+    def __init__(self, map_):
+        self.map = map_
+        self.handtekeningen = {}
+        self.nieuw = False
+        _laad_toetsen(map_)
+
+    def handtekening(self, r):
+        h = self.handtekeningen.get(id(r))
+        if h is None:
+            h = self.handtekeningen[id(r)] = _rij_handtekening(r)
+        return h
+
+    def leer(self, naam):
+        return lambda trein, einde: _toets_effecten(trein, einde, naam, self)
+
+    def bewaar(self):
+        if self.nieuw:
+            _bewaar_toetsen(self.map)
+            self.nieuw = False
+
+
+def _toets_effecten(trein, einde, naam, geheugen):
+    """De effecten die de berekening 'naam' leert uit 'trein' (alles van voor de telling die eindigt op 'einde'), zoals
+    toets_tellingen en de terugblik dat vragen. Bewaard: dezelfde gegevens, berekening en code geven dezelfde uitkomst."""
+    h = hashlib.sha1(repr((naam, einde, _CODE_VINGERAFDRUK, _instellingen_vingerafdruk())).encode())
+    for r in trein:
+        h.update(geheugen.handtekening(r).encode())
+    sleutel = h.hexdigest()
+    with _TOETS_SLOT:
+        if sleutel in _TOETS:
+            return dict(_TOETS[sleutel])
+    effecten = pas_model_aan(trein, licht=True, **BEREKENINGEN[naam])[0]
+    with _TOETS_SLOT:
+        _TOETS[sleutel] = effecten
+        while len(_TOETS) > _TOETS_MAX:
+            _TOETS.pop(next(iter(_TOETS)))
+    geheugen.nieuw = True
+    return dict(effecten)
+
+
+def _kies_berekening(rijen, nu, map_=None):
+    """Toetst de drie berekeningen terug op de laatste tellingen (model.toets_tellingen) en kiest de eenvoudigste die het
+    best scoort. Geeft {"gekozen": naam, "uitslag": {naam: samenvatting (model.vat_toets_samen) of None}}. Zonder genoeg
+    tellingen om terug te toetsen blijft het de berekening van voor 2.28.0."""
+    geheugen = _Toetsgeheugen(map_)
+    uitslag = {naam: vat_toets_samen(toets_tellingen(rijen, nu, geheugen.leer(naam))) for naam in BEREKENINGEN}
+    geheugen.bewaar()
+    gekozen = "gewoon"
+    for naam in ("ruim", "per_soort"):
+        nieuw, nu_gekozen = uitslag[naam], uitslag[gekozen]
+        if (nieuw and nu_gekozen and nieuw["fout_product"] < nu_gekozen["fout_product"] - KEUZE_MARGE
+                and nieuw["mape_model"] <= nu_gekozen["mape_model"] + KEUZE_MARGE):
+            gekozen = naam
+    return {"gekozen": gekozen, "uitslag": uitslag}
+
+
+# Wat een dag ongeveer oplevert (2.28.0), voor op de prognosepagina: een paar herkenbare dagen in euro's.
+DAGSOORTEN = (
+    ("Woensdag (training)", {"wedstrijden": 0, "training": True}),
+    ("Zaterdag, 1 wedstrijd", {"wedstrijden": 1, "training": False}),
+    ("Zaterdag, 2 wedstrijden", {"wedstrijden": 2, "training": False}),
+)
+DAGWAARDE_SOORTEN = 6  # zoveel soorten apart, de rest bij elkaar
+
+
+def _dagwaarde(effecten, snelheid, rijen_per_product, soorten):
+    """{"kolommen", "rijen": [{"soort", "waarden"}], "totaal"}: per soort product wat een dag uit DAGSOORTEN ongeveer
+    oplevert (zonder het weer of een bepaald team), met de prijzen van de laatste telling."""
+    prijs = {pid: max(lijst, key=lambda r: r["einde"])["prijs"] for pid, lijst in rijen_per_product.items() if lijst}
+    per_soort = {}
+    for pid, snel in snelheid.items():
+        waarde = snel * prijs.get(pid, 0.0)
+        if waarde <= 0:
+            continue
+        soort = soorten.get(pid) or ""
+        rij = per_soort.setdefault(soort or "Overig", [0.0] * len(DAGSOORTEN))
+        for i, (_label, kenmerken) in enumerate(DAGSOORTEN):
+            rij[i] += waarde * dag_drukte(dict(kenmerken, open=True), effecten, soort)
+    geordend = sorted(per_soort.items(), key=lambda x: -sum(x[1]))
+    rijen = [{"soort": soort, "waarden": waarden} for soort, waarden in geordend[:DAGWAARDE_SOORTEN]]
+    if len(geordend) > DAGWAARDE_SOORTEN:
+        rest = [sum(waarden[i] for _, waarden in geordend[DAGWAARDE_SOORTEN:]) for i in range(len(DAGSOORTEN))]
+        rijen.append({"soort": "De rest", "waarden": rest})
+    return {
+        "kolommen": [label for label, _ in DAGSOORTEN],
+        "rijen": rijen,
+        "totaal": [sum(r["waarden"][i] for r in rijen) for i in range(len(DAGSOORTEN))],
+    }
+
+
+# ---------------------------------------------------------------------------
 # Terugblik: wat voorspelde het model per telling, en wat werd er verkocht?
 # ---------------------------------------------------------------------------
 
@@ -1134,59 +1337,160 @@ TERUGBLIK_MIN_EERDERE_TELLINGEN = 2  # met minder geschiedenis valt er nog niets
 TERUGBLIK_PRODUCTEN = 6  # per telling de producten waar het het verst naast zat
 
 
-def _terugblik(db, nu):
-    rijen, tellingen = lees_rijen(db, nu)
+def _team_kort(namen):
+    """{team_sleutel: korte naam}: zonder het stuk dat alle teams gemeen hebben ('Blauw Geel'15 2' wordt '2')."""
+    if not namen:
+        return {}
+    gemeen = os.path.commonprefix(list(namen.values()))
+    gemeen = gemeen[: gemeen.rfind(" ") + 1] if " " in gemeen else ""
+    return {sleutel: (naam[len(gemeen):] or naam) for sleutel, naam in namen.items()}
+
+
+def _periode_dagen(van, tot, kalender, teams, evenementen):
+    """Wat het model van de dagen in een periode wist (2.28.0): [{"datum", "label", "open", "wat": [teksten]}] voor de
+    dagen die open waren of waarop iets was. teams: {team_sleutel: korte naam}; evenementen: zie basis.lees_evenementen."""
+    dagen = []
+    dag = (van - timedelta(hours=DAG_BEGIN_UUR)).date()
+    while _dag_venster(dag)[0] < tot:
+        k = kalender.get(dag) or _LEGE_DAG
+        wat = []
+        if k["wedstrijden"]:
+            namen = ", ".join(teams.get(t, t[len(TEAM_PREFIX):]) for t in k.get("teams", ()))
+            wat.append(f"{k['wedstrijden']} thuiswedstrijd{'en' if k['wedstrijden'] > 1 else ''}" + (f" ({namen})" if namen else ""))
+        if k.get("training") and k.get("open", True):
+            wat.append("training")
+        for naam, soort, _groep in evenementen.get(dag.isoformat(), []):
+            wat.append(f"{naam} ({'rustig' if soort == 'rustig' else 'evenement'})")
+        open_ = k.get("open", True)
+        if open_ and k.get("weer") == 1:
+            wat.append("mooi weer")
+        elif open_ and k.get("weer") == -1:
+            wat.append("regen")
+        if open_ or wat:
+            dagen.append({"datum": dag, "label": f"{_WEEKDAG_KORT[dag.weekday()]} {dag.day}-{dag.month}", "open": open_,
+                          "wat": wat})
+        dag += timedelta(days=1)
+    return dagen
+
+
+def _toets_perioden(db, rijen, kalender, nu, berekening, alleen_laatste=False):
+    """Per telling (oudste eerst) wat de berekening voor die periode voorspelde met alleen de tellingen van daarvoor,
+    en wat er werkelijk verkocht is (zie terugblik). alleen_laatste: alleen de nieuwste telling (het overzicht)."""
+    namen = {r["id"]: (r["naam"], r["eenheid"]) for r in db.execute("SELECT id, naam, eenheid FROM producten").fetchall()}
+    teams = _team_kort(_team_namen(db))
+    geheugen = _Toetsgeheugen(_toets_map(db))
+    leer = geheugen.leer(berekening)
+    tellingen = sorted({(r["einde"], r["tid"]) for r in rijen})
+    uitkomst = []
+    try:
+        for nummer, (einde, tid) in enumerate(tellingen):
+            if nummer < TERUGBLIK_MIN_EERDERE_TELLINGEN or (alleen_laatste and nummer != len(tellingen) - 1):
+                continue
+            trein = [r for r in rijen if r["einde"] < einde]
+            for r in trein:
+                r["w"] = _gewicht(r["einde"], einde)
+            toets = [r for r in rijen if r["tid"] == tid]
+            effecten = leer(trein, einde)
+            snelheid = _snelheden(trein, effecten)
+            producten = []
+            for r in toets:
+                if r["pid"] not in snelheid:
+                    continue
+                naam, eenheid = namen.get(r["pid"], ("?", ""))
+                producten.append(
+                    {"naam": naam, "eenheid": eenheid, "prijs": r["prijs"], "verkocht": r["V"],
+                     "verwacht": snelheid[r["pid"]] * drukte(r["b"], effecten, r.get("soort")), "uitverkocht": r["afgekapt"]}
+                )
+            voorspeld = sum(p["verwacht"] * p["prijs"] for p in producten)
+            werkelijk = sum(p["verkocht"] * p["prijs"] for p in producten)
+            if voorspeld <= 0 and werkelijk <= 0:
+                continue
+            starts = [r["start"] for r in toets]
+            van = max(set(starts), key=starts.count)  # meestal de telling ervoor
+            producten.sort(key=lambda p: -abs(p["verkocht"] - p["verwacht"]) * max(p["prijs"], 0.01))
+            uitkomst.append(
+                {
+                    "van": van,
+                    "tot": einde,
+                    "voorspeld": voorspeld,
+                    "werkelijk": werkelijk,
+                    "verschil": werkelijk - voorspeld,
+                    "pct": (werkelijk - voorspeld) / voorspeld * 100 if voorspeld > 0 else None,
+                    "zonder_geschiedenis": sum(r["V"] * r["prijs"] for r in toets if r["pid"] not in snelheid),
+                    "producten": producten[:TERUGBLIK_PRODUCTEN],
+                    "dagen": _periode_dagen(van, einde, kalender, teams, evenementen := lees_evenementen(db, van.date(), einde.date())),
+                    "heeft_evenement": bool(evenementen),  # dan vraagt 'Was er iets bijzonders?' het niet nog eens
+                    "keuzedagen": [
+                        {"iso": d.isoformat(), "label": f"{_WEEKDAG[d.weekday()]} {d.day}-{d.month}"}
+                        for d in (van.date() + timedelta(days=i) for i in range((einde.date() - van.date()).days + 1))
+                    ],
+                }
+            )
+    finally:
+        for r in rijen:
+            r["w"] = _gewicht(r["einde"], nu)  # gewichten terugzetten
+        geheugen.bewaar()
+    return uitkomst
+
+
+def _terugblik_basis(db, nu):
+    """(rijen, kalender, het bewaarde model) voor de terugblik, of None zonder tellingen of model."""
+    rijen, _tellingen = lees_rijen(db, nu)
     if not rijen:
-        return []
+        return None
     kalender = lees_kalender(
         db, min(r["start"] for r in rijen).date() - timedelta(days=2), nu.date() + timedelta(days=1)
     )
     _voeg_blootstelling_toe(rijen, kalender, nu)
-    namen = {r["id"]: (r["naam"], r["eenheid"]) for r in db.execute("SELECT id, naam, eenheid FROM producten").fetchall()}
-    uitkomst = []
-    for nummer, (einde, tid) in enumerate(sorted({(r["einde"], r["tid"]) for r in rijen})):
-        trein = [dict(r, w=_gewicht(r["einde"], einde)) for r in rijen if r["einde"] < einde]
-        toets = [r for r in rijen if r["tid"] == tid]
-        if nummer < TERUGBLIK_MIN_EERDERE_TELLINGEN:
-            continue
-        effecten, _, _ = pas_model_aan(trein, licht=True)
-        snelheid = _snelheden(trein, effecten)
-        producten = []
-        for r in toets:
-            if r["pid"] not in snelheid:
-                continue
-            naam, eenheid = namen.get(r["pid"], ("?", ""))
-            producten.append(
-                {"naam": naam, "eenheid": eenheid, "prijs": r["prijs"], "verkocht": r["V"],
-                 "verwacht": snelheid[r["pid"]] * drukte(r["b"], effecten), "uitverkocht": r["afgekapt"]}
-            )
-        voorspeld = sum(p["verwacht"] * p["prijs"] for p in producten)
-        werkelijk = sum(p["verkocht"] * p["prijs"] for p in producten)
-        if voorspeld <= 0 and werkelijk <= 0:
-            continue
-        starts = [r["start"] for r in toets]
-        producten.sort(key=lambda p: -abs(p["verkocht"] - p["verwacht"]) * max(p["prijs"], 0.01))
-        uitkomst.append(
-            {
-                "van": max(set(starts), key=starts.count),  # meestal de telling ervoor
-                "tot": einde,
-                "voorspeld": voorspeld,
-                "werkelijk": werkelijk,
-                "verschil": werkelijk - voorspeld,
-                "pct": (werkelijk - voorspeld) / voorspeld * 100 if voorspeld > 0 else None,
-                "zonder_geschiedenis": sum(r["V"] * r["prijs"] for r in toets if r["pid"] not in snelheid),
-                "producten": producten[:TERUGBLIK_PRODUCTEN],
-            }
-        )
-    return list(reversed(uitkomst))
+    fit = _bewaard(db, "prognose-fit", nu, (), lambda: _prognose_fit(db, nu), model_vingerafdruk, tijdvak="altijd")
+    if not fit.get("beschikbaar"):
+        return None
+    return rijen, kalender, fit
+
+
+def _terugblik(db, nu):
+    basis = _terugblik_basis(db, nu)
+    if basis is None:
+        return []
+    rijen, kalender, fit = basis
+    return list(reversed(_toets_perioden(db, rijen, kalender, nu, fit["model"].get("berekening", "gewoon"))))
 
 
 def terugblik(db, nu=None):
     """Per telling (nieuwste eerst): welke omzet het model voor die periode voorspelde met alleen de tellingen van
-    daarvoor, en wat er werkelijk verkocht is, met de producten waar het het verst naast zat. Zo zie je hoe goed de
-    prognose is. Wordt bewaard tot de telgeschiedenis verandert (zie historie_vingerafdruk)."""
+    daarvoor, en wat er werkelijk verkocht is, met de producten waar het het verst naast zat en wat het model van de
+    dagen wist (wedstrijden, training, evenementen, het weer). Zo zie je hoe goed de prognose is. Rekent met de
+    berekening die de prognose gekozen heeft (zie _kies_berekening). Wordt bewaard tot de telgeschiedenis verandert (zie
+    historie_vingerafdruk); de toets per telling blijft ook daarna bewaard (_TOETS)."""
     nu = nu or datetime.now()
     return _bewaard(db, "terugblik", nu, (), lambda: _terugblik(db, nu), historie_vingerafdruk, tijdvak="dag")
+
+
+def _laatste_periode(db, nu):
+    basis = _terugblik_basis(db, nu)
+    if basis is None:
+        return None
+    rijen, kalender, fit = basis
+    perioden = _toets_perioden(db, rijen, kalender, nu, fit["model"].get("berekening", "gewoon"), alleen_laatste=True)
+    return perioden[0] if perioden else None
+
+
+def laatste_periode(db, nu=None):
+    """Hoe de periode tot de laatste telling ging, voor het overzicht (2.28.0): zoals één telling van terugblik(), of None
+    (te weinig tellingen). Alleen de nieuwste telling toetsen kost na de eerste keer bijna niets (_TOETS)."""
+    nu = nu or datetime.now()
+    return _bewaard(db, "laatste-periode", nu, (), lambda: _laatste_periode(db, nu), historie_vingerafdruk, tijdvak="dag")
+
+
+def berekening_uitleg(db, nu=None):
+    """Welke berekening de prognose gebruikt en hoe de drie het in de terugtoets deden (voor de terugblik), of None.
+    Rekent het model zo nodig uit, dus alleen voor iets dat na het laden komt."""
+    nu = nu or datetime.now()
+    fit = _bewaard(db, "prognose-fit", nu, (), lambda: _prognose_fit(db, nu), model_vingerafdruk, tijdvak="altijd")
+    if not fit.get("beschikbaar"):
+        return None
+    m = fit["model"]
+    return {"berekening": m.get("berekening"), "naam": m.get("berekening_naam"), "vergelijking": m.get("vergelijking", {})}
 
 
 def vat_terugblik_samen(perioden):

@@ -110,6 +110,8 @@ GEBRUIK_NIET_LOGGEN = {
     # De webpagina in een dia (1.81.0): een onderdeel van het scherm, geen eigen bezoek.
     "kiosk_webpagina_scherm",
     "kiosk_webpagina_voorbeeld",
+    # Het plaatje op de tegel van een dia bij Dia's: een stukje van die pagina, geen eigen bezoek (2.28.0).
+    "kiosk_dia_miniatuur",
     # Een barcode opzoeken vanuit de app op de handterminal (JSON): geen paginabezoek.
     "api_barcode",
     # Het blok 'Verkoop en verwachting' van de productpagina (apart opgehaald).
@@ -137,6 +139,7 @@ GEBRUIK_NIET_LOGGEN = {
     # voorverwarmen van het voorspelmodel: dat is geen bezoek aan een pagina.
     "dashboard_omzettrend",
     "dashboard_wedstrijddag",
+    "dashboard_terugkoppeling",
     "tellingen_cijfers",
     "telling_regels",
     "bestellijst_voorspeld",
@@ -419,6 +422,7 @@ SECTIE_ENDPOINTS = {
         "bestellijst_stand",
         "besteloverzicht_pagina",
         "dashboard_wedstrijddag",
+        "dashboard_terugkoppeling",
         "prognose_pagina",
         "prognose_resultaat",
         "voorspelling_opwarmen",

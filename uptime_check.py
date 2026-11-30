@@ -34,12 +34,15 @@ CONTROLE_URL = "https://www.kantineblauwgeel.nl/login"
 TIMEOUT_SECONDEN = 30
 POGINGEN = 3
 PAUZE_SECONDEN = 60
+USER_AGENT = "KantineBlauwGeel bereikbaarheid (uptime-controle)"
 
 
 def site_bereikbaar():
     """Eén poging: (bereikbaar, foutmelding)."""
     try:
-        with urllib.request.urlopen(CONTROLE_URL, timeout=TIMEOUT_SECONDEN) as response:
+        # Met een eigen naam, zodat de gebruiksstatistieken dit niet als een bezoek aan de inlogpagina tellen (2.28.0).
+        verzoek = urllib.request.Request(CONTROLE_URL, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(verzoek, timeout=TIMEOUT_SECONDEN) as response:
             if response.status == 200:
                 return True, None
             return False, f"HTTP-status {response.status}"

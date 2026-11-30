@@ -15,7 +15,7 @@
         {% if tekorten or onder_minimum %}
         <p style="margin:0 0 0.4rem">
             <strong>{% if dringend %}Bestel nu: {% endif %}</strong>
-            {% if onder_minimum %}{{ onder_minimum }} {{ 'product zit' if onder_minimum == 1 else 'producten zitten' }} onder het minimum.{% endif %}
+            {% if onder_minimum %}{{ onder_minimum }} {{ 'product zit' if onder_minimum == 1 else 'producten zitten' }} onder het minimum en {{ 'is' if onder_minimum == 1 else 'zijn' }} nog niet besteld.{% endif %}
             {% if aantal_tekorten %}{{ aantal_tekorten }} {{ 'product kan' if aantal_tekorten == 1 else 'producten kunnen' }} opraken voor de volgende levering:{% endif %}
         </p>
         {% if tekorten %}

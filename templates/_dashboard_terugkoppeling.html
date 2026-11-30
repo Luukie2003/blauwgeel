@@ -1,0 +1,24 @@
+{# Na een telling (2.28.0, zie dashboard_terugkoppeling in routes/dashboard.py): hoe de prognose het deed in de periode tot
+   die telling, en bij een grote misser 'Was er iets bijzonders?'. #}
+{% from '_iets_bijzonders.html' import iets_bijzonders, wat_wist_het_model with context %}
+{% macro euro(x) %}&euro; {{ '{:,.0f}'.format(x).replace(',', '.') }}{% endmacro %}
+{% set afwijking = p.pct %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop">
+        <h2>Na de telling van {{ p.tot.day }}-{{ p.tot.month }}</h2>
+        <span class="cs-zacht">Hoe de prognose het deed sinds {{ p.van.day }}-{{ p.van.month }}</span>
+    </div>
+    <div class="cs-paneel-tekst">
+        <p style="margin:0 0 0.4rem">Voorspeld {{ euro(p.voorspeld) }}, verkocht <strong>{{ euro(p.werkelijk) }}</strong>
+            <span class="badge {{ 'badge-ok' if afwijking|abs <= 15 else 'badge-neutraal' if afwijking|abs <= 40 else 'badge-laag' }}">{{ '%+.0f'|format(afwijking) }}%</span>{% if afwijking|abs <= 15 %}: dat klopte aardig.{% endif %}</p>
+        {{ wat_wist_het_model(p) }}
+        {% if afwijking >= 40 and not p.heeft_evenement %}
+        {{ iets_bijzonders(p, 'overzicht') }}
+        {% elif afwijking <= -40 %}
+        <p style="margin:0.4rem 0">Er is veel minder verkocht dan verwacht. Ging een wedstrijd niet door, of was de kantine een
+            dag dicht? Zet dat bij <a href="{{ url_for('prognose_pagina') }}#verkoopdagen">Prognose, Verkoopdagen</a>, dan rekent
+            de prognose daar voortaan mee.</p>
+        {% endif %}
+        <a href="{{ url_for('prognose_terugblik') }}" class="btn btn-rand btn-klein">Alle tellingen</a>
+    </div>
+</section>

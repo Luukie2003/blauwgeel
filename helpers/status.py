@@ -13,13 +13,18 @@ from productkaart import KEUKEN_CATEGORIE
 _WEEKDAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
 
 
-def _onder_minimum(db):
+# De producten die in een open bestelling staan (besteld, nog niet binnen).
+BESTELD_SQL = """SELECT br.product_id FROM bestelregels br JOIN bestellingen b ON b.id = br.bestelling_id
+                 WHERE b.status = 'besteld'"""
+
+
+def _onder_minimum(db, zonder_besteld=False):
     """Hoeveel producten onder hun minimum zitten, voor de bestellijst: zonder de keuken (die zet het op de
-    boodschappenlijst, zie keukenbeheer)."""
-    return db.execute(
-        "SELECT COUNT(*) AS n FROM producten WHERE actief = 1 AND voorraad < min_voorraad AND categorie != ?",
-        (KEUKEN_CATEGORIE,),
-    ).fetchone()["n"]
+    boodschappenlijst, zie keukenbeheer). zonder_besteld: alleen wat nog niet in een open bestelling staat (2.28.0)."""
+    sql = "SELECT COUNT(*) AS n FROM producten WHERE actief = 1 AND voorraad < min_voorraad AND categorie != ?"
+    if zonder_besteld:
+        sql += f" AND id NOT IN ({BESTELD_SQL})"
+    return db.execute(sql, (KEUKEN_CATEGORIE,)).fetchone()["n"]
 
 
 def bereken_laatste_telling_status(db):
@@ -180,12 +185,13 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
         bestelling = bereken_bestelling_status(db)
         if bestelling["status"] == "oranje":
             taken.append(_taak("Bestelling inboeken", "Er staat een bestelling open: boek 'm in zodra de levering binnen is", "bestellijst"))
-        laag = _onder_minimum(db)
+        # Alleen wat nog niet besteld is (2.28.0): wat al in de open bestelling staat, hoeft niet nog eens.
+        laag = _onder_minimum(db, zonder_besteld=True)
         if laag:
             taken.append(
                 _taak(
                     f"{laag} {'product' if laag == 1 else 'producten'} onder het minimum",
-                    "Kijk of er besteld moet worden",
+                    "Nog niet besteld: kijk of er besteld moet worden",
                     "bestellijst",
                     urgent=laag >= 5,
                 )

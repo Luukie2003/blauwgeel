@@ -1,0 +1,36 @@
+{# 'Was er iets bijzonders?' (2.28.0): na een periode waarin veel meer verkocht is dan voorspeld, met één klik een evenement
+   op die dag zetten, zodat de prognose ervan leert. Op het overzicht (dashboard_terugkoppeling) en bij Prognose en verkoop.
+   p: een periode uit voorspelling.terugblik / laatste_periode; terug: 'overzicht' of 'terugblik'. #}
+{% macro iets_bijzonders(p, terug) %}
+<form method="post" action="{{ url_for('prognose_evenement_toevoegen') }}" class="cs-iets-bijzonders">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="terug" value="{{ terug }}">
+    <input type="hidden" name="soort" value="druk">
+    <p><strong>Was er iets bijzonders?</strong> Er is veel meer verkocht dan verwacht. Was er een feest, een toernooi of
+        verhuur? Zet het erbij, dan rekent de prognose daar voortaan mee. Een thuiswedstrijd die niet in de agenda stond, zet
+        je bij <a href="{{ url_for('wedstrijden_overzicht') }}">Wedstrijden</a>.</p>
+    <div class="cs-iets-velden">
+        {% set ns = namespace(gekozen=false) %}
+        <label>Welke dag
+            <select name="datum">
+                {% for d in p.keuzedagen %}
+                <option value="{{ d.iso }}"{% if not ns.gekozen and d.label.startswith('zaterdag') %} selected{% set ns.gekozen = true %}{% endif %}>{{ d.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Wat was er?
+            <input type="text" name="naam" maxlength="80" required placeholder="Bijvoorbeeld: Jeugdtoernooi">
+        </label>
+        <button type="submit" class="btn btn-geel btn-klein">Erbij zetten</button>
+    </div>
+</form>
+{% endmacro %}
+
+{# Wat de prognose van de dagen in een periode wist: 'wo 19-11 training · za 22-11 2 thuiswedstrijden (2, O23-1)'. #}
+{% macro wat_wist_het_model(p) %}
+{% if p.dagen %}
+<p class="cs-zacht cs-wist">Wat de prognose wist:
+    {% for d in p.dagen %}<span class="cs-wist-dag">{{ d.label }}{% if d.wat %} {{ d.wat|join(', ') }}{% endif %}{% if not d.open %} (dicht){% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}
+</p>
+{% endif %}
+{% endmacro %}

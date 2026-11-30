@@ -9,8 +9,8 @@ import re
 TRAAG_MS = 3000  # langzamer dan dit wordt ook bewaard als het geen paginabezoek is (zie trage_verzoeken)
 
 _BOT = re.compile(
-    r"bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python-requests|httpx|go-http|java/|headless|"
-    r"monitor|uptime|scan",
+    r"bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python-requests|python-urllib|httpx|go-http|java/|"
+    r"headless|monitor|uptime|scan",
     re.IGNORECASE,
 )
 

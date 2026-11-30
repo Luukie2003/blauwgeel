@@ -15,6 +15,7 @@ from helpers import bereken_komende_thuiswedstrijden, now_str
 from helpers.tijd import vandaag_amsterdam
 from voorspelling import (
     _WEEKDAG,
+    berekening_uitleg,
     dag_is_open,
     lees_verkoopdagen,
     lees_wedstrijddagen,
@@ -294,7 +295,9 @@ def register_routes(app):
             + (f", bij {groep}." if groep else "."),
             "success",
         )
-        return redirect(url_for("prognose_pagina") + "#evenementen")
+        # Vanuit 'Was er iets bijzonders?' (2.28.0) terug naar het overzicht of naar Prognose en verkoop.
+        terug = {"overzicht": url_for("dashboard"), "terugblik": url_for("prognose_terugblik")}.get(request.form.get("terug"))
+        return redirect(terug or url_for("prognose_pagina") + "#evenementen")
 
     @app.route("/prognose/evenement/<int:evenement_id>/verwijderen", methods=["POST"])
     def prognose_evenement_verwijderen(evenement_id):
@@ -312,8 +315,10 @@ def register_routes(app):
 
     @app.route("/prognose/terugblik/resultaat")
     def prognose_terugblik_resultaat():
-        perioden = terugblik(get_db())
-        return render_template("_prognose_terugblik.html", perioden=perioden, samenvatting=vat_terugblik_samen(perioden))
+        db = get_db()
+        perioden = terugblik(db)
+        return render_template("_prognose_terugblik.html", perioden=perioden, samenvatting=vat_terugblik_samen(perioden),
+                               berekening=berekening_uitleg(db) if perioden else None)
 
     def _stop_periode():
         perioden = sluitperiode.perioden(get_db(), vandaag_amsterdam())

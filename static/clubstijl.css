@@ -646,3 +646,15 @@ main.cs-ingang-inhoud { display: flex; flex-direction: column; align-items: cent
 .cs-rapportlijst strong { display: block; font-weight: 600; }
 .cs-rapportlijst small { display: block; margin-top: 0.1rem; color: var(--tekst-zacht); font-size: 0.86rem; }
 @media (max-width: 600px) { .cs-rapporten { grid-template-columns: 1fr; } }
+
+/* 'Was er iets bijzonders?' en wat de prognose wist (2.28.0, templates/_iets_bijzonders.html). */
+.cs-iets-bijzonders { margin: 0.6rem 0; padding: 0.75rem 0.9rem; border-left: 4px solid var(--geel); background: #fdf8e1; border-radius: 0 var(--radius) var(--radius) 0; }
+.cs-iets-bijzonders p { margin: 0 0 0.55rem; }
+.cs-iets-velden { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: flex-end; }
+.cs-iets-velden label { display: grid; gap: 0.2rem; font-size: 0.86rem; font-weight: 600; }
+.cs-iets-velden input[type=text] { min-width: 14rem; }
+.cs-wist { margin: 0 0 0.4rem; font-size: 0.88rem; }
+.cs-wist-dag { white-space: nowrap; }
+.cs-dagwaarde td { white-space: nowrap; }
+.cs-dagwaarde th { white-space: normal; }
+.cs-melding.cs-melding-info { border-left-color: var(--geel); }

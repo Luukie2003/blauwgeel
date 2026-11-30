@@ -16,6 +16,8 @@ from voorspelling.basis import (
     MODEL_MAX_PRODUCTEN,
     onzekerheid,
     PRIOR,
+    SOORT_EFFECTEN,
+    soort_sleutel,
     TEAM_PREFIX,
     TERUGTOETS_START,
 )
@@ -48,9 +50,10 @@ def lees_rijen(db, nu, weken=MAX_WEKEN_GESCHIEDENIS, eerste_meenemen=False):
     datum_van = {t["id"]: _parse(t["datum"]) for t in tellingen}
     positie = {t["id"]: i for i, t in enumerate(tellingen)}
     regels = db.execute(
-        f"""SELECT telling_id, product_id, verkocht, geteld_aantal, verkoopprijs
-            FROM telling_regels
-            WHERE telling_id IN ({",".join("?" * len(datum_van))})""",
+        f"""SELECT tr.telling_id, tr.product_id, tr.verkocht, tr.geteld_aantal, tr.verkoopprijs,
+                   COALESCE(p.categorie, '') AS soort
+            FROM telling_regels tr LEFT JOIN producten p ON p.id = tr.product_id
+            WHERE tr.telling_id IN ({",".join("?" * len(datum_van))})""",
         list(datum_van),
     ).fetchall()
     per_product = {}
@@ -78,6 +81,7 @@ def lees_rijen(db, nu, weken=MAX_WEKEN_GESCHIEDENIS, eerste_meenemen=False):
                             "V": max(0, eerste["verkocht"]),
                             "afgekapt": eerste["geteld_aantal"] <= 0,
                             "prijs": eerste["verkoopprijs"] or 0.0,
+                            "soort": eerste["soort"],
                             "eerste": True,
                         }
                     )
@@ -94,6 +98,7 @@ def lees_rijen(db, nu, weken=MAX_WEKEN_GESCHIEDENIS, eerste_meenemen=False):
                     "V": max(0, huidige["verkocht"]),
                     "afgekapt": huidige["geteld_aantal"] <= 0 and huidige["verkocht"] > 0,
                     "prijs": huidige["verkoopprijs"] or 0.0,
+                    "soort": huidige["soort"],  # de categorie, voor het patroon per soort (2.28.0)
                 }
             )
     return rijen, tellingen
@@ -138,7 +143,7 @@ def _snelheden(rijen, effecten):
     for pid, lijst in per_product.items():
         goed = [r for r in lijst if not r["afgekapt"]] or lijst
         teller = sum(r["w"] * r["V"] for r in goed)
-        noemer = sum(r["w"] * drukte(r["b"], effecten) for r in goed)
+        noemer = sum(r["w"] * drukte(r["b"], effecten, r.get("soort")) for r in goed)
         snelheid[pid] = teller / noemer if noemer > 1e-9 else 0.0
     return snelheid
 
@@ -200,31 +205,135 @@ def _doelfunctie(voorbewerkt, effecten, k):
     return afwijking + straf
 
 
-def _leer_effecten(rijen, k, vrij, ronden=4):
+# De kolommen van de blootstelling (zie basis.blootstelling) bij elk effect; een groep of team staat in b["G"].
+_KOLOM = {"wedstrijd": "M", "training": "T", "weer": "S", "evenement": "E", "rustig": "R"}
+
+
+class _Doel:
+    """Dezelfde doelfunctie als _doelfunctie, maar voorbereid voor het leren (2.28.0). _leer_effecten probeert per
+    effect tientallen waarden terwijl de rest gelijk blijft; op de server kostte dat het voorspelmodel tot een minuut.
+    Daarom wordt hier vooraf per product per effect de kolom klaargezet, en per effect (langs) de som van de andere
+    effecten. Een product waar het effect niet voorkomt (een team dat in zijn perioden niet speelde) verandert dan niet
+    mee en wordt één keer gerekend in plaats van bij elke proefwaarde. De uitkomst is dezelfde als _doelfunctie."""
+
+    def __init__(self, rijen, k, per_soort=False):
+        per_product = {}
+        for r in rijen:
+            per_product.setdefault(r["pid"], []).append(r)
+        self.k = k
+        self.producten = []
+        for lijst in per_product.values():
+            kolommen = {naam: [r["b"].get(sleutel, 0.0) for r in lijst] for naam, sleutel in _KOLOM.items()}
+            for groep in {g for r in lijst for g in (r["b"].get("G") or {})}:
+                kolommen[groep] = [(r["b"].get("G") or {}).get(groep, 0.0) for r in lijst]
+            soort = lijst[0].get("soort")
+            if per_soort and soort:  # het patroon per soort: dezelfde kolom als het effect, alleen voor deze soort
+                for effect in SOORT_EFFECTEN:
+                    kolommen[soort_sleutel(soort, effect)] = kolommen[effect]
+            ws, vs = [r["w"] for r in lijst], [r["V"] for r in lijst]
+            # Per rij wat niet van de voorspelling afhangt (zie _halve_afwijking): v*log(v) - (v + 1/k)*log(1 + k*v).
+            if k >= 1e-6:
+                vast = [w * ((v * math.log(v) if v > 0 else 0.0) - (v + 1.0 / k) * math.log(1 + k * v)) for w, v in zip(ws, vs)]
+                factor = [w * (v + 1.0 / k) for w, v in zip(ws, vs)]
+            else:
+                vast = [w * (v * math.log(v) - v if v > 0 else 0.0) for w, v in zip(ws, vs)]
+                factor = ws
+            self.producten.append({
+                "d": [r["b"]["D"] for r in lijst],
+                "kolommen": {naam: kolom for naam, kolom in kolommen.items() if any(kolom)},
+                "w": ws, "wv": [w * v for w, v in zip(ws, vs)], "v": vs, "vast": vast, "factor": factor,
+                "som_wv": sum(w * v for w, v in zip(ws, vs)),
+            })
+
+    def _afwijking(self, p, es):
+        """De gewogen afwijking van één product bij deze drukte per periode (es), zoals in _doelfunctie."""
+        noemer = sum(w * e for w, e in zip(p["w"], es))
+        if noemer <= 1e-9:
+            return 0.0
+        r = p["som_wv"] / noemer
+        k, totaal = self.k, 0.0
+        log, log1p = math.log, math.log1p
+        if k >= 1e-6:
+            for e, wv, v, vast, factor in zip(es, p["wv"], p["v"], p["vast"], p["factor"]):
+                mu = r * e
+                if mu <= 1e-9:
+                    totaal += wv * 10.0  # voorspeld 0 maar toch verkocht: flink straffen
+                else:
+                    totaal += vast + factor * log1p(k * mu) - (wv * log(mu) if v > 0 else 0.0)
+        else:
+            for e, w, wv, v, vast in zip(es, p["w"], p["wv"], p["v"], p["vast"]):
+                mu = r * e
+                totaal += wv * 10.0 if mu <= 1e-9 else vast + w * mu - (wv * log(mu) if v > 0 else 0.0)
+        return totaal
+
+    @staticmethod
+    def _straf(effecten, zonder=None):
+        return sum(0.5 * ((effecten[n] - aanname(n)) / onzekerheid(n)) ** 2 for n in effecten if n != zonder)
+
+    def _sommen(self, p, effecten, zonder=None):
+        """Per periode 1 + alle effecten (behalve 'zonder'), nog niet afgekapt op 0."""
+        sommen = list(p["d"])
+        for naam, kolom in p["kolommen"].items():
+            waarde = effecten.get(naam, 0.0)
+            if naam != zonder and waarde:
+                sommen = [s + waarde * c for s, c in zip(sommen, kolom)]
+        return sommen
+
+    def score(self, effecten):
+        afwijking = sum(
+            self._afwijking(p, [s if s > 0.0 else 0.0 for s in self._sommen(p, effecten)]) for p in self.producten
+        )
+        return afwijking + self._straf(effecten)
+
+    def langs(self, effecten, naam):
+        """Een functie waarde -> score, met 'naam' op die waarde en de andere effecten zoals in 'effecten'."""
+        vast, beweeglijk = 0.0, []
+        for p in self.producten:
+            kolom = p["kolommen"].get(naam)
+            if kolom is None:  # dit effect komt bij dit product niet voor: verandert niet mee
+                vast += self._afwijking(p, [s if s > 0.0 else 0.0 for s in self._sommen(p, effecten)])
+            else:
+                beweeglijk.append((p, self._sommen(p, effecten, zonder=naam), kolom))
+        straf_rest = self._straf(effecten, zonder=naam)
+        aan, onz = aanname(naam), onzekerheid(naam)
+
+        def score(waarde):
+            afwijking = vast
+            for p, sommen, kolom in beweeglijk:
+                es = [s + waarde * c for s, c in zip(sommen, kolom)]
+                afwijking += self._afwijking(p, [e if e > 0.0 else 0.0 for e in es])
+            return afwijking + straf_rest + 0.5 * ((waarde - aan) / onz) ** 2
+
+        return score
+
+
+def _leer_effecten(rijen, k, vrij, ronden=4, ruim=False, per_soort=False):
     """Coordinate descent per effect, met de aannames als startpunt: eerst een
     grof raster over het hele toegestane bereik, daarna steeds fijner rond de
     beste waarde. 'vrij' bepaalt welke effecten data hebben om van te leren;
-    de rest blijft bij de aanname."""
-    voorbewerkt = _voorbewerk(rijen)
+    de rest blijft bij de aanname. ruim: met de ruimere grenzen (basis.GRENZEN_RUIM);
+    per_soort: met een eigen patroon per soort product (basis.SOORT_PREFIX)."""
+    doel = _Doel(rijen, k, per_soort=per_soort)
     effecten = {**PRIOR, **{naam: aanname(naam) for naam in vrij}}
-    beste = _doelfunctie(voorbewerkt, effecten, k)
+    beste = doel.score(effecten)
     for ronde in range(ronden):
         veranderd = False
         for naam in vrij:
             if not vrij[naam]:
                 continue
-            laag, hoog = grenzen(naam)
+            laag, hoog = grenzen(naam, ruim)
             if ronde == 0:
                 kandidaten = [laag + i * (hoog - laag) / 20 for i in range(21)]
             else:
                 stap = (hoog - laag) / (20 * 3 ** ronde)
                 kandidaten = [effecten[naam] + i * stap for i in range(-5, 6)]
+            # Alleen 'naam' verandert hieronder: de andere effecten blijven die van het begin van deze stap.
+            score_van = doel.langs(effecten, naam)
             for waarde in kandidaten:
                 waarde = min(hoog, max(laag, waarde))
-                proef = dict(effecten, **{naam: waarde})
-                score = _doelfunctie(voorbewerkt, proef, k)
+                score = score_van(waarde)
                 if score < beste - 1e-9:
-                    beste, effecten, veranderd = score, proef, True
+                    beste, effecten, veranderd = score, dict(effecten, **{naam: waarde}), True
         if not veranderd and ronde >= 1:
             break
     return effecten
@@ -241,7 +350,7 @@ def _schat_overspreiding(rijen, effecten, snelheid):
     teller = noemer = 0.0
     n = 0
     for r in rijen:
-        mu = snelheid.get(r["pid"], 0.0) * drukte(r["b"], effecten)
+        mu = snelheid.get(r["pid"], 0.0) * drukte(r["b"], effecten, r.get("soort"))
         if mu > 1e-9:
             teller += r["w"] * ((r["V"] - mu) ** 2 - mu)
             noemer += r["w"] * mu ** 2
@@ -251,10 +360,12 @@ def _schat_overspreiding(rijen, effecten, snelheid):
     return min(1.5, max(0.002, teller / noemer))
 
 
-def pas_model_aan(rijen, licht=False):
+def pas_model_aan(rijen, licht=False, ruim=False, per_soort=False):
     """Leert de drie effecten + de overspreiding uit de rijen. Geeft ook terug
     hoeveel er per effect te leren viel (voor de uitleg). 'licht' = sneller en
-    minder precies (voor de terugtoetsing, die het vaak achter elkaar doet)."""
+    minder precies (voor de terugtoetsing, die het vaak achter elkaar doet).
+    ruim: met de ruimere grenzen (zie basis.GRENZEN_RUIM); per_soort: met een eigen
+    patroon per soort product (zie basis.SOORT_PREFIX). Zie basis.BEREKENINGEN."""
     # Alleen de best verkopende producten sturen het leren (sneller, en de
     # zeldzame producten zijn te ruis-gevoelig om iets over drukte te zeggen).
     totaal = {}
@@ -289,13 +400,26 @@ def pas_model_aan(rijen, licht=False):
         zonder = sum(r["w"] * max(0.0, r["b"].get("MD", 0.0) - (r["b"].get("G") or {}).get(team, 0.0)) for r in leer_rijen)
         if zonder <= 0.3:
             del informatie[team]
+    if per_soort:
+        # Per soort alleen wat te onderscheiden is van de rest: een soort met genoeg wedstrijd- of trainingsdagen, en
+        # minstens twee soorten (met maar één soort is de bijstelling hetzelfde als het effect zelf).
+        for effect in SOORT_EFFECTEN:
+            kolom = "M" if effect == "wedstrijd" else "T"
+            per = {}
+            for r in leer_rijen:
+                if r.get("soort"):
+                    sleutel = soort_sleutel(r["soort"], effect)
+                    per[sleutel] = per.get(sleutel, 0.0) + r["w"] * r["b"][kolom]
+            genoeg = {sleutel: waarde for sleutel, waarde in per.items() if waarde > 0.3}
+            if len(genoeg) >= 2:
+                informatie.update(genoeg)
     vrij = {n: informatie.get(n, 0.0) > 0.3 for n in [*PRIOR, *(n for n in informatie if n not in PRIOR)]}
     effecten = dict(PRIOR)
     k = START_OVERSPREIDING
     if leer_rijen:
         for _ in range(2 if licht else 3):
             if any(vrij.values()):
-                effecten = _leer_effecten(leer_rijen, k, vrij, ronden=3 if licht else 4)
+                effecten = _leer_effecten(leer_rijen, k, vrij, ronden=3 if licht else 4, ruim=ruim, per_soort=per_soort)
             k = _schat_overspreiding(leer_rijen, effecten, _snelheden(leer_rijen, effecten))
     return effecten, k, informatie
 
@@ -368,18 +492,30 @@ def kwantiel(mu, var, q):
 # ---------------------------------------------------------------------------
 
 
-def terugtoetsen(rijen, nu):
-    """Voor elke telling vanaf de 4e: leer alleen van wat toen al bekend was,
-    voorspel de omzet van die telling en vergelijk met de werkelijkheid. Als
-    maatstaf staat ernaast een 'naieve' voorspelling: de gemiddelde dagverkoop
-    per product tot dan toe, zonder iets van wedstrijden, training of weer te
-    weten. Geeft None als er te weinig tellingen zijn."""
+def _mediaan(waarden):
+    gesorteerd = sorted(waarden)
+    midden = len(gesorteerd) // 2
+    return gesorteerd[midden] if len(gesorteerd) % 2 else (gesorteerd[midden - 1] + gesorteerd[midden]) / 2
+
+
+def _licht_leren(trein, einde):
+    return pas_model_aan(trein, licht=True)[0]
+
+
+def toets_tellingen(rijen, nu, leer=None, aantal=8):
+    """Voor de laatste 'aantal' tellingen vanaf de 4e: leer alleen van wat toen al bekend was (leer(trein, einde) geeft
+    de effecten, standaard pas_model_aan licht), voorspel die telling en vergelijk met de werkelijkheid. Per telling
+    {"tid", "einde", "voorspeld", "werkelijk", "naief", "fout_product"}: de omzet volgens het model, de werkelijke, die
+    van een 'naieve' voorspelling (de gemiddelde dagverkoop per product tot dan toe, zonder iets van wedstrijden, training
+    of weer te weten), en de fout per product (2.28.0): de som van wat er per product naast zat, in euro's, gedeeld door
+    de omzet. Die laatste telt voor het bestellen, want daar gaat het om elk product apart."""
+    leer = leer or _licht_leren
     tellingen = sorted({(r["einde"], r["tid"]) for r in rijen})
     if len(tellingen) <= TERUGTOETS_START:
-        return None
-    afwijkingen_model, afwijkingen_naief = [], []
+        return []
+    uitkomst = []
     try:
-        for einde, tid in tellingen[TERUGTOETS_START:][-8:]:
+        for einde, tid in tellingen[TERUGTOETS_START:][-aantal:]:
             trein = [r for r in rijen if r["einde"] < einde]
             toets = [r for r in rijen if r["tid"] == tid]
             werkelijk = sum(r["V"] * r["prijs"] for r in toets)
@@ -388,41 +524,51 @@ def terugtoetsen(rijen, nu):
                 continue  # te weinig om iets zinnigs over te zeggen (bijv. een telling van 1 product)
             for r in trein:
                 r["w"] = _gewicht(r["einde"], einde)
-            effecten, _, _ = pas_model_aan(trein, licht=True)
+            effecten = leer(trein, einde)
             snelheid = _snelheden(trein, effecten)
             naief_teller, naief_noemer = {}, {}
             for r in trein:
                 naief_teller[r["pid"]] = naief_teller.get(r["pid"], 0.0) + r["w"] * r["V"]
                 naief_noemer[r["pid"]] = naief_noemer.get(r["pid"], 0.0) + r["w"] * r["b"]["D"]
-            voorspeld = naief = 0.0
+            voorspeld = naief = fout = 0.0
             for r in toets:
                 if r["pid"] not in snelheid:
                     continue
-                voorspeld += snelheid[r["pid"]] * drukte(r["b"], effecten) * r["prijs"]
+                verwacht = snelheid[r["pid"]] * drukte(r["b"], effecten, r.get("soort"))
+                voorspeld += verwacht * r["prijs"]
+                fout += abs(verwacht - r["V"]) * r["prijs"]
                 dagsnelheid = naief_teller[r["pid"]] / naief_noemer[r["pid"]] if naief_noemer[r["pid"]] > 1e-9 else 0.0
                 naief += dagsnelheid * r["b"]["D"] * r["prijs"]
             werkelijk_vergelijkbaar = sum(r["V"] * r["prijs"] for r in toets if r["pid"] in snelheid)
             if werkelijk_vergelijkbaar <= 0:
                 continue
-            afwijkingen_model.append(abs(voorspeld - werkelijk_vergelijkbaar) / werkelijk_vergelijkbaar)
-            afwijkingen_naief.append(abs(naief - werkelijk_vergelijkbaar) / werkelijk_vergelijkbaar)
+            uitkomst.append({"tid": tid, "einde": einde, "voorspeld": voorspeld, "werkelijk": werkelijk_vergelijkbaar,
+                             "naief": naief, "fout_product": fout / werkelijk_vergelijkbaar})
     finally:
         for r in rijen:
             r["w"] = _gewicht(r["einde"], nu)  # gewichten terugzetten
-    if not afwijkingen_model:
-        return None
-    def mediaan(waarden):
-        gesorteerd = sorted(waarden)
-        midden = len(gesorteerd) // 2
-        return gesorteerd[midden] if len(gesorteerd) % 2 else (gesorteerd[midden - 1] + gesorteerd[midden]) / 2
+    return uitkomst
 
-    # De mediaan is eerlijker dan het gemiddelde: een enkele uitschieter (een
-    # uitzonderlijk stille of drukke week) trekt het gemiddelde anders omhoog.
-    mape_model, mape_naief = mediaan(afwijkingen_model), mediaan(afwijkingen_naief)
+
+def vat_toets_samen(getoetst):
+    """De samenvatting van toets_tellingen, of None zonder tellingen. De mediaan is eerlijker dan het gemiddelde: een
+    enkele uitschieter (een uitzonderlijk stille of drukke week) trekt het gemiddelde anders omhoog."""
+    if not getoetst:
+        return None
+    model = [abs(t["voorspeld"] - t["werkelijk"]) / t["werkelijk"] for t in getoetst]
+    naief = [abs(t["naief"] - t["werkelijk"]) / t["werkelijk"] for t in getoetst]
+    mape_model, mape_naief = _mediaan(model), _mediaan(naief)
     return {
-        "aantal": len(afwijkingen_model),
+        "aantal": len(model),
         "mape_model": mape_model,
         "mape_naief": mape_naief,
-        "gemiddeld_model": sum(afwijkingen_model) / len(afwijkingen_model),
+        "gemiddeld_model": sum(model) / len(model),
         "verbetering": (mape_naief - mape_model) / mape_naief if mape_naief > 1e-9 else 0.0,
+        "fout_product": _mediaan([t["fout_product"] for t in getoetst]),
     }
+
+
+def terugtoetsen(rijen, nu, leer=None):
+    """Hoe goed zou het model het verleden hebben voorspeld? De samenvatting van toets_tellingen (de laatste 8 tellingen
+    vanaf de 4e), of None als er te weinig tellingen zijn."""
+    return vat_toets_samen(toets_tellingen(rijen, nu, leer))

@@ -141,7 +141,26 @@
         Gebaseerd op {{ m.aantal_tellingen }} tellingen sinds {{ m.eerste_datum.strftime('%d-%m-%Y') }}
         ({{ '%.1f'|format(m.weken_data) }} weken), voor {{ m.aantal_producten_in_model }} producten.
         Zolang er te weinig data is, houdt het systeem de standaard aanname aan en leert het stap voor stap bij.
+        {% if m.berekening %}Het rekent nu met <strong>{{ m.berekening_naam }}</strong>: van de drie manieren die het
+        terugtoetst, scoorde die het best (zie <a href="{{ url_for('prognose_terugblik') }}">Prognose en verkoop</a>).{% endif %}
     </p>
+    {% if m.dagwaarde and m.dagwaarde.rijen %}
+    {% set dw = m.dagwaarde %}
+    <h3 style="margin:0.8rem 0 0.3rem">Wat een dag ongeveer oplevert</h3>
+    <div class="tabel-wrap">
+        <table class="cs-dagwaarde">
+            <thead><tr><th>Soort</th>{% for k in dw.kolommen %}<th class="cs-getal">{{ k }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for r in dw.rijen %}
+                <tr><td>{{ r.soort }}</td>{% for w in r.waarden %}<td class="cs-getal">&euro; {{ '%.0f'|format(w) }}</td>{% endfor %}</tr>
+                {% endfor %}
+            </tbody>
+            <tfoot><tr><td><strong>Samen</strong></td>{% for w in dw.totaal %}<td class="cs-getal"><strong>&euro; {{ '%.0f'|format(w) }}</strong></td>{% endfor %}</tr></tfoot>
+        </table>
+    </div>
+    <p class="tekst-zacht" style="margin:0.3rem 0 0.8rem">Met de prijzen van nu, zonder het weer of een bepaald team. Een
+        thuiswedstrijd van een team dat meer publiek trekt, levert meer op (zie hieronder).</p>
+    {% endif %}
     <div class="tabel-wrap">
         <table>
             <thead><tr><th>Wat</th><th>Aanname</th><th>Nu geschat</th><th>Hoe zeker?</th></tr></thead>
@@ -164,6 +183,9 @@
             </tbody>
         </table>
     </div>
+    <p class="tekst-zacht" style="margin:0.3rem 0 0.6rem">Een 'gewone dag' is een verkoopdag zonder wedstrijd, training of
+        evenement. Staat de trainingsavond ver onder nul, dan is een woensdag veel rustiger dan een wedstrijddag: de
+        tabel hierboven laat in euro's zien wat dat betekent.</p>
     {% if m.nauwkeurigheid %}
     <p style="margin-bottom:0.4rem">
         <strong>Nauwkeurigheid:</strong> in de laatste {{ m.nauwkeurigheid.aantal }} tellingen zat de omzetvoorspelling er

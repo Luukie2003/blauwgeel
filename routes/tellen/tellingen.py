@@ -193,7 +193,7 @@ def register_routes(app):
         db = get_db()
         placeholders = ",".join("?" for _ in ids)
         regels = db.execute(
-            f"""SELECT p.naam AS product_naam, p.categorie, p.eenheid,
+            f"""SELECT p.naam AS product_naam, p.categorie, p.subcategorie, p.eenheid,
                        SUM(tr.verkocht) AS verkocht, SUM(tr.correctie) AS correctie,
                        SUM(tr.verkocht * tr.verkoopprijs) AS omzet
                 FROM telling_regels tr

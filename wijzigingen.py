@@ -6,8 +6,21 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.27.0"
+HUIDIGE_VERSIE = "2.28.0"
 WIJZIGINGEN = [
+    {
+        "versie": "2.28.0",
+        "datum": "1 december 2026",
+        "punten": [
+            "Een betere prognose: een woensdag met training mag nu veel rustiger zijn dan een zaterdag met een thuiswedstrijd, en per soort product (bier, Bozu, fris) leert de prognose een eigen patroon. Ze toetst drie manieren van rekenen terug op de laatste tellingen en neemt de eenvoudigste die het best scoort; welke dat is, staat bij Prognose en verkoop.",
+            "De prognose rekent veel sneller: de berekening zelf is drie keer zo snel, en het terugtoetsen van een telling wordt bewaard, zodat een nieuwe telling niet alles opnieuw laat rekenen.",
+            "Prognose en verkoop laat per telling zien wat de prognose van die dagen wist: de wedstrijden, de training, evenementen en het weer. Bij de prognose staat wat een woensdag en een zaterdag met een of twee thuiswedstrijden ongeveer opleveren.",
+            "Na een telling staat op het overzicht hoe de prognose het deed. Zat het er ver naast, dan vraagt de site of er iets bijzonders was; met één klik wordt dat een evenement waar de prognose van leert.",
+            "Op het overzicht staat bij 'onder het minimum' wat er al besteld is, en 'Wat moet er nu?' telt alleen wat nog niet besteld is.",
+            "Tellingen combineren tot één pdf werkt weer.",
+            "De gebruiksstatistieken kloppen beter: de controle die elk uur kijkt of de site werkt en de plaatjes bij Dia's tellen niet meer als bezoek, ook niet achteraf.",
+        ],
+    },
     {
         "versie": "2.27.0",
         "datum": "27 november 2026",
@@ -1630,9 +1643,9 @@ MODULES_UITLEG = (
     "derde de versies met een kleine verbetering of fix."
 )
 MODULES = [
-    {"naam": "Voorraad & tellen", "versie": "1.20.0", "sinds": "0.1.0", "laatst": "2.27.0",
+    {"naam": "Voorraad & tellen", "versie": "1.20.1", "sinds": "0.1.0", "laatst": "2.28.0",
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
-    {"naam": "Bestellen & prognose", "versie": "1.27.0", "sinds": "0.4.0", "laatst": "2.26.0",
+    {"naam": "Bestellen & prognose", "versie": "1.28.0", "sinds": "0.4.0", "laatst": "2.28.0",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
     {"naam": "Producten & prijzen", "versie": "1.18.2", "sinds": "0.1.0", "laatst": "2.27.0",
      "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie)"},
@@ -1656,12 +1669,12 @@ MODULES = [
      "inhoud": "De zelfstandige Android-app voor de Zebra: zoeken, productinformatie (ook door een schaplabel te scannen), boeken, tellen, factuur inboeken (ook een klaargezette bestelling), barcodes (aanpassen en de koppelronde), artikelen en nieuwe producten, prikbord, bestellijst (nalopen met vinkjes, klaarzetten met het besteloverzicht, verbruiksvoorwerpen melden), boodschappen, prognose, agenda, kassa en kluis, keuken (inboeken per verpakking, blind tellen, weggooien), Club van 20-aanmeldingen en taken, uitverkocht op de tv, de timer en de kantine-tv (tv's koppelen en beheren, specials, bardienst, momenten met de schijnwerper, mappen en dia's aan of uit, en het Halloween-thema), plus inloggen met je code, de scanner, verbindingsbewaking en het vergrendel-scherm bij een noodstop"},
     {"naam": "Accounts & rechten", "versie": "1.11.1", "sinds": "0.1.0", "laatst": "2.7.0",
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
-    {"naam": "Back-ups & beheer", "versie": "1.10.2", "sinds": "0.2.0", "laatst": "2.9.0",
+    {"naam": "Back-ups & beheer", "versie": "1.10.3", "sinds": "0.2.0", "laatst": "2.28.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.14.2", "sinds": "0.2.0", "laatst": "2.7.1",
+    {"naam": "Overzicht & prikbord", "versie": "1.15.0", "sinds": "0.2.0", "laatst": "2.28.0",
      "inhoud": "Dashboard, 'Wat moet er nu?', agenda, prikbord, zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.3.0", "sinds": "1.43.0", "laatst": "1.44.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan"},
-    {"naam": "Techniek & beveiliging", "versie": "1.10.2", "sinds": "1.1.0", "laatst": "2.16.1",
+    {"naam": "Techniek & beveiliging", "versie": "1.10.3", "sinds": "1.1.0", "laatst": "2.28.0",
      "inhoud": "Geautomatiseerde tests, beveiligingsheaders, de noodstop, bereikbaarheidscontrole, systeemstatus, snelheid"},
 ]

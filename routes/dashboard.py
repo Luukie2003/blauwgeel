@@ -27,14 +27,19 @@ from helpers import (
     stuur_tag_notificaties,
 )
 from helpers.omzet import netto_verkocht
+from helpers.status import BESTELD_SQL
 from helpers.tijd import datum_lang, vandaag_amsterdam
 from helpers.wedstrijden import OVERIG_TEAM, agenda_teams, voeg_thuiswedstrijd_toe
 from pdf import periode_verkoop_pdf
-from voorspelling import maak_prognose
+from voorspelling import laatste_periode, maak_prognose
 from wijzigingen import HUIDIGE_VERSIE, MODULES, MODULES_UITLEG, WIJZIGINGEN
 
 _WEEKDAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
 WEDSTRIJDEN_VOORUIT_DAGEN = 60  # zo ver vooruit toont de Wedstrijden-pagina de thuiswedstrijden
+
+
+# Zo lang na een telling staat op het overzicht hoe de prognose het deed (dashboard_terugkoppeling).
+TERUGKOPPELING_DAGEN = 7
 
 
 def register_routes(app):
@@ -141,6 +146,9 @@ def register_routes(app):
             "SELECT * FROM producten WHERE actief = 1 ORDER BY categorie, naam"
         ).fetchall()
         laag = [p for p in producten if p["voorraad"] < p["min_voorraad"]]
+        # Wat daarvan al in een open bestelling staat (2.28.0): dat staat erbij, zodat '10 onder het minimum' en
+        # '2 nog niet besteld' elkaar niet tegenspreken.
+        besteld = {r[0] for r in db.execute(BESTELD_SQL)}
         recente_mutaties = db.execute(
             """SELECT m.*, p.naam AS product_naam, p.eenheid
                FROM mutaties m JOIN producten p ON p.id = m.product_id
@@ -168,6 +176,8 @@ def register_routes(app):
             taken=taken,
             producten=producten,
             laag=laag,
+            besteld=besteld,
+            laag_besteld=sum(1 for p in laag if p["id"] in besteld),
             recente_mutaties=recente_mutaties,
             open_bestellingen=open_bestellingen,
             komende_thuiswedstrijden=komende_thuiswedstrijden,
@@ -212,6 +222,24 @@ def register_routes(app):
                 vorige = next((b for b in omzet_trend["weektrend"]["balken"] if b["week"] == sv["week"]), None)
                 sv["keuken"] = vorige.get("keuken") if vorige else None
         return render_template("_dashboard_omzettrend.html", omzet_trend=omzet_trend)
+
+    @app.route("/dashboard/terugkoppeling")
+    def dashboard_terugkoppeling():
+        """Na een telling (2.28.0): hoe de prognose het deed in de periode tot die telling, en bij een grote misser de vraag
+        of er iets bijzonders was, zodat de prognose ervan leert. Alleen in de dagen na een telling; leeg zonder genoeg
+        tellingen. Apart opgehaald omdat het terugtoetsen de eerste keer even rekent."""
+        db = get_db()
+        laatste = db.execute("SELECT MAX(datum) FROM tellingen").fetchone()[0]
+        if not laatste or (datetime.now() - datetime.strptime(laatste, "%Y-%m-%d %H:%M")).days > TERUGKOPPELING_DAGEN:
+            return ""
+        try:
+            periode = laatste_periode(db)
+        except Exception as fout:  # de kaart mag het overzicht nooit stuk maken
+            print(f"[terugkoppeling] mislukt: {fout}")
+            return ""
+        if periode is None or periode["pct"] is None:
+            return ""
+        return render_template("_dashboard_terugkoppeling.html", p=periode)
 
     @app.route("/dashboard/wedstrijddag")
     def dashboard_wedstrijddag():

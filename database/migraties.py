@@ -684,6 +684,12 @@ def _migreer_welkom_polls_uit_statistiek(db):
     db.execute("DELETE FROM paginabezoeken WHERE endpoint = 'kiosk_welkom'")
 
 
+def _migreer_dia_miniaturen_uit_statistiek(db):
+    """Bij Dia's laadt elke tegel een miniatuur van de dia (/kiosk/dias/<id>/miniatuur). Tot 2.28.0 telde elk plaatje
+    als paginabezoek: in 30 dagen 1090 keer, een vijfde van alle bezoeken. Die regels gaan weg (GEBRUIK_NIET_LOGGEN)."""
+    db.execute("DELETE FROM paginabezoeken WHERE endpoint = 'kiosk_dia_miniatuur'")
+
+
 # ---------- Genummerde migraties ----------
 # De stappen hierboven zijn zelfhelend en draaien bij elke start. Wat precies één keer mag gebeuren (vooral gegevens
 # omzetten) staat hieronder met een nummer: de database onthoudt tot welk nummer hij is (PRAGMA user_version). Voeg
@@ -754,6 +760,18 @@ def _m6_bijstelling_in_stuks_weg(db):
     db.execute("UPDATE bestel_bijstellingen SET stuks = 0")
 
 
+def _m7_bereikbaarheid_is_geen_bezoek(db):
+    """De controle die elk uur kijkt of de site werkt (uptime_check.py, om 5 over) opent de inlogpagina. Tot 2.28.0
+    telde dat als een mens die zelf naar de inlogpagina ging: zo'n 700 keer per 30 dagen, de helft van alle 'inlog'-
+    bezoeken. Die regels worden een bezoek van een programma (soort 'bot'): zonder account, rechtstreeks naar de
+    inlogpagina, in de minuut van de controle (of een van de twee herkansingen erna)."""
+    db.execute(
+        """UPDATE paginabezoeken SET soort = 'bot'
+           WHERE endpoint = 'login' AND gebruiker_id IS NULL AND soort = 'direct'
+             AND substr(datum, 15, 2) IN ('05', '06', '07')"""
+    )
+
+
 GENUMMERDE_MIGRATIES = [
     (1, _m1_tapbier_in_de_omzet),
     (2, _m2_opmerking_none_leegmaken),
@@ -761,6 +779,7 @@ GENUMMERDE_MIGRATIES = [
     (4, _m4_codeblokkades_opheffen),
     (5, _m5_oud_manco_afgehandeld),
     (6, _m6_bijstelling_in_stuks_weg),
+    (7, _m7_bereikbaarheid_is_geen_bezoek),
 ]
 
 
@@ -806,5 +825,6 @@ def migreer_alles(db):
     _migreer_stand_club_backfill(db)
     _migreer_stand_poules_backfill(db)
     _migreer_welkom_polls_uit_statistiek(db)
+    _migreer_dia_miniaturen_uit_statistiek(db)
     _migreer_taakstatus(db)
     migreer_genummerd(db)

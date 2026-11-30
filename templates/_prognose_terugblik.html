@@ -1,7 +1,18 @@
 {# Het berekende deel van Prognose en verkoop (zie prognose_terugblik_resultaat in routes/prognose.py). #}
+{% from '_iets_bijzonders.html' import iets_bijzonders, wat_wist_het_model with context %}
 {% macro euro(x) %}&euro; {{ '%.0f'|format(x) }}{% endmacro %}
 {% if perioden %}
 {% set s = samenvatting %}
+{% if berekening and berekening.vergelijking %}
+{% set v = berekening.vergelijking %}
+<div class="cs-melding cs-melding-info">
+    <span><strong>De prognose rekent met {{ berekening.naam }}.</strong>
+        Ze toetst drie manieren van rekenen op de laatste tellingen terug en neemt de eenvoudigste die het best scoort.
+        Per product zat het er meestal zoveel naast:
+        {% for naam in ['gewoon', 'ruim', 'per_soort'] if naam in v %}{{ v[naam].naam }}: {{ '%.0f'|format(v[naam].fout_product * 100) }}%{% if not loop.last %}; {% endif %}{% endfor %}.
+        Hieronder per telling, met de gekozen manier.</span>
+</div>
+{% endif %}
 {% if s %}
 <div class="statgrid">
     <div class="stat"><div class="getal">{{ '%.0f'|format(s.mediaan) }}%</div><div class="label">Zat er meestal naast (de middelste van {{ s.aantal }} tellingen)</div></div>
@@ -51,6 +62,13 @@
         </div>
         {% endif %}
         {% if p.zonder_geschiedenis > 0.5 %}<p class="tekst-zacht" style="margin:0.3rem 0 0">Plus {{ euro(p.zonder_geschiedenis) }} aan producten die toen nog niet vaak genoeg geteld waren om te voorspellen.</p>{% endif %}
+        <div style="margin-top:0.5rem">{{ wat_wist_het_model(p) }}</div>
+        {% if p.pct is not none and p.pct >= 40 and not p.heeft_evenement %}
+        {{ iets_bijzonders(p, 'terugblik') }}
+        {% elif p.pct is not none and p.pct <= -40 %}
+        <p class="tekst-zacht" style="margin:0.3rem 0 0">Veel minder verkocht dan verwacht: ging een wedstrijd niet door, of was de
+            kantine een dag dicht? Zet dat bij <a href="{{ url_for('prognose_pagina') }}#verkoopdagen">Verkoopdagen</a>.</p>
+        {% endif %}
     </details>
     {% endfor %}
 </div>

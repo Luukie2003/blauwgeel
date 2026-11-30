@@ -18,6 +18,12 @@ GRENZEN = {
     # verkoopdag. -0,7 betekent 'ongeveer 30% van een gewone dag'.
     "rustig": (-0.95, 0.5),
 }
+# De ruimere grenzen (2.28.0). Met de gewone grenzen kan een trainingsavond niet rustiger zijn dan 'een gewone dag', en
+# zo'n dag is er bij jullie niet: alleen de woensdag (training) en de zaterdag met een thuiswedstrijd zijn open. Het model
+# zat daardoor tegen de grens aan (training 0%) en voorspelde de woensdag te hoog en een wedstrijdweekend te laag. Met
+# deze grenzen mag de woensdag een klein deel van een wedstrijddag zijn. Welke van de twee geldt, kiest de prognose zelf
+# met de terugtoets (voorspelling._kies_berekening): alleen als het daar beter uitkomt.
+GRENZEN_RUIM = {"training": (-0.95, 1.0)}
 EFFECT_NAMEN = {
     "wedstrijd": "Thuiswedstrijd",
     "training": "Trainingsavond",
@@ -69,6 +75,36 @@ def team_sleutel(team):
     return TEAM_PREFIX + (team or "").strip().lower()
 
 
+# Per soort product (de categorie, zoals Bier of Voorgemixte) een eigen patroon (2.28.0): bovenop het effect van een
+# thuiswedstrijd en een trainingsavond leert het model per soort hoeveel drukker of rustiger die soort het dan heeft. Bozu
+# gaat bijvoorbeeld bijna alleen op wedstrijddagen en feesten, en op een woensdag vrijwel niet. Zonder dit kregen alle
+# producten hetzelfde patroon. Het begint bij 0 (geen verschil met de rest) en leert alleen bij waar data voor is.
+SOORT_PREFIX = "soort:"
+SOORT_ONZEKERHEID = 0.5
+SOORT_GRENZEN = {"wedstrijd": (-1.0, 3.0), "training": (-0.9, 1.5)}
+SOORT_EFFECTEN = tuple(SOORT_GRENZEN)  # de effecten die per soort mogen verschillen
+
+
+def soort_sleutel(soort, effect):
+    """'soort:bier:wedstrijd': de bijstelling van 'effect' (wedstrijd of training) voor deze soort product."""
+    return f"{SOORT_PREFIX}{(soort or '').strip().lower()}:{effect}"
+
+
+# De berekeningen waaruit de prognose kiest (2.28.0, zie voorspelling._kies_berekening): de gewone van voor 2.28.0, met de
+# ruimere grenzen, en met daarbovenop een eigen patroon per soort product. De prognose neemt de eenvoudigste die in de
+# terugtoets het best scoort; een uitgebreidere moet dan echt beter zijn.
+BEREKENINGEN = {
+    "gewoon": {"ruim": False, "per_soort": False},
+    "ruim": {"ruim": True, "per_soort": False},
+    "per_soort": {"ruim": True, "per_soort": True},
+}
+BEREKENING_NAMEN = {
+    "gewoon": "de berekening van voor 2.28.0",
+    "ruim": "de woensdag apart",
+    "per_soort": "de woensdag apart, per soort product",
+}
+
+
 def aanname(naam):
     """De aanname (voorkennis) van een effect: uit PRIOR, of 0 voor de bijstelling van een groep."""
     return PRIOR.get(naam, 0.0)
@@ -77,12 +113,18 @@ def aanname(naam):
 def onzekerheid(naam):
     if naam.startswith(TEAM_PREFIX):
         return TEAM_ONZEKERHEID
+    if naam.startswith(SOORT_PREFIX):
+        return SOORT_ONZEKERHEID
     return ONZEKERHEID.get(naam, GROEP_ONZEKERHEID)
 
 
-def grenzen(naam):
+def grenzen(naam, ruim=False):
+    if ruim and naam in GRENZEN_RUIM:
+        return GRENZEN_RUIM[naam]
     if naam.startswith(TEAM_PREFIX):
         return TEAM_GRENZEN
+    if naam.startswith(SOORT_PREFIX):
+        return SOORT_GRENZEN[naam.rsplit(":", 1)[1]]
     return GRENZEN.get(naam, GROEP_GRENZEN)
 
 
@@ -259,11 +301,34 @@ def blootstelling(start, einde, kalender):
     return {"D": D, "M": M, "MD": MD, "T": T, "S": S, "W": W, "E": E, "R": R, "G": G}
 
 
-def drukte(b, effecten):
-    """Aantal 'normale dagen' dat deze blootstelling waard is (nooit minder dan 0)."""
-    return max(0.0, (
+def drukte(b, effecten, soort=None):
+    """Aantal 'normale dagen' dat deze blootstelling waard is (nooit minder dan 0). soort: de soort product (de
+    categorie), voor de bijstelling per soort als het model die heeft geleerd (zie SOORT_PREFIX)."""
+    totaal = (
         b["D"] + effecten["wedstrijd"] * b["M"] + effecten["training"] * b["T"] + effecten["weer"] * b["S"]
         + effecten.get("evenement", 0.0) * b.get("E", 0.0)
         + effecten.get("rustig", 0.0) * b.get("R", 0.0)
         + sum(effecten.get(groep, 0.0) * deel for groep, deel in b.get("G", {}).items())
-    ))
+    )
+    if soort:
+        totaal += (effecten.get(soort_sleutel(soort, "wedstrijd"), 0.0) * b["M"]
+                   + effecten.get(soort_sleutel(soort, "training"), 0.0) * b["T"])
+    return max(0.0, totaal)
+
+
+def dag_drukte(kenmerken, effecten, soort=None):
+    """Hoeveel 'normale dagen' één dag waard is, met de kenmerken uit lees_kalender (0 als de kantine dicht is, nooit
+    minder dan 0). Dezelfde som als drukte(), maar voor een hele dag."""
+    if not kenmerken.get("open", True):
+        return 0.0
+    m = wedstrijd_gewicht(kenmerken.get("wedstrijden", 0))
+    t = 1.0 if kenmerken.get("training") else 0.0
+    totaal = (
+        1.0 + effecten["wedstrijd"] * m + effecten["training"] * t + effecten["weer"] * (kenmerken.get("weer") or 0.0)
+        + effecten.get("evenement", 0.0) * (1.0 if kenmerken.get("evenementen") else 0.0)
+        + effecten.get("rustig", 0.0) * (1.0 if kenmerken.get("rustig") else 0.0)
+        + sum(effecten.get(s, 0.0) for s in (*kenmerken.get("groepen", ()), *kenmerken.get("teams", ())))
+    )
+    if soort:
+        totaal += effecten.get(soort_sleutel(soort, "wedstrijd"), 0.0) * m + effecten.get(soort_sleutel(soort, "training"), 0.0) * t
+    return max(0.0, totaal)

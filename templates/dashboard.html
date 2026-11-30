@@ -30,7 +30,7 @@
 
 <div class="cs-scorebord">
     <a href="{{ url_for('voorraadoverzicht') }}" class="cs-scorebord-vak"><strong>{{ producten|length }}</strong><span>producten</span></a>
-    <a href="{{ url_for('bestellijst') }}" class="cs-scorebord-vak"><strong class="{{ 'cs-rood' if laag else '' }}">{{ laag|length }}</strong><span>onder het minimum</span></a>
+    <a href="{{ url_for('bestellijst') }}" class="cs-scorebord-vak"><strong class="{{ 'cs-rood' if laag|length > laag_besteld else '' }}">{{ laag|length }}</strong><span>onder het minimum{% if laag_besteld %}, {{ laag_besteld }} al besteld{% endif %}</span></a>
     <a href="{{ url_for('bestellingen_overzicht') }}" class="cs-scorebord-vak"><strong>{{ open_bestellingen }}</strong><span>{{ 'bestelling' if open_bestellingen == 1 else 'bestellingen' }} open</span></a>
     {% set dagen = laatste_telling_status.dagen_geleden %}
     <a href="{{ url_for('tellen') }}" class="cs-scorebord-vak">
@@ -130,6 +130,8 @@
 </div>
 
 {% if sectie_toegang.voorraad %}
+{# Na een telling: hoe de prognose het deed (alleen in de dagen na een telling, 2.28.0): zie dashboard_terugkoppeling. #}
+<div data-lazy-bron="{{ url_for('dashboard_terugkoppeling') }}"></div>
 {# De kaart 'Thuiswedstrijd' (komt er alleen als er de komende dagen een thuiswedstrijd is): zie dashboard_wedstrijddag. #}
 <div data-lazy-bron="{{ url_for('dashboard_wedstrijddag') }}"></div>
 {% endif %}
@@ -137,7 +139,7 @@
 <section class="cs-paneel">
     <div class="cs-paneel-kop">
         <h2>Te weinig voorraad</h2>
-        {% if laag %}<div class="cs-rechts"><span class="cs-aantal">{{ laag|length }} {{ 'product' if laag|length == 1 else 'producten' }}</span>
+        {% if laag %}<div class="cs-rechts"><span class="cs-aantal">{{ laag|length }} {{ 'product' if laag|length == 1 else 'producten' }}{% if laag_besteld %}, {{ laag_besteld }} al besteld{% endif %}</span>
             <a href="{{ url_for('bestellijst') }}" class="btn btn-geel btn-klein">Naar de bestellijst</a></div>{% endif %}
     </div>
     {% if laag %}
@@ -149,7 +151,7 @@
             <tbody>
                 {% for p in laag %}
                 <tr>
-                    <td>{{ p.naam }}</td>
+                    <td>{{ p.naam }}{% if p.id in besteld %} <span class="badge badge-ok" title="Staat in een open bestelling">besteld</span>{% endif %}</td>
                     <td class="cs-verberg-smal">{{ p.categorie }}{% if p.subcategorie %}<div class="cs-zacht">{{ p.subcategorie }}</div>{% endif %}</td>
                     <td class="cs-getal cs-rood">{{ p.voorraad }} <span class="cs-zacht">{{ p.eenheid }}</span></td>
                     <td class="cs-getal cs-verberg-smal">{{ p.min_voorraad }} <span class="cs-zacht">{{ p.eenheid }}</span></td>
