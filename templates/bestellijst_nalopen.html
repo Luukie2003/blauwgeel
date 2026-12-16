@@ -47,6 +47,7 @@
 </li>
 {% endmacro %}
 
+{% include "_stop_melding.html" %}
 <div class="cs-melding info">
     {{ icoon('vink') }}
     <div class="cs-melding-tekst">
@@ -83,7 +84,7 @@
     {% if te_bestellen %}
     <ul class="cs-looplijst">{% for r in te_bestellen %}{{ regel(r, gemeld) }}{% endfor %}</ul>
     {% else %}
-    <p class="cs-leeg">Niets onder het minimum. Zet hieronder erbij wat je wilt bestellen.</p>
+    <p class="cs-leeg">{% if stop %}Er hoeft nu niets besteld te worden. Wil je toch iets bestellen, zet het er dan hieronder bij.{% else %}Niets onder het minimum. Zet hieronder erbij wat je wilt bestellen.{% endif %}</p>
     {% endif %}
 </section>
 

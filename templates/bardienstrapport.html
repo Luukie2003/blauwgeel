@@ -50,17 +50,17 @@
                 <tr>
                     <td><strong>{{ p.naam }}</strong></td>
                     <td style="text-align:right">{{ p.diensten }}</td>
-                    <td style="text-align:right">{{ '%.1f'|format(p.uren) }}</td>
-                    <td style="text-align:right">&euro; {{ '%.2f'|format(p.per_dienst) }}</td>
-                    <td style="text-align:right">&euro; {{ '%.2f'|format(p.per_uur) }}</td>
-                    <td style="text-align:right">&euro; {{ '%.2f'|format(p.gecorrigeerd_per_dienst) }}</td>
+                    <td style="text-align:right">{{ komma(p.uren, 1) }}</td>
+                    <td style="text-align:right">&euro; {{ komma(p.per_dienst) }}</td>
+                    <td style="text-align:right">&euro; {{ komma(p.per_uur) }}</td>
+                    <td style="text-align:right">&euro; {{ komma(p.gecorrigeerd_per_dienst) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
     <p class="tekst-zacht" style="margin:0.5rem 0 0">
-        Gemiddeld per dienst: <strong>&euro; {{ '%.2f'|format(rapport.gemiddelde_per_dienst) }}</strong> over {{ rapport.aantal_diensten }} diensten.
+        Gemiddeld per dienst: <strong>&euro; {{ komma(rapport.gemiddelde_per_dienst) }}</strong> over {{ rapport.aantal_diensten }} diensten.
         <strong>Gecorrigeerd</strong> = de omzet gedeeld door hoeveel drukker het model die dag verwachtte (thuiswedstrijd, training, weer),
         dus eerlijker om te vergelijken als iemand vaak op wedstrijddagen staat.
         Staan er meer namen bij een dienst (bijvoorbeeld &ldquo;Luuk &amp; Femke&rdquo;), dan telt de hele dienst voor ieder van hen.
@@ -81,8 +81,8 @@
                     <td>{{ d.datum.strftime('%d-%m-%Y') }}</td>
                     <td>{{ d.tijd }}</td>
                     <td>{{ d.namen }}</td>
-                    <td style="text-align:right">&euro; {{ '%.2f'|format(d.omzet) }}</td>
-                    <td style="text-align:right" title="1,0 = gewone dag">{{ '%.2f'|format(d.drukte)|replace('.', ',') }}&times;</td>
+                    <td style="text-align:right">&euro; {{ komma(d.omzet) }}</td>
+                    <td style="text-align:right" title="1,0 = gewone dag">{{ komma(d.drukte) }}&times;</td>
                 </tr>
                 {% endfor %}
             </tbody>

@@ -4,12 +4,13 @@ Vroeger 1 bestand; de migraties en de voorbeeldproducten staan nu in
 database/migraties.py en database/seed.py. Alles blijft hier beschikbaar,
 dus `from database import get_db, ...` werkt ongewijzigd."""
 
+import contextlib
 import secrets
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from flask import current_app, g
+from flask import current_app, g, has_request_context
 from werkzeug.security import generate_password_hash
 
 from database.migraties import (  # noqa: F401
@@ -57,12 +58,88 @@ WACHTWOORD_HASH_METHODE = "pbkdf2:sha256:200000"
 _SCHEMA_TOEGEPAST_VOOR = set()
 
 
+def _leest_alleen(sql):
+    """Een vraag die zeker niets wijzigt. Al het andere telt als schrijven."""
+    begin = sql.lstrip()[:6].upper()
+    return begin == "SELECT" or (begin == "PRAGMA" and "=" not in sql)
+
+
+class Verbinding(sqlite3.Connection):
+    """Een verbinding die de leesvragen van een verzoek kan bundelen (2.29.0).
+
+    De database staat op de hosting op een netwerkschijf. Buiten een transactie vraagt SQLite bij elke SELECT een slot op
+    het bestand aan, kijkt of er iets veranderd is en geeft het slot weer terug. Dat kost daar zo'n 10 tot 20 ms per
+    vraag, en het overzicht stelt er bijna 70. Binnen één leestransactie (de bundel) gebeurt dat één keer. De hele pagina
+    ziet dan ook dezelfde stand van de database.
+
+    Zolang de bundel open is, kan niemand anders iets opslaan: een ander verzoek wacht daar hooguit 5 seconden op. Daarom
+    staat 'bundelen' alleen aan waar het lezen kort duurt (zie bundel_afbakenen in app.py en KORT_LEZEN in rechten.py), en
+    sluit zonder_bundel() hem tijdens een lange berekening (voorspelling). Alles wat niet zeker alleen leest, sluit de
+    bundel eerst: schrijven gaat dus precies zoals zonder bundel. Zou de bundel dan nog open zijn, dan kon SQLite het slot
+    niet altijd ophogen ('database is locked')."""
+
+    bundelen = False
+    _bundel_open = False
+
+    def execute(self, sql, *args, **kwargs):
+        if not _leest_alleen(sql):
+            self.laat_los()
+        elif self.bundelen and not self.in_transaction:
+            super().execute("BEGIN")
+            self._bundel_open = True
+        return super().execute(sql, *args, **kwargs)
+
+    def executemany(self, *args, **kwargs):
+        self.laat_los()
+        return super().executemany(*args, **kwargs)
+
+    def executescript(self, *args, **kwargs):
+        self.laat_los()
+        return super().executescript(*args, **kwargs)
+
+    def cursor(self, *args, **kwargs):
+        """Een losse cursor gaat buiten execute() om, en zou dus binnen de bundel kunnen schrijven: dan geen bundel."""
+        self.laat_los()
+        self.bundelen = False
+        return super().cursor(*args, **kwargs)
+
+    def laat_los(self):
+        """Sluit de bundel: anderen kunnen weer opslaan. Een transactie waarin geschreven wordt, blijft staan."""
+        if self._bundel_open:
+            self._bundel_open = False
+            if self.in_transaction:
+                super().commit()  # er is alleen gelezen
+
+    @contextlib.contextmanager
+    def bundel(self):
+        """Bundelt de leesvragen in dit blok, ook op een pagina die dat verder niet doet."""
+        stond_aan, self.bundelen = self.bundelen, True
+        try:
+            yield
+        finally:
+            self.bundelen = stond_aan
+            if not stond_aan:
+                self.laat_los()
+
+    @contextlib.contextmanager
+    def zonder_bundel(self):
+        """Voor een berekening die lang kan duren of op een ander verzoek wacht."""
+        stond_aan, self.bundelen = self.bundelen, False
+        self.laat_los()
+        try:
+            yield
+        finally:
+            self.bundelen = stond_aan
+
+
 def get_db():
     if "db" not in g:
         db_pad = current_app.config["DATABASE"]
-        g.db = sqlite3.connect(db_pad)
+        g.db = sqlite3.connect(db_pad, factory=Verbinding)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
+        # Een verzoek begint met bundelen; welke pagina dat volhoudt, staat in app.py (bundel_afbakenen).
+        g.db.bundelen = has_request_context()
         # Bewust GEEN WAL-modus (was dat eerder wel): WAL vereist dat alle
         # connecties het bijbehorende -shm-bestand via mmap delen, en dat
         # bleek op deze hosting niet betrouwbaar zodra zowel de webapp
@@ -77,7 +154,11 @@ def get_db():
         # nieuwe connectie opent i.p.v. er 1 te hergebruiken: zonder WAL is
         # er geen -wal-bestand meer dat bij elke request op- en afgebroken
         # hoeft te worden, dus dat kostte toch al geen tientallen ms meer.
-        g.db.execute("PRAGMA journal_mode = DELETE")
+        # De modus staat in het bestand zelf, dus kijken of hij klopt is
+        # genoeg, en dat kost in de bundel niets extra. Alleen een
+        # teruggezette oude back-up kan nog in WAL-modus staan.
+        if g.db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+            g.db.execute("PRAGMA journal_mode = DELETE")
         # Schema + migraties toepassen is zelfhelend (CREATE ... IF NOT
         # EXISTS) en hoeft dus maar 1x per proces, niet op elke request --
         # het db-pad wordt hierboven al bijgehouden zodat een volgende

@@ -16,6 +16,7 @@ de handterminal."""
 
 import re
 
+from helpers.geld import euros
 from helpers.producten import besteleenheid_factor
 from helpers.tijd import now_str
 
@@ -70,10 +71,6 @@ _ARTIKEL_SELECT = """
 """
 
 
-def _bedrag(waarde):
-    return f"€ {waarde:.2f}".replace(".", ",")
-
-
 def per_eenheid(artikel):
     """De inkoopprijs per eenheid van het product (een frikandel, een fles), om artikelen te vergelijken."""
     aantal = artikel["aantal_per_verpakking"] or 1
@@ -87,8 +84,8 @@ def omschrijving(artikel, niveau="verpakking"):
     if niveau == "omverpakking":
         aantal = artikel["aantal_per_verpakking"] * artikel["per_omverpakking"]
         return (f"{artikel['naam']}, doos van {artikel['per_omverpakking']} ({aantal} {eenheid}), "
-                f"{_bedrag(artikel['inkoopprijs'] * artikel['per_omverpakking'])}")
-    return f"{artikel['naam']}, {artikel['aantal_per_verpakking']} {eenheid}, {_bedrag(artikel['inkoopprijs'])}"
+                f"{euros(artikel['inkoopprijs'] * artikel['per_omverpakking'])}")
+    return f"{artikel['naam']}, {artikel['aantal_per_verpakking']} {eenheid}, {euros(artikel['inkoopprijs'])}"
 
 
 def zoek_barcode(db, tekst):

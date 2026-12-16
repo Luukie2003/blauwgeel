@@ -125,7 +125,7 @@ def test_omzet_op_telling_detail_klopt_na_correctie(ingelogde_client, db):
     )
     # Voor correctie: 30 verkocht * 2.00 = 60.00 euro omzet.
     resp_voor = ingelogde_client.get(f"/tellingen/{telling_id}")
-    assert "60.00".encode() in resp_voor.data
+    assert "60,00".encode() in resp_voor.data
 
     ingelogde_client.post(
         f"/tellingen/regels/{regel_id}/corrigeren",
@@ -133,7 +133,7 @@ def test_omzet_op_telling_detail_klopt_na_correctie(ingelogde_client, db):
     )
     # Na correctie: 20 verkocht * 2.00 = 40.00 euro omzet.
     resp_na = ingelogde_client.get(f"/tellingen/{telling_id}")
-    assert "40.00".encode() in resp_na.data
+    assert "40,00".encode() in resp_na.data
 
 
 # ---------- De huidige voorraad meenemen ----------

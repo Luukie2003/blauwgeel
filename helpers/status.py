@@ -1,14 +1,13 @@
 """Statuskaarten voor het dashboard en de handterminal."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import kiosk_tvs
 from helpers.kas import bereken_kassa_telling_status
-from helpers.producten import bereken_bestellijst_meldingen
-from helpers.tijd import vandaag_amsterdam
+from helpers.producten import bereken_bestellijst_meldingen, bestel_suggesties, onder_minimum
+from helpers.tijd import dagen_geleden, datum_lang, vandaag_amsterdam
 from helpers.toegang import heeft_sectie_toegang
 from helpers.wedstrijden import bereken_komende_thuiswedstrijden
-from productkaart import KEUKEN_CATEGORIE
 
 _WEEKDAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
 
@@ -18,24 +17,43 @@ BESTELD_SQL = """SELECT br.product_id FROM bestelregels br JOIN bestellingen b O
                  WHERE b.status = 'besteld'"""
 
 
-def _onder_minimum(db, zonder_besteld=False):
-    """Hoeveel producten onder hun minimum zitten, voor de bestellijst: zonder de keuken (die zet het op de
-    boodschappenlijst, zie keukenbeheer). zonder_besteld: alleen wat nog niet in een open bestelling staat (2.28.0)."""
-    sql = "SELECT COUNT(*) AS n FROM producten WHERE actief = 1 AND voorraad < min_voorraad AND categorie != ?"
-    if zonder_besteld:
-        sql += f" AND id NOT IN ({BESTELD_SQL})"
-    return db.execute(sql, (KEUKEN_CATEGORIE,)).fetchone()["n"]
+def _onder_minimum(db):
+    """Hoeveel producten onder hun minimum zitten, ook als ze al besteld zijn, voor het startscherm van de handterminal:
+    zonder de keuken (die zet het op de boodschappenlijst, zie keukenbeheer). Rond een winterstop (2.29.0) alleen waar dan
+    ook echt iets voor besteld moet worden, zoals op de bestellijst."""
+    import sluitperiode
+
+    fasen = sluitperiode.bestelfasen(db)
+    return sum(1 for p in onder_minimum(db, zonder_besteld=False)
+               if sluitperiode.fase_van(fasen, p) in (None, sluitperiode.HERSTART))
+
+
+def in_stop(db):
+    """De sluitperiode (sluitperiode.bestelfasen) als de kantine nu dicht is en er nog niets hoeft te gebeuren, anders
+    None. Dan zijn de vaste klussen niet 'te laat': zodra er voor de herstart besteld kan worden, gelden ze weer."""
+    import sluitperiode
+
+    fasen = sluitperiode.bestelfasen(db)
+    return fasen if fasen and fasen["dicht"] and fasen["stil"] else None
+
+
+def dicht_geweest_sinds(db, datum):
+    """Is de kantine na deze telling (datum met tijd) niet meer open geweest? Dan is opnieuw tellen niet nodig."""
+    import sluitperiode
+
+    return sluitperiode.dicht_sinds(db, datum)
 
 
 def bereken_laatste_telling_status(db):
     """Status van de laatste voorraadtelling voor het statusblokje op het
     dashboard: groen binnen 7 dagen, rood daarboven (of als er nog nooit
-    geteld is)."""
+    geteld is). Is de kantine sinds de telling niet open geweest (een
+    winterstop), dan is er niets verkocht en blijft hij groen (2.29.0)."""
     laatste = db.execute("SELECT * FROM tellingen ORDER BY datum DESC, id DESC LIMIT 1").fetchone()
     if laatste is None:
         return {"laatste": None, "dagen_geleden": None, "ok": False}
-    dagen_geleden = (datetime.now() - datetime.strptime(laatste["datum"], "%Y-%m-%d %H:%M")).days
-    return {"laatste": laatste, "dagen_geleden": dagen_geleden, "ok": dagen_geleden <= 7}
+    dagen = dagen_geleden(laatste["datum"])
+    return {"laatste": laatste, "dagen_geleden": dagen, "ok": dagen <= 7 or dicht_geweest_sinds(db, laatste["datum"])}
 
 
 def bereken_bestelling_status(db):
@@ -43,7 +61,8 @@ def bereken_bestelling_status(db):
     nog een openstaande bestelling is (besteld, nog niet ontvangen) --
     gaat voor de andere regels. Anders: groen als de laatst ontvangen
     bestelling binnen 7 dagen was, rood daarboven (of als er nog nooit een
-    bestelling ontvangen is)."""
+    bestelling ontvangen is). In de winterstop "rust": dan hoeft er niets
+    besteld te worden (2.29.0)."""
     open_bestelling = db.execute(
         "SELECT * FROM bestellingen WHERE status = 'besteld' ORDER BY aangemaakt_op DESC LIMIT 1"
     ).fetchone()
@@ -53,15 +72,16 @@ def bereken_bestelling_status(db):
     laatste_ontvangen = db.execute(
         "SELECT * FROM bestellingen WHERE status = 'ontvangen' ORDER BY ontvangen_op DESC LIMIT 1"
     ).fetchone()
+    stop = in_stop(db)
+    if stop is not None:
+        return {"status": "rust", "tekst": f"{stop['naam']}: nu niets te bestellen", "laatste_bestelling": laatste_ontvangen}
     if laatste_ontvangen is None:
         return {"status": "rood", "tekst": "Nog nooit ontvangen", "laatste_bestelling": None}
 
-    dagen_geleden = (
-        datetime.now() - datetime.strptime(laatste_ontvangen["ontvangen_op"], "%Y-%m-%d %H:%M")
-    ).days
-    if dagen_geleden <= 7:
+    dagen = dagen_geleden(laatste_ontvangen["ontvangen_op"])
+    if dagen <= 7:
         status = "groen"
-        tekst = f"{dagen_geleden} dag{'' if dagen_geleden == 1 else 'en'} geleden"
+        tekst = f"{dagen} dag{'' if dagen == 1 else 'en'} geleden"
     else:
         status = "rood"
         tekst = "Meer dan 7 dagen niet ontvangen"
@@ -115,21 +135,24 @@ def bereken_frituurvet_status(db):
     """Status van het statusblokje 'Frituurvet': groen zolang de laatste
     vervanging binnen het ingestelde aantal dagen (instellingen tabel,
     standaard 14) valt, rood daarboven of als er nog nooit een vervanging
-    is gelogd."""
+    is gelogd. In de winterstop wordt er niet gefrituurd: dan blijft het
+    groen ("stop"), tot er voor de herstart besteld kan worden (2.29.0)."""
     interval = db.execute(
         "SELECT frituurvet_interval_dagen FROM instellingen WHERE id = 1"
     ).fetchone()["frituurvet_interval_dagen"]
     laatste = db.execute(
         "SELECT * FROM frituurvet_vervangingen ORDER BY datum DESC, id DESC LIMIT 1"
     ).fetchone()
+    stop = in_stop(db)
     if laatste is None:
-        return {"laatste": None, "dagen_geleden": None, "interval": interval, "ok": False}
-    dagen_geleden = (datetime.now() - datetime.strptime(laatste["datum"], "%Y-%m-%d %H:%M")).days
+        return {"laatste": None, "dagen_geleden": None, "interval": interval, "ok": stop is not None, "stop": stop is not None}
+    dagen = dagen_geleden(laatste["datum"])
     return {
         "laatste": laatste,
-        "dagen_geleden": dagen_geleden,
+        "dagen_geleden": dagen,
         "interval": interval,
-        "ok": dagen_geleden <= interval,
+        "ok": dagen <= interval or stop is not None,
+        "stop": dagen > interval and stop is not None,
     }
 
 
@@ -185,8 +208,8 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
         bestelling = bereken_bestelling_status(db)
         if bestelling["status"] == "oranje":
             taken.append(_taak("Bestelling inboeken", "Er staat een bestelling open: boek 'm in zodra de levering binnen is", "bestellijst"))
-        # Alleen wat nog niet besteld is (2.28.0): wat al in de open bestelling staat, hoeft niet nog eens.
-        laag = _onder_minimum(db, zonder_besteld=True)
+        # Alleen wat nog niet besteld is (2.28.0), en rond een winterstop alleen wat dan nodig is (2.29.0).
+        laag = len(bestel_suggesties(db))
         if laag:
             taken.append(
                 _taak(
@@ -197,18 +220,21 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
                 )
             )
         # Vaste besteldag van een leverancier (zie leveranciers.py) en er is iets onder het minimum.
+        import sluitperiode
         from leveranciers import vandaag_bestellen
 
-        for lev, aantal in vandaag_bestellen(db, vandaag_amsterdam()):
-            taken.append(
-                _taak(
-                    f"Vandaag bestellen bij {lev['naam']}",
-                    (f"Vóór {lev['bestellen_voor']} · " if lev["bestellen_voor"] else "")
-                    + f"{aantal} {'product' if aantal == 1 else 'producten'} onder het minimum",
-                    "bestellijst",
-                    urgent=True,
-                )
-            )
+        fasen = sluitperiode.bestelfasen(db)
+        for lev, aantal, fase in vandaag_bestellen(db, vandaag_amsterdam(), fasen):
+            detail = f"Vóór {lev['bestellen_voor']} · " if lev["bestellen_voor"] else ""
+            if fase == sluitperiode.VOOR:
+                # De laatste keer voor de stop: het plan rekent uit wat er nog bij moet, zonder het minimum.
+                detail += f"de laatste levering vóór de {fasen['naam'].lower()}: kijk wat er nog bij moet"
+            else:
+                detail += f"{aantal} {'product' if aantal == 1 else 'producten'} onder het minimum"
+                if fase == sluitperiode.HERSTART:
+                    detail += f", voor de herstart op {datum_lang(fasen['periode']['eerste_open'])}"
+            taken.append(_taak(f"Vandaag bestellen bij {lev['naam']}", detail,
+                               "prognose_stop" if fase == sluitperiode.VOOR else "bestellijst", urgent=True))
         # Evenementen in de komende 7 dagen (zie Prognose > Evenementen).
         vandaag = vandaag_amsterdam()
         for e in db.execute(

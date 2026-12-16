@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {# De oude tellingen van een fles die per glas verkocht wordt: eerst kijken wat er verandert, dan omrekenen. Zie glazen.py. #}
 {% from '_iconen.html' import icoon %}
-{% macro euro(x) %}&euro; {{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% macro euro(x) %}&euro; {{ komma(x) }}{% endmacro %}
 {% block titel %}Oude tellingen van {{ product.naam }}{% endblock %}
 {% block venster_titel %}
 <a href="{{ url_for('product_bewerken', product_id=product.id) }}" class="cs-terug">{{ icoon('terug') }} {{ product.naam }}</a>

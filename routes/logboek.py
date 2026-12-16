@@ -36,6 +36,7 @@ LOGBOEK_ACTIES = {
     "kassa_telling_heropenen": "Kassatelling heropend",
     "kassa_telling_bewerken": "Kassatelling bewerkt",
     "kassa_telling_omzet_corrigeren": "Omzet kassatelling gecorrigeerd",
+    "kassa_telling_kaartomzet": "Kaartbetalingen kassatelling gecorrigeerd",
     "kassa_telling_coupures_corrigeren": "Getelde coupures kassa gecorrigeerd",
     "kassa_mutatie_nieuw": "Kassa afdracht/toevoeging geboekt",
     "kassa_mutatie_corrigeren": "Kassa afdracht/toevoeging gecorrigeerd",
@@ -51,6 +52,17 @@ LOGBOEK_ACTIES = {
     "merk_afspraak_verwijderen": "Afspraak met een merk verwijderd",
     "product_oude_tellingen": "Oude tellingen omgerekend naar glazen",
     "product_verwijderen": "Product verwijderd",
+    "product_archiveren": "Product gearchiveerd",
+    "producten_archiveren": "Producten gearchiveerd",
+    "product_terugzetten": "Product teruggezet uit het archief",
+    "artikel_bewerken": "Artikel (barcode) bewerkt",
+    "artikel_verwijderen": "Artikel (barcode) verwijderd",
+    "keuken_prijzen": "Verkoopprijzen van de keuken gewijzigd",
+    "keuken_instellingen": "Instellingen van de keuken gewijzigd",
+    "prognose_verkoopdagen": "Verkoopdagen gewijzigd",
+    "prognose_uitzondering_toevoegen": "Kantine open of gesloten gezet",
+    "prognose_uitzondering_verwijderen": "Uitzondering op de verkoopdagen verwijderd",
+    "prognose_uitzondering_periode_verwijderen": "Uitzondering op de verkoopdagen verwijderd",
     "producten_bulk_bewerken": "Producten in bulk bewerkt",
     "producten_prijzen": "Verkoopprijzen in bulk gewijzigd of klaargezet",
     "prijs_gepland_verwijderen": "Geplande prijswijziging verwijderd",
@@ -71,6 +83,28 @@ LOGBOEK_ACTIES = {
     "kiosk_tv_verwijderen": "Tv ontkoppeld",
 }
 
+# Dezelfde handelingen in de app (handterminal en tablet), 2.29.0. De omschrijving is de melding die de app teruggeeft,
+# met erbij welk toestel het was; een route die er meer over kan zeggen, zet die tekst in g.logboek_tekst. De eerste twee
+# schrijven zelf (met de oude en de nieuwe waarde) en staan hier alleen voor hun naam.
+APP_ACTIES = {
+    "api_app_product_instellingen": "Product bewerkt",
+    "api_app_product_bewerken": "Product bewerkt",
+    "tablet_code_inloggen": "Ingelogd in de app",
+    "api_app_artikel": LOGBOEK_ACTIES["artikel_bewerken"],
+    "api_app_artikel_verwijderen": LOGBOEK_ACTIES["artikel_verwijderen"],
+    "api_app_kassa_goedkeuren": LOGBOEK_ACTIES["kassa_telling_goedkeuren"],
+    "api_app_kluis_goedkeuren": LOGBOEK_ACTIES["kluis_telling_goedkeuren"],
+    "api_app_kassa_mutatie": LOGBOEK_ACTIES["kassa_mutatie_nieuw"],
+    "api_app_kluis_mutatie": LOGBOEK_ACTIES["kluis_mutatie_nieuw"],
+    "api_app_telling_regel_corrigeren": LOGBOEK_ACTIES["telling_regel_corrigeren"],
+    "api_app_keuken_prijzen": LOGBOEK_ACTIES["keuken_prijzen"],
+    "api_app_keuken_instellingen": LOGBOEK_ACTIES["keuken_instellingen"],
+    "api_app_verkoopdagen": LOGBOEK_ACTIES["prognose_verkoopdagen"],
+    "api_app_aanmelding_goedkeuren": LOGBOEK_ACTIES["club_van_20_aanmelding_goedkeuren"],
+    "api_app_aanmelding_afwijzen": LOGBOEK_ACTIES["club_van_20_aanmelding_afwijzen"],
+    "api_app_tv_koppelen": LOGBOEK_ACTIES["kiosk_tv_koppelen"],
+}
+
 TOONBARE_DAGEN = (7, 30, 90, 365)
 STANDAARD_DAGEN = 30
 MAX_REGELS = 500
@@ -84,7 +118,13 @@ def _aantal_flashes():
 
 def schrijf_logboek(db, endpoint, omschrijving=None):
     """Voegt 1 regel toe aan het logboek. Los beschikbaar zodat een route
-    iets kan loggen dat het centrale mechanisme niet ziet."""
+    iets kan loggen dat het centrale mechanisme niet ziet; dat slaat dit
+    verzoek daarna over."""
+    logboek_overslaan()
+    _voeg_toe(db, endpoint, omschrijving)
+
+
+def _voeg_toe(db, endpoint, omschrijving):
     db.execute(
         """INSERT INTO logboek (datum, gebruiker_id, gebruiker_naam, endpoint, actie, omschrijving)
            VALUES (?, ?, ?, ?, ?, ?)""",
@@ -93,11 +133,39 @@ def schrijf_logboek(db, endpoint, omschrijving=None):
             session.get("gebruiker_id"),
             session.get("gebruiker_naam"),
             endpoint,
-            LOGBOEK_ACTIES.get(endpoint, endpoint),
+            LOGBOEK_ACTIES.get(endpoint) or APP_ACTIES.get(endpoint, endpoint),
             (omschrijving or "")[:MAX_OMSCHRIJVING] or None,
         ),
     )
     db.commit()
+
+
+def logboek_overslaan():
+    """Dit verzoek hoeft niet (nog eens) in het logboek: de route schreef het zelf al, er veranderde niets, of de app
+    stuurde dezelfde actie opnieuw."""
+    g.logboek_geschreven = True
+
+
+def toestel():
+    """'via de tablet' of 'via de handterminal', naar hoe de app zich meldt (App.userAgentNaam)."""
+    return "via de tablet" if "KantineTablet" in request.headers.get("User-Agent", "") else "via de handterminal"
+
+
+def _omschrijving_app(response):
+    """De omschrijving van een actie uit de app, of None als er niets te loggen valt (mislukt, of vandaag al ingelogd)."""
+    inhoud = response.get_json(silent=True) if response.is_json else None
+    if response.status_code != 200 or not isinstance(inhoud, dict) or inhoud.get("fout"):
+        return None
+    if request.endpoint == "tablet_code_inloggen":
+        # De app vraagt de code een paar keer per avond: één regel per persoon per dag is genoeg.
+        if not inhoud.get("geldig") or get_db().execute(
+            "SELECT 1 FROM logboek WHERE gebruiker_id = ? AND endpoint = ? AND datum >= ? LIMIT 1",
+            (session.get("gebruiker_id"), request.endpoint, now_str()[:10]),
+        ).fetchone():
+            return None
+        return toestel()
+    tekst = g.get("logboek_tekst") or inhoud.get("melding") or ""
+    return f"{tekst} ({toestel()})".strip()
 
 
 def _omschrijving_uit_flashes(vanaf):
@@ -117,11 +185,18 @@ def register_routes(app):
     @app.before_request
     def logboek_onthoud_flashes():
         g.logboek_flashes_voor = _aantal_flashes()
+        g.pop("logboek_geschreven", None)
+        g.pop("logboek_tekst", None)
 
     @app.after_request
     def logboek_vastleggen(response):
         # De route schreef het logboek al zelf (zie schrijf_logboek), bijvoorbeeld omdat de sessie daarna leeg is.
         if g.pop("logboek_geschreven", False):
+            return response
+        if request.method == "POST" and request.endpoint in APP_ACTIES:
+            omschrijving = _omschrijving_app(response)
+            if omschrijving is not None:
+                _voeg_toe(get_db(), request.endpoint, omschrijving)
             return response
         if request.method != "POST" or request.endpoint not in LOGBOEK_ACTIES:
             return response
@@ -140,7 +215,7 @@ def register_routes(app):
         omschrijving = _omschrijving_uit_flashes(g.logboek_flashes_voor)
         if omschrijving is None:
             return response
-        schrijf_logboek(get_db(), request.endpoint, omschrijving)
+        _voeg_toe(get_db(), request.endpoint, omschrijving)
         return response
 
     def _gekozen_filter():

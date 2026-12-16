@@ -1,7 +1,7 @@
 """Beheer > Noodstop: de hele site en de tv-schermen afsluiten en weer openen (zie noodstop.py). Alleen voor de
 eigenaar; de bewaking zelf (wat er dicht is tijdens een noodstop) staat in app.py (noodstop_bewaken)."""
 
-from flask import flash, g, jsonify, redirect, render_template, request, session, url_for
+from flask import flash, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 import noodstop
@@ -53,7 +53,6 @@ def register_routes(app):
         # In het logboek met wie het deed, want zo meteen is ook deze sessie leeg.
         schrijf_logboek(db, "noodstop_dicht", "Noodstop: de site en de schermen zijn afgesloten en iedereen is "
                         "uitgelogd, ook de beheerders.")
-        g.logboek_geschreven = True
         # Iedereen is uitgelogd (sessie_versie omhoog), ook de eigenaar zelf: weer inloggen kan alleen als beheerder,
         # met de noodcode.
         session.clear()

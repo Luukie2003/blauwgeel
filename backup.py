@@ -234,6 +234,9 @@ def herstel_backup(bestandsnaam):
     live_conn = sqlite3.connect(BRON)
     with live_conn:
         backup_conn.backup(live_conn)
+    # De WAL-modus van de database (die hier niet mag, zie database.get_db) zit in het bestand en komt dus mee uit een oude
+    # kopie: eind augustus 2026 stond hij even aan.
+    live_conn.execute("PRAGMA journal_mode = DELETE")
     backup_conn.close()
     live_conn.close()
     return True

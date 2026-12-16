@@ -186,10 +186,19 @@ def bereken_omzet_trend_periode(db, van, tot):
     ).fetchall()
 
     top_verkopers = []
+    totale_omzet = 0
     if tellingen:
         telling_ids = [t["id"] for t in tellingen]
         placeholders = ",".join("?" for _ in telling_ids)
         netto = netto_verkocht()
+        # Het totaal zonder telfouten (2.29.0), zoals bij Marge en Inkoop en verkoop. De balken blijven wat er bij die
+        # telling weg was: een telfout hoort bij de telling ervoor, dus per telling valt hij er niet af te halen.
+        totale_omzet = max(0, db.execute(
+            f"""SELECT COALESCE(SUM({netto} * tr.verkoopprijs), 0)
+                FROM telling_regels tr JOIN tellingen t ON t.id = tr.telling_id
+                WHERE tr.telling_id IN ({placeholders})""",
+            telling_ids,
+        ).fetchone()[0])
         top_verkopers = db.execute(
             f"""SELECT p.naam AS product_naam, p.eenheid, p.categorie, p.subcategorie,
                        SUM({netto}) AS verkocht,
@@ -206,7 +215,6 @@ def bereken_omzet_trend_periode(db, van, tot):
         ).fetchall()
 
     max_omzet = max((t["omzet"] for t in tellingen), default=0)
-    totale_omzet = sum(t["omzet"] for t in tellingen)
 
     # Thuiswedstrijden per telling-periode: elke balk vertegenwoordigt de
     # periode sinds de vorige telling (of 'van' voor de eerste balk in dit
@@ -350,6 +358,8 @@ def bereken_week_overzicht(db, vandaag=None):
         if p["inkoopprijs"] == 0 or p["categorie"] not in niet_verplicht_categorieen
     ]
 
+    import sluitperiode
+
     return {
         "week_van": week_van,
         "week_tot": week_tot,
@@ -364,6 +374,8 @@ def bereken_week_overzicht(db, vandaag=None):
         "geteld_tot": geteld_tot,
         "top_verkopers": huidige["top_verkopers"],
         "onder_minimum": bestel_suggesties(db),
+        # Rond een winterstop staat hier waarom er (bijna) niets te bestellen is (2.29.0).
+        "stop": sluitperiode.melding(sluitperiode.bestelfasen(db), "op de bestellijst"),
         "open_bestellingen": open_bestellingen,
         "nieuwe_mededelingen": nieuwe_mededelingen,
         "zonder_prijs": zonder_prijs,

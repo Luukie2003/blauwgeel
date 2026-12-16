@@ -5,14 +5,14 @@
         {% if omzet_trend.weektrend and omzet_trend.weektrend.samenvatting %}
         {% set sv = omzet_trend.weektrend.samenvatting %}
         <span class="tekst-zacht">
-            Vorige week (wk {{ sv.week }}): <strong>&euro; {{ '%.0f'|format(sv.omzet) }}</strong>
+            Vorige week (wk {{ sv.week }}): <strong>&euro; {{ komma(sv.omzet, 0) }}</strong>
             {% if sv.verschil_percentage is not none %}
             <span class="omzet-delta {{ 'positief' if sv.verschil_percentage >= 0 else 'negatief' }}">
                 {{ '+' if sv.verschil_percentage >= 0 else '' }}{{ '%.0f'|format(sv.verschil_percentage) }}%
             </span>
             t.o.v. wk {{ sv.week_ervoor }}
             {% endif %}
-            {% if sv.keuken %} &middot; keuken &euro; {{ '%.0f'|format(sv.keuken) }}{% endif %}
+            {% if sv.keuken %} &middot; keuken &euro; {{ komma(sv.keuken, 0) }}{% endif %}
         </span>
         {% elif not omzet_trend.weektrend and omzet_trend.verschil_percentage is not none %}
         <span class="tekst-zacht">
@@ -31,7 +31,7 @@
         {{ sv.thuiswedstrijden }} thuiswedstrijd{{ 'en' if sv.thuiswedstrijden != 1 }} in wk {{ sv.week }},
         {{ sv.thuiswedstrijden_ervoor }} in wk {{ sv.week_ervoor }}.
         {% if sv.verschil_gemiddelde_percentage is not none and sv.aantal_voor_gemiddelde >= 2 %}
-        Gemiddeld van de {{ sv.aantal_voor_gemiddelde }} weken daarvoor: &euro; {{ '%.0f'|format(sv.gemiddelde) }}
+        Gemiddeld van de {{ sv.aantal_voor_gemiddelde }} weken daarvoor: &euro; {{ komma(sv.gemiddelde, 0) }}
         (<span class="omzet-delta {{ 'positief' if sv.verschil_gemiddelde_percentage >= 0 else 'negatief' }}">{{ '+' if sv.verschil_gemiddelde_percentage >= 0 else '' }}{{ '%.0f'|format(sv.verschil_gemiddelde_percentage) }}%</span>).
         {% endif %}
     </p>
@@ -40,12 +40,12 @@
     {% endif %}
     <div class="omzet-trend-grafiek">
         {% for balk in omzet_trend.weektrend.balken %}
-        <div class="omzet-bar-kolom" title="Week {{ balk.week }} ({{ balk.van[8:10] }}-{{ balk.van[5:7] }} t/m {{ balk.tot[8:10] }}-{{ balk.tot[5:7] }}): &euro; {{ '%.2f'|format(balk.omzet) }}, {{ balk.thuiswedstrijden }} thuiswedstrijd{{ 'en' if balk.thuiswedstrijden != 1 }}{% if not balk.volledig %}, nog niet volledig{% endif %}">
-            <span class="omzet-bar-waarde">&euro;{{ '%.0f'|format(balk.omzet) }}</span>
+        <div class="omzet-bar-kolom" title="Week {{ balk.week }} ({{ balk.van[8:10] }}-{{ balk.van[5:7] }} t/m {{ balk.tot[8:10] }}-{{ balk.tot[5:7] }}): &euro; {{ komma(balk.omzet) }}, {{ balk.thuiswedstrijden }} thuiswedstrijd{{ 'en' if balk.thuiswedstrijden != 1 }}{% if not balk.volledig %}, nog niet volledig{% endif %}">
+            <span class="omzet-bar-waarde">&euro;{{ komma(balk.omzet, 0) }}</span>
             <div class="omzet-bar{{ '' if balk.volledig else ' omzet-bar-afwijkend' }}" style="height: {{ balk.hoogte_pct }}%"></div>
             <span class="omzet-bar-label">wk {{ balk.week }}</span>
             <span class="omzet-bar-wedstrijden">{% if balk.thuiswedstrijden %}&#9917; {{ balk.thuiswedstrijden }}{% else %}&nbsp;{% endif %}</span>
-            {% if balk.keuken is defined %}<span class="omzet-bar-keuken" title="Keuken: &euro; {{ '%.2f'|format(balk.keuken) }}">{% if balk.keuken %}&#127859; &euro;{{ '%.0f'|format(balk.keuken) }}{% else %}&nbsp;{% endif %}</span>{% endif %}
+            {% if balk.keuken is defined %}<span class="omzet-bar-keuken" title="Keuken: &euro; {{ komma(balk.keuken) }}">{% if balk.keuken %}&#127859; &euro;{{ komma(balk.keuken, 0) }}{% else %}&nbsp;{% endif %}</span>{% endif %}
             <span class="omzet-bar-dagen">{{ 'loopt' if balk.lopend else ('nog onvolledig' if not balk.volledig else '') }}</span>
         </div>
         {% endfor %}
@@ -58,8 +58,8 @@
     <div class="omzet-trend-grafiek">
         {% for balk in omzet_trend.balken %}
         <div class="omzet-bar-kolom">
-            <span class="omzet-bar-waarde">€{{ '%.0f'|format(balk.omzet) }}</span>
-            <div class="omzet-bar" style="height: {{ balk.hoogte_pct }}%" title="€ {{ '%.2f'|format(balk.omzet) }}"></div>
+            <span class="omzet-bar-waarde">€{{ komma(balk.omzet, 0) }}</span>
+            <div class="omzet-bar" style="height: {{ balk.hoogte_pct }}%" title="€ {{ komma(balk.omzet) }}"></div>
             <span class="omzet-bar-label">{{ balk.datum_kort }}</span>
         </div>
         {% endfor %}
@@ -78,7 +78,7 @@
                 <tr>
                     <td>{{ tv.product_naam }}</td>
                     <td>{{ tv.verkocht }} {{ tv.eenheid }}</td>
-                    <td>€ {{ '%.2f'|format(tv.omzet) }}</td>
+                    <td>€ {{ komma(tv.omzet) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

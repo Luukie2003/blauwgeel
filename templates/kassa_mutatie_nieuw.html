@@ -16,11 +16,11 @@
 
 <div class="statgrid">
     <div class="stat">
-        <div class="getal">€ {{ '%.2f'|format(kassalade_stand.stand) }}</div>
+        <div class="getal">€ {{ komma(kassalade_stand.stand) }}</div>
         <div class="label">Kassalade &mdash; huidige bekende stand</div>
     </div>
     <div class="stat">
-        <div class="getal">€ {{ '%.2f'|format(kluis_stand.stand) }}</div>
+        <div class="getal">€ {{ komma(kluis_stand.stand) }}</div>
         <div class="label">Kluis &mdash; huidige bekende stand</div>
     </div>
 </div>

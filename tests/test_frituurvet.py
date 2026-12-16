@@ -122,6 +122,6 @@ def test_keuken_toont_geen_inkoopprijs_en_geen_namen_van_andere_categorieen(inge
     db.commit()
 
     body = ingelogde_client.get("/keuken").data.decode()
-    assert "0.75" not in body
+    assert "0.75" not in body and "0,75" not in body
     assert 'data-categorie="Bier"' not in body
     assert "Tap Bier" not in body

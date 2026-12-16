@@ -4,8 +4,8 @@ en of de leveringen klopten met de bestellingen.
 Inkoop is alles wat buiten een telling om is bijgeboekt (een ontvangen bestelling, een ingeboekte factuur, een losse
 levering), behalve correcties (een opmerking met 'correctie' of 'gecorrigeerd'), min wat als retour is uitgeboekt. De
 waarde is tegen de huidige inkoopprijs per stuk (zie inkoop_per_stuk). Verkocht en omzet komen uit de gewone tellingen,
-met de verkoopprijs van het moment van tellen (zoals bij Marge). De keuken telt apart en doet hier niet mee, net als
-producten met 'Niet tellen'.
+met de verkoopprijs van het moment van tellen, min de telfouten (netto_verkocht, 2.29.0): dan staat hier dezelfde omzet
+als bij Marge. De keuken telt apart en doet hier niet mee, net als producten met 'Niet tellen'.
 
 'Verkocht' is wat er bij het tellen weg was, dus ook breuk of gratis drankjes die niet als derving zijn geboekt. Een
 telverschil is een telling waarbij er meer stond dan de app verwachtte (een eerdere telfout of een levering die niet is
@@ -13,6 +13,7 @@ ingeboekt); de eerste keer dat een product wordt geteld, telt niet als telversch
 
 from datetime import datetime, timedelta
 
+from helpers.omzet import netto_verkocht
 from helpers.producten import inkoop_per_stuk
 from productkaart import KEUKEN_CATEGORIE
 
@@ -102,7 +103,7 @@ def bereken_inkoop_verkoop(db, weken, vandaag):
             maand(m["datum"])["inkoop"] -= waarde
 
     for r in db.execute(
-        """SELECT r.product_id, r.verkocht, r.verkoopprijs, r.correctie, t.datum,
+        f"""SELECT r.product_id, {netto_verkocht('r', 't')} AS verkocht, r.verkoopprijs, r.correctie, t.datum,
                   EXISTS (SELECT 1 FROM telling_regels r2 JOIN tellingen t2 ON t2.id = r2.telling_id
                           WHERE r2.product_id = r.product_id AND t2.datum < t.datum) AS eerder_geteld
            FROM telling_regels r JOIN tellingen t ON t.id = r.telling_id
@@ -120,6 +121,8 @@ def bereken_inkoop_verkoop(db, weken, vandaag):
         m = maand(r["datum"])
         m["verkocht"] += r["verkocht"] * inkoop_per_stuk(alle_producten[r["product_id"]])
         m["omzet"] += r["verkocht"] * r["verkoopprijs"]
+    for d in per.values():  # de telfout kan van voor de periode zijn: net als bij Marge nooit onder nul
+        d["verkocht"], d["omzet"] = max(0, d["verkocht"]), max(0.0, d["omzet"])
 
     onderweg = {
         r["product_id"]: r["aantal"]

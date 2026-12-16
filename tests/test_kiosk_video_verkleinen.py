@@ -65,7 +65,7 @@ def test_een_zware_video_wordt_vervangen_door_de_verkleinde(videomap, tmp_path, 
     assert (videomap / naam).read_bytes() == _mp4(5)  # het verkleinde bestand
     assert _bestanden(videomap) == [naam]  # het origineel is weg: er blijft 1 bestand over
     assert duur == 5
-    assert re.fullmatch(r"De video is automatisch verkleind van 6\.\d MB naar 0\.0 MB\.", meldingen[0])
+    assert re.fullmatch(r"De video is automatisch verkleind van 6,\d MB naar 0,0 MB\.", meldingen[0])
     argumenten = log.read_text()
     assert "scale=" in argumenten and "libx264" in argumenten and "+faststart" in argumenten and "-crf 26" in argumenten
     assert "-maxrate 4M" in argumenten

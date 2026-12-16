@@ -4,7 +4,7 @@ from flask import current_app, jsonify, render_template, request, session, url_f
 
 import barcodes
 from database import get_db
-from helpers import heeft_sectie_toegang
+from helpers import euros, heeft_sectie_toegang
 
 MIN_TEKENS = 2
 LIMIET_LIVE = 4
@@ -218,7 +218,7 @@ def zoek_alles(db, term, rol, secties, nav_items, limiet):
                 {"p": patroon, "d": datum, "max": limiet + 1},
             ).fetchall(),
             lambda r: {
-                "titel": f"{'Afdracht' if r['type'] == 'afdracht' else 'Toevoeging'} € {r['bedrag']:.2f}".replace(".", ",")
+                "titel": f"{'Afdracht' if r['type'] == 'afdracht' else 'Toevoeging'} {euros(r['bedrag'])}"
                 + f" · {_nl_datum(r['datum'])}",
                 "detail": " · ".join(x for x in (f"door {r['naam']}" if r["naam"] else "", _kort(r["opmerking"], 60)) if x),
                 "url": url_for("kassa_geschiedenis"),
@@ -251,7 +251,7 @@ def zoek_alles(db, term, rol, secties, nav_items, limiet):
                 {"p": patroon, "d": datum, "max": limiet + 1},
             ).fetchall(),
             lambda r: {
-                "titel": f"{'Storting' if r['type'] == 'storting' else 'Opname'} € {r['bedrag']:.2f}".replace(".", ",")
+                "titel": f"{'Storting' if r['type'] == 'storting' else 'Opname'} {euros(r['bedrag'])}"
                 + f" · {_nl_datum(r['datum'])}",
                 "detail": " · ".join(x for x in (f"door {r['naam']}" if r["naam"] else "", _kort(r["opmerking"], 60)) if x),
                 "url": url_for("kluis_geschiedenis"),

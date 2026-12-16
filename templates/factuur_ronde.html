@@ -2,7 +2,7 @@
 {% set r = g_ronde.ronde %}
 {% set open = r.status == 'open' %}
 {% block titel %}{{ 'Factuur ' ~ r.factuurnummer if r.factuurnummer else ('Bestelling #' ~ r.bestelling_id if r.bestelling_id else 'Inboekronde #' ~ r.id) }}{% endblock %}
-{% macro euro(bedrag) %}&euro; {{ '%.2f'|format(bedrag)|replace('.', ',') }}{% endmacro %}
+{% macro euro(bedrag) %}&euro; {{ komma(bedrag) }}{% endmacro %}
 {% block venster_titel %}
 {% from '_iconen.html' import icoon %}
 <a href="{{ url_for('facturen_overzicht') }}" class="cs-terug">{{ icoon('terug') }} Factuur inboeken</a>

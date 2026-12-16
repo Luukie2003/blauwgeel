@@ -158,9 +158,16 @@ def register_routes(app):
         # Het besteladvies is hetzelfde als op de bestellijst en bij het product (bestelvoorstel.adviezen): tot de
         # levering na de volgende bestelling, los van hoeveel dagen je hier bekijkt.
         adviezen = bestelvoorstel.adviezen(db)["producten"] if prognose["beschikbaar"] else {}
+        fasen = sluitperiode.bestelfasen(db)
+        stop = sluitperiode.melding(fasen, "op de bestellijst")
+        alles_dicht = prognose["beschikbaar"] and not any(d["open"] for d in prognose["dagen_overzicht"])
+        if alles_dicht and stop is None:  # dicht, maar te kort voor een winterstop
+            stop = (f"De kantine is de komende {prognose['dagen']} dagen dicht", "Er wordt dan niets verkocht.")
         return render_template(
             "_prognose_resultaat.html",
             prognose=prognose,
+            stop=stop,
+            alles_dicht=alles_dicht,
             adviezen=adviezen,
             dagen=dagen,
             categorie=categorie,

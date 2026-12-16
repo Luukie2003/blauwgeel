@@ -180,7 +180,7 @@ def test_kaartbetalingen_invullen_bij_kassa_tellen(ingelogde_client, db):
     assert t["contante_omzet"] == 100 and t["kaart_omzet"] == 250.5
     assert t["verwacht_bedrag"] == round(t["verwacht_bedrag"], 2)  # de kaart telt niet mee voor de la
     tekst = ingelogde_client.get(f"/kassa/tellingen/{t['id']}").data.decode()
-    assert "Kaartbetalingen sinds vorige telling" in tekst and "250.50" in tekst
+    assert "Kaartbetalingen sinds vorige telling" in tekst and "250,50" in tekst
 
 
 def test_kaartbetalingen_achteraf_verbeteren_raakt_de_la_niet(ingelogde_client, db):

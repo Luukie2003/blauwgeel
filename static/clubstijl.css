@@ -656,5 +656,7 @@ main.cs-ingang-inhoud { display: flex; flex-direction: column; align-items: cent
 .cs-wist { margin: 0 0 0.4rem; font-size: 0.88rem; }
 .cs-wist-dag { white-space: nowrap; }
 .cs-dagwaarde td { white-space: nowrap; }
+.cs-soortdag .cs-getal { white-space: nowrap; }
+.cs-soortdag .badge { white-space: normal; }
 .cs-dagwaarde th { white-space: normal; }
 .cs-melding.cs-melding-info { border-left-color: var(--geel); }

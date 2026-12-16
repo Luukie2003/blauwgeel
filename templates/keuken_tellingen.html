@@ -1,6 +1,6 @@
 {% extends basis_template %}
 {% block titel %}Keukentellingen{% endblock %}
-{% macro euro(x) %}&euro; {{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% macro euro(x) %}&euro; {{ komma(x) }}{% endmacro %}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>Keukentellingen</h1>

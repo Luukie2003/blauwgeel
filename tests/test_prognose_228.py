@@ -151,8 +151,9 @@ def test_met_een_rustig_vrijdagteam_kiest_de_prognose_de_ruime_grenzen(db):
 
 
 def _keuze(monkeypatch, uitslagen):
-    """_kies_berekening met vaste uitkomsten van de terugtoets, in de volgorde gewoon, ruim, per_soort."""
-    reeks = iter(uitslagen)
+    """_kies_berekening met vaste uitkomsten van de terugtoets, in de volgorde gewoon, ruim, per_soort en (sinds 2.29.0)
+    dagbedrag; wat er niet bij staat, is niet getoetst."""
+    reeks = iter([*uitslagen, *[None] * (len(basis.BEREKENINGEN) - len(uitslagen))])
     monkeypatch.setattr(voorspelling, "toets_tellingen", lambda rijen, nu, leer, aantal=8: [])
     monkeypatch.setattr(voorspelling, "vat_toets_samen", lambda getoetst: next(reeks))
     return voorspelling._kies_berekening([], NU)["gekozen"]
@@ -183,10 +184,10 @@ def test_de_prognose_zegt_welke_berekening_ze_gebruikt(db):
     assert gewoon["per_telling"] and set(gewoon["per_telling"]) == set(gekozen["per_telling"])  # dezelfde tellingen
 
 
-def test_prognose_en_verkoop_laat_de_drie_manieren_zien(ingelogde_client, db):
+def test_prognose_en_verkoop_laat_de_manieren_naast_elkaar_zien(ingelogde_client, db):
     _kantine(db)
     html = ingelogde_client.get("/prognose/terugblik/resultaat").data.decode()
-    assert "Drie manieren van rekenen" in html and "gebruikt</span>" in html
+    assert "Vier manieren van rekenen" in html and "gebruikt</span>" in html and "Een bedrag per soort dag" in html
     assert "Omzet meestal ernaast" in html and "Per product meestal ernaast" in html
     assert "Voorspeld met de andere manieren:" in html and "&amp;euro;" not in html
 

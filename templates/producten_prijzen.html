@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titel %}Prijzen aanpassen{% endblock %}
-{% macro bedrag(x) %}{{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% macro bedrag(x) %}{{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}{# ook voor invoervelden: zonder punt bij de duizendtallen #}
 {% macro prijsveld(naam, huidig, label=None) %}
 <span class="prijs-veld">&euro; <input type="text" inputmode="decimal" name="{{ naam }}" class="prijs-invoer" style="width:6rem; text-align:right"
        value="{{ ingevuld.get(naam, bedrag(huidig)) }}" data-orig="{{ bedrag(huidig) }}" {% if label %}aria-label="{{ label }}"{% endif %}></span>

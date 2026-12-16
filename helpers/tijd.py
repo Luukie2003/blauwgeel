@@ -61,12 +61,19 @@ def format_dag_lang(value, vandaag=None):
 
 
 def format_datum_kort(value):
-    """Zet een kale ISO-datum (YYYY-MM-DD, geen tijdstip) om naar
-    dd-mm-jjjj -- voor de looptijd van een Club van 20-lidmaatschap."""
+    """'2026-09-18' -> '18-09-2026'. Staat er een tijd achter ('2026-09-18 22:00'), dan valt die weg: anders kwam er
+    '18 22:00-09-2026' uit."""
     if not value:
         return ""
-    jaar, maand, dag = value.split("-")
+    jaar, maand, dag = str(value)[:10].split("-")
     return f"{dag}-{maand}-{jaar}"
+
+
+def dagen_geleden(value, nu=None):
+    """Hoeveel dagen geleden dit was, op de kalender: maandagavond is op dinsdagochtend 1 dag geleden en op woensdag 2,
+    ook als er nog geen 48 uur voorbij zijn. value: 'jjjj-mm-dd uu:mm' of alleen de datum."""
+    dag = datetime.strptime(str(value)[:10], "%Y-%m-%d").date()
+    return ((nu or datetime.now()).date() - dag).days
 
 
 def voeg_maanden_toe(datum_iso, aantal_maanden):

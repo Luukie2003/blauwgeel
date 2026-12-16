@@ -1,0 +1,11 @@
+{# De uitleg rond een winterstop (2.29.0), zie sluitperiode.melding: (kop, tekst) of None. #}
+{% from '_iconen.html' import icoon %}
+{% if stop %}
+<div class="cs-melding info">
+    {{ icoon('vink') }}
+    <div class="cs-melding-tekst">
+        <strong>{{ stop[0] }}</strong>
+        <p>{{ stop[1] }} <a href="{{ url_for('prognose_stop') }}">Bekijk het plan</a></p>
+    </div>
+</div>
+{% endif %}

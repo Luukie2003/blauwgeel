@@ -230,7 +230,7 @@ def test_op_de_besteldag_staat_het_op_het_overzicht(ingelogde_client, db):
     vandaag = vandaag_amsterdam()
     _leverancier(ingelogde_client, **{f"dag_{vandaag.weekday()}": "on"},
                  product_id=[str(_product(db, "Krap Bier", voorraad=1, min_voorraad=24))])
-    assert [(lev["naam"], n) for lev, n in vandaag_bestellen(db, vandaag)] == [("Robertus", 1)]
+    assert [(lev["naam"], n, fase) for lev, n, fase in vandaag_bestellen(db, vandaag)] == [("Robertus", 1, None)]
     assert vandaag_bestellen(db, vandaag + timedelta(days=1)) == []
     assert "Vandaag bestellen bij Robertus" in ingelogde_client.get("/").data.decode()
 

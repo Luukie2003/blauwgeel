@@ -83,7 +83,7 @@ def test_lege_fust_via_telling_geeft_waarschijnlijke_verkoop(ingelogde_client, d
     assert resp.status_code == 200
     assert "1</td>" in body  # 1 fust leeg
     assert "80</td>" in body  # 80 glazen geschat
-    assert "€ 200.00" in body  # 80 x 2.50
+    assert "€ 200,00" in body  # 80 x 2.50
 
 
 def test_normaal_product_zonder_fust_instelling_telt_niet_mee(ingelogde_client, db):

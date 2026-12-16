@@ -180,7 +180,7 @@
                                 {% if p.actief and p.inkoopprijs == 0 %}
                                 <span class="badge badge-uit" title="Nog geen inkoopprijs ingevuld">€ 0.00 ontbreekt</span>
                                 {% else %}
-                                {{ "€ %.2f"|format(p.inkoopprijs) }} <span class="tekst-zacht">/ {{ p|besteleenheid_naam }}</span>
+                                {{ euros(p.inkoopprijs) }} <span class="tekst-zacht">/ {{ p|besteleenheid_naam }}</span>
                                 {% endif %}
                             </td>
                             {% endif %}
@@ -188,9 +188,9 @@
                                 {% if p.actief and p.verkoopprijs == 0 and p.categorie not in niet_verplicht_categorieen %}
                                 <span class="badge badge-laag" title="Nog geen verkoopprijs ingevuld">€ 0.00 ontbreekt</span>
                                 {% elif p.glazen_per_fust %}
-                                {{ "€ %.2f"|format(p.prijs_per_glas) }} <span class="tekst-zacht">/ glas</span>
+                                {{ euros(p.prijs_per_glas) }} <span class="tekst-zacht">/ glas</span>
                                 {% else %}
-                                {{ "€ %.2f"|format(p.verkoopprijs) }}
+                                {{ euros(p.verkoopprijs) }}
                                 {% endif %}
                             </td>
                             {% if huidige_gebruiker_rol == 'beheerder' and not categorie_vergrendeld %}

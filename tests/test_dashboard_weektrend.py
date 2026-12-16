@@ -115,7 +115,7 @@ def test_dashboard_toont_de_weekvergelijking(ingelogde_client, db, monkeypatch):
 
     tekst = ingelogde_client.get(KAART).data.decode()
 
-    assert f"Vorige week (wk {vorige['week']})" in tekst and "&euro; 1200" in tekst.replace("€", "&euro;")
+    assert f"Vorige week (wk {vorige['week']})" in tekst and "&euro; 1.200" in tekst.replace("€", "&euro;")
     assert "+20%" in tekst  # 1200 tegen 1000
     assert f"t.o.v. wk {ervoor['week']}" in tekst
     assert "1 thuiswedstrijd in wk" in tekst

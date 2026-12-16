@@ -1,16 +1,18 @@
 {# Het berekende deel van het winterstop-plan (sluitperiode.plan). #}
-{% macro euro(x) %}&euro; {{ '%.0f'|format(x) }}{% endmacro %}
+{% macro euro(x) %}&euro; {{ komma(x, 0) }}{% endmacro %}
 {% macro momenten(lijst) %}{% for naam, tekst in lijst %}{{ 'Bij ' ~ naam ~ ' uiterlijk ' ~ tekst }}{{ ', ' if not loop.last else '.' }}{% endfor %}{% endmacro %}
 {% if not plan.beschikbaar %}
 <div class="cs-paneel"><p class="cs-leeg">Er zijn nog te weinig tellingen om de verkoop te voorspellen.</p></div>
 {% else %}
+{% set bezig = not periode.laatste_open %}{# de kantine is al dicht: alles over 'vóór de stop' is voorbij #}
 <div class="cs-scorebord">
-    <div><strong>{{ plan.bestellen|length }}</strong><span>nog bestellen v&oacute;&oacute;r de stop</span></div>
-    <div><strong>{{ plan.opmaken|length }}</strong><span>beter eerst opmaken</span></div>
+    {% if not bezig %}<div><strong>{{ plan.bestellen|length }}</strong><span>nog bestellen v&oacute;&oacute;r de stop</span></div>{% endif %}
     <div><strong>{{ plan.herstart|length }}</strong><span>bestellen voor de herstart</span></div>
+    <div><strong>{{ plan.opmaken|length }}</strong><span>{{ 'datum nakijken' if bezig else 'beter eerst opmaken' }}</span></div>
     <div><strong>{{ euro(plan.waarde_over) }}</strong><span>ligt er tijdens de stop (inkoop)</span></div>
 </div>
 
+{% if not bezig %}
 <section class="cs-paneel">
     <div class="cs-paneel-kop"><h2>Nog bestellen v&oacute;&oacute;r de stop</h2><span class="cs-aantal">{{ plan.bestellen|length }}</span>
         {% if plan.bestellen %}<div class="cs-rechts"><a href="{{ url_for('bestellijst_nalopen') }}" class="btn btn-geel">Bestellijst nalopen</a></div>{% endif %}</div>
@@ -22,27 +24,32 @@
     </table></div>
     {% else %}<p class="cs-leeg">Er ligt genoeg tot de stop. Je hoeft niets meer te bestellen.</p>{% endif %}
 </section>
+{% endif %}
 
 {% if plan.wachten %}
 <section class="cs-paneel">
     <div class="cs-paneel-kop"><h2>Hoeft niet v&oacute;&oacute;r de stop</h2><span class="cs-aantal">{{ plan.wachten|length }}</span></div>
-    <p class="cs-paneel-tekst cs-zacht">Deze zitten onder het minimum en staan dus op de bestellijst, maar er ligt genoeg tot de stop:
+    <p class="cs-paneel-tekst cs-zacht">Deze zitten onder het minimum, maar er ligt genoeg tot de stop. Vlak voor de stop stelt de bestellijst ze ook niet voor:
         {% for p in plan.wachten %}{{ p.naam }} ({{ p.ligt }}{% if p.onderweg %} + {{ p.onderweg }} onderweg{% endif %} van {{ p.minimum }}){{ ', ' if not loop.last else '.' }}{% endfor %}</p>
 </section>
 {% endif %}
 
+{% macro opmaken() %}
 <section class="cs-paneel">
-    <div class="cs-paneel-kop"><h2>Beter eerst opmaken</h2><span class="cs-aantal">{{ plan.opmaken|length }}</span></div>
+    <div class="cs-paneel-kop"><h2>{{ 'Kijk de datum na' if bezig else 'Beter eerst opmaken' }}</h2><span class="cs-aantal">{{ plan.opmaken|length }}</span></div>
     {% if plan.opmaken %}
-    <p class="cs-paneel-tekst cs-zacht">Hier is meer van dan er tot de stop &eacute;n in de eerste twee weken erna nodig is. Zet het in een actie,
-        en kijk of de datum het haalt.</p>
+    <p class="cs-paneel-tekst cs-zacht">{% if bezig %}Hier ligt meer van dan er in de eerste twee weken na de stop nodig is. Controleer of
+        de datum het haalt als de kantine weer open is.{% else %}Hier is meer van dan er tot de stop &eacute;n in de eerste twee weken erna nodig is. Zet het in een actie,
+        en kijk of de datum het haalt.{% endif %}</p>
     <div class="tabel-wrap"><table>
-        <thead><tr><th>Product</th><th class="cs-getal">Ligt er nu</th><th class="cs-getal">Verwacht tot de stop</th><th class="cs-getal">Blijft liggen</th><th class="cs-getal cs-verberg-smal">Waarde</th></tr></thead>
-        <tbody>{% for p in plan.opmaken %}<tr><td>{{ p.naam }}</td><td class="cs-getal">{{ p.ligt }}{% if p.onderweg %} <span class="cs-zacht">+ {{ p.onderweg }} onderweg</span>{% endif %}</td><td class="cs-getal">{{ p.verwacht }}</td><td class="cs-getal"><strong>{{ p.over }}</strong> {{ p.eenheid }}</td><td class="cs-getal cs-verberg-smal">{{ euro(p.waarde) }}</td></tr>{% endfor %}</tbody>
+        <thead><tr><th>Product</th><th class="cs-getal">Ligt er nu</th><th class="cs-getal">{{ 'Verkoop eerste twee weken' if bezig else 'Verwacht tot de stop' }}</th>{% if not bezig %}<th class="cs-getal">Blijft liggen</th>{% endif %}<th class="cs-getal cs-verberg-smal">Waarde</th></tr></thead>
+        <tbody>{% for p in plan.opmaken %}<tr><td>{{ p.naam }}</td><td class="cs-getal">{{ p.ligt }}{% if p.onderweg %} <span class="cs-zacht">+ {{ p.onderweg }} onderweg</span>{% endif %}</td><td class="cs-getal">{{ p.na if bezig else p.verwacht }}</td>{% if not bezig %}<td class="cs-getal"><strong>{{ p.over }}</strong> {{ p.eenheid }}</td>{% endif %}<td class="cs-getal cs-verberg-smal">{{ euro(p.waarde) }}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% else %}<p class="cs-leeg">Er blijft niets opvallends liggen.</p>{% endif %}
 </section>
+{% endmacro %}
 
+{% macro herstart() %}
 <section class="cs-paneel">
     <div class="cs-paneel-kop"><h2>Bestellen voor de herstart</h2><span class="cs-aantal">{{ plan.herstart|length }}</span></div>
     {% if plan.herstart %}
@@ -53,4 +60,7 @@
     </table></div>
     {% else %}<p class="cs-leeg">Er ligt na de stop genoeg om open te gaan.</p>{% endif %}
 </section>
+{% endmacro %}
+
+{% if bezig %}{{ herstart() }}{{ opmaken() }}{% else %}{{ opmaken() }}{{ herstart() }}{% endif %}
 {% endif %}

@@ -8,6 +8,7 @@ from helpers import (
     bereken_kassalade_stand,
     bereken_omzet_en_kassa,
     bereken_kluis_stand,
+    euros,
     kassa_telling_is_zelf_goedgekeurd,
     now_str,
 )
@@ -92,7 +93,7 @@ def boek_kassa_mutatie(db, type_, bedrag, naam, gebruiker_id, ontvanger="", opme
     db.execute("UPDATE instellingen SET kluis_stand = kluis_stand - ? WHERE id = 1", (delta,))
     db.commit()
     werkwoord = "Afdracht" if type_ == "afdracht" else "Toevoeging"
-    return f"{werkwoord} van € {bedrag:.2f} geboekt.".replace(".", ",", 1)  # € 50,25
+    return f"{werkwoord} van {euros(bedrag)} geboekt."
 
 
 def register_routes(app):
@@ -236,8 +237,8 @@ def register_routes(app):
         )
         db.commit()
         flash(
-            f"Contante omzet gecorrigeerd van € {telling['contante_omzet']:.2f} naar "
-            f"€ {nieuwe_omzet:.2f}. De kassastand en andere tellingen zijn niet aangepast.",
+            f"Contante omzet gecorrigeerd van {euros(telling['contante_omzet'])} naar "
+            f"{euros(nieuwe_omzet)}. De kassastand en andere tellingen zijn niet aangepast.",
             "success",
         )
         return redirect(url_for("kassa_telling_detail", telling_id=telling_id))
@@ -320,8 +321,8 @@ def register_routes(app):
             db.commit()
 
             melding = (
-                f"Getelde bedrag gecorrigeerd van € {oud_geteld_bedrag:.2f} naar "
-                f"€ {nieuw_geteld_bedrag:.2f}."
+                f"Getelde bedrag gecorrigeerd van {euros(oud_geteld_bedrag)} naar "
+                f"{euros(nieuw_geteld_bedrag)}."
             )
             melding += (
                 " De kassastand is meteen aangepast."
@@ -417,7 +418,7 @@ def register_routes(app):
         db.execute("UPDATE kassa_tellingen SET kaart_omzet = ? WHERE id = ?", (nieuw, telling_id))
         db.commit()
         flash(
-            f"Kaartbetalingen aangepast van € {telling['kaart_omzet']:.2f} naar € {nieuw:.2f}. "
+            f"Kaartbetalingen aangepast van {euros(telling['kaart_omzet'])} naar {euros(nieuw)}. "
             "De kassastand verandert hier niet door.",
             "success",
         )
@@ -602,7 +603,7 @@ def register_routes(app):
         db.commit()
 
         werkwoord = "Afdracht" if mutatie["type"] == "afdracht" else "Toevoeging"
-        melding = f"{werkwoord} gecorrigeerd van € {oud_bedrag:.2f} naar € {nieuw_bedrag:.2f}."
+        melding = f"{werkwoord} gecorrigeerd van {euros(oud_bedrag)} naar {euros(nieuw_bedrag)}."
         if kassalade_stand_aangepast and kluis_stand_aangepast:
             melding += " De kassalade- en kluisstand zijn meteen aangepast."
         elif kassalade_stand_aangepast:

@@ -193,7 +193,7 @@ def test_tellingen_pagina_laadt_de_regels_pas_bij_openen(ingelogde_client, db):
     overzicht = ingelogde_client.get("/tellingen").data.decode()
     assert "Cola Proef" not in overzicht  # niet meer alle regels in de pagina
     regels = ingelogde_client.get(f"/tellingen/{telling}/regels").data.decode()
-    assert "Cola Proef" in regels and "€ 10.00" in regels
+    assert "Cola Proef" in regels and "€ 10,00" in regels
 
 
 # ---------- De keuken in de handterminal-app (1.66.0) ----------

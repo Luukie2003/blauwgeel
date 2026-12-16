@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 from flask import Response, flash, jsonify, redirect, render_template, request, session, url_for
 
 import backup as backup_module
+import sluitperiode
 from club_van_20 import bereken_club_van_20_status
 from database import get_db
 from keukenbeheer import keuken_omzet_in, keuken_omzet_per_dag
@@ -28,7 +29,7 @@ from helpers import (
 )
 from helpers.omzet import netto_verkocht
 from helpers.status import BESTELD_SQL
-from helpers.tijd import datum_lang, vandaag_amsterdam
+from helpers.tijd import dagen_geleden, datum_lang, vandaag_amsterdam
 from helpers.wedstrijden import OVERIG_TEAM, agenda_teams, voeg_thuiswedstrijd_toe
 from pdf import periode_verkoop_pdf
 from voorspelling import laatste_periode, maak_prognose
@@ -161,6 +162,8 @@ def register_routes(app):
         vandaag = vandaag_amsterdam()
         # De eerstvolgende thuisdag, voor naast de titel (2.0): op een wedstrijddag 'Thuis vandaag'.
         thuisdag = komende_thuiswedstrijden[0] if komende_thuiswedstrijden else None
+        # Rond een winterstop (2.29.0): wat er met bestellen moet, en of 'onder het minimum' nu even niets betekent.
+        fasen = sluitperiode.bestelfasen(db)
         taken = [
             {**t, "url": url_for(t["endpoint"], **t["kwargs"])}
             for t in bouw_taken(
@@ -178,6 +181,8 @@ def register_routes(app):
             laag=laag,
             besteld=besteld,
             laag_besteld=sum(1 for p in laag if p["id"] in besteld),
+            stop=sluitperiode.melding(fasen, "op de bestellijst"),
+            stop_fasen=fasen,
             recente_mutaties=recente_mutaties,
             open_bestellingen=open_bestellingen,
             komende_thuiswedstrijden=komende_thuiswedstrijden,
@@ -230,7 +235,7 @@ def register_routes(app):
         tellingen. Apart opgehaald omdat het terugtoetsen de eerste keer even rekent."""
         db = get_db()
         laatste = db.execute("SELECT MAX(datum) FROM tellingen").fetchone()[0]
-        if not laatste or (datetime.now() - datetime.strptime(laatste, "%Y-%m-%d %H:%M")).days > TERUGKOPPELING_DAGEN:
+        if not laatste or dagen_geleden(laatste) > TERUGKOPPELING_DAGEN:
             return ""
         try:
             periode = laatste_periode(db)
@@ -370,21 +375,14 @@ def register_routes(app):
         )
         return redirect(terug)
 
-    @app.route("/verkooprapport/pdf")
-    def verkooprapport_pdf_route():
-        van = request.args.get("van", "").strip() or (
-            datetime.now() - timedelta(days=7)
-        ).strftime("%Y-%m-%d")
-        tot = request.args.get("tot", "").strip() or datetime.now().strftime("%Y-%m-%d")
-
-        db = get_db()
-        # Sommeert per regel verkocht * de destijds vastgezette prijs, i.p.v.
-        # de huidige prijs van het product -- een periode kan meerdere
-        # tellingen omvatten waartussen de prijs kan zijn gewijzigd.
-        regels = db.execute(
-            """SELECT p.naam AS product_naam, p.categorie, p.subcategorie, p.eenheid,
-                      SUM(tr.verkocht) AS verkocht, SUM(tr.correctie) AS correctie,
-                      SUM(tr.verkocht * tr.verkoopprijs) AS omzet
+    def _verkoop_per_product(db, van, tot):
+        """Per product wat er in de periode verkocht is, zonder telfouten (netto_verkocht), voor de pdf en de csv. Met per
+        regel de destijds vastgezette prijs en niet die van nu: tussen twee tellingen kan de prijs gewijzigd zijn."""
+        netto = netto_verkocht()
+        return db.execute(
+            f"""SELECT p.naam AS product_naam, p.categorie, p.subcategorie, p.eenheid,
+                      SUM({netto}) AS verkocht, SUM(tr.correctie) AS correctie,
+                      SUM({netto} * tr.verkoopprijs) AS omzet
                FROM telling_regels tr
                JOIN tellingen t ON t.id = tr.telling_id
                JOIN producten p ON p.id = tr.product_id
@@ -393,6 +391,16 @@ def register_routes(app):
                ORDER BY p.categorie, p.naam""",
             (f"{van} 00:00", f"{tot} 23:59"),
         ).fetchall()
+
+    @app.route("/verkooprapport/pdf")
+    def verkooprapport_pdf_route():
+        van = request.args.get("van", "").strip() or (
+            datetime.now() - timedelta(days=7)
+        ).strftime("%Y-%m-%d")
+        tot = request.args.get("tot", "").strip() or datetime.now().strftime("%Y-%m-%d")
+
+        db = get_db()
+        regels = _verkoop_per_product(db, van, tot)
 
         pdf_bytes = periode_verkoop_pdf(format_datum(f"{van} 00:00"), format_datum(f"{tot} 23:59"), regels)
         return Response(
@@ -411,18 +419,7 @@ def register_routes(app):
         tot = request.args.get("tot", "").strip() or datetime.now().strftime("%Y-%m-%d")
 
         db = get_db()
-        regels = db.execute(
-            """SELECT p.naam AS product_naam, p.categorie, p.subcategorie, p.eenheid,
-                      SUM(tr.verkocht) AS verkocht, SUM(tr.correctie) AS correctie,
-                      SUM(tr.verkocht * tr.verkoopprijs) AS omzet
-               FROM telling_regels tr
-               JOIN tellingen t ON t.id = tr.telling_id
-               JOIN producten p ON p.id = tr.product_id
-               WHERE t.datum >= ? AND t.datum <= ?
-               GROUP BY tr.product_id
-               ORDER BY p.categorie, p.naam""",
-            (f"{van} 00:00", f"{tot} 23:59"),
-        ).fetchall()
+        regels = _verkoop_per_product(db, van, tot)
         rijen = [
             (
                 r["product_naam"],

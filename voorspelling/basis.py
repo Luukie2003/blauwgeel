@@ -48,7 +48,7 @@ _WEEKDAG_KORT = ["ma", "di", "wo", "do", "vr", "za", "zo"]
 VERKOOPDAGEN_STANDAARD = (2, 5)  # woensdag en zaterdag (maandag = 0)
 _LEGE_DAG = {
     "wedstrijden": 0, "training": False, "weer": None, "open": True, "evenementen": 0, "rustig": False, "groepen": (),
-    "teams": (),
+    "teams": (), "weekend": False,
 }
 
 # Per groep (bijv. 'UC', zie Prognose > Evenementen) leert het model een bijstelling bovenop de soort (druk of rustig):
@@ -102,11 +102,13 @@ BEREKENINGEN = {
     "gewoon": {"ruim": False, "per_soort": False},
     "ruim": {"ruim": True, "per_soort": False},
     "per_soort": {"ruim": True, "per_soort": True},
+    "dagbedrag": {"dagbedrag": True},  # een heel andere manier (2.29.0), zie voorspelling/dagbedrag.py
 }
 BEREKENING_NAMEN = {
     "gewoon": "de berekening van voor 2.28.0",
     "ruim": "de woensdag en rustige wedstrijden apart",
     "per_soort": "de woensdag en rustige wedstrijden apart, per soort product",
+    "dagbedrag": "een bedrag per soort dag",
 }
 
 
@@ -248,6 +250,7 @@ def lees_kalender(db, van, tot):
             "rustig": bool(soorten) and not gewoon_open and all(soort == "rustig" for soort in soorten),
             "groepen": groepen,
             "teams": tuple(sorted(teams.get(iso, ()))) if gewoon_open or soorten else (),
+            "weekend": dag.weekday() >= 5,
         }
         dag += timedelta(days=1)
     return kalender
@@ -270,6 +273,29 @@ def lees_evenementen(db, van, tot):
     return uitkomst
 
 
+def dagsoorten(kenmerken):
+    """Wat voor dag het is, voor de manier met een bedrag per soort dag (2.29.0, zie voorspelling/dagbedrag.py): {soort dag:
+    hoe vaak}, met de kenmerken uit lees_kalender. Op één dag kan meer zijn: een training, een wedstrijd en een evenement
+    tellen bij elkaar op. Leeg als de kantine dicht is."""
+    if not kenmerken.get("open", True):
+        return {}
+    soorten = {}
+    wedstrijden = kenmerken.get("wedstrijden", 0)
+    if wedstrijden and kenmerken.get("weekend"):
+        soorten["weekendwedstrijd"] = 1.0
+        if wedstrijden > 1:
+            soorten["extra"] = min(wedstrijden, 4) - 1.0
+    elif wedstrijden:  # een avond door de week (een vrijdag 7-tegen-7): hoeveel wedstrijden er dan zijn, maakt weinig uit
+        soorten["avondwedstrijd"] = 1.0
+    if kenmerken.get("training"):
+        soorten["trainingsavond"] = 1.0
+    if kenmerken.get("evenementen"):
+        soorten["feest"] = 1.0
+    if kenmerken.get("rustig"):
+        soorten["activiteit"] = 1.0
+    return soorten or {"gewone_dag": 1.0}
+
+
 def _dag_venster(dag):
     begin = datetime.combine(dag, time(DAG_BEGIN_UUR, 0))
     return begin, begin + timedelta(days=1)
@@ -278,11 +304,12 @@ def _dag_venster(dag):
 def blootstelling(start, einde, kalender):
     """Hoeveel 'dag-equivalent' een periode bevat, opgesplitst:
     D = dagen, M = wedstrijddagen (gewogen), T = trainingsavonden, S = weerscore
-    (mooi +, regen -), W = dagen waarvan het weer bekend is. Een dag telt
+    (mooi +, regen -), W = dagen waarvan het weer bekend is, K = de dagen per soort
+    dag (zie dagsoorten). Een dag telt
     mee naar rato van hoeveel van zijn 12-12-venster in de periode valt. Een dag
     waarop niet verkocht wordt (zie lees_verkoopdagen) telt helemaal niet mee."""
     D = M = MD = T = S = W = E = R = 0.0
-    G = {}
+    G, K = {}, {}
     dag = (start - timedelta(hours=DAG_BEGIN_UUR)).date()
     while True:
         d_begin, d_eind = _dag_venster(dag)
@@ -299,16 +326,27 @@ def blootstelling(start, einde, kalender):
             R += deel * (1.0 if k.get("rustig") else 0.0)
             for sleutel in (*k.get("groepen", ()), *k.get("teams", ())):  # bijstellingen per groep en per team
                 G[sleutel] = G.get(sleutel, 0.0) + deel
+            for soort_dag, aantal in dagsoorten(k).items():
+                K[soort_dag] = K.get(soort_dag, 0.0) + deel * aantal
             if k["weer"] is not None:
                 S += deel * k["weer"]
                 W += deel
         dag += timedelta(days=1)
-    return {"D": D, "M": M, "MD": MD, "T": T, "S": S, "W": W, "E": E, "R": R, "G": G}
+    return {"D": D, "M": M, "MD": MD, "T": T, "S": S, "W": W, "E": E, "R": R, "G": G, "K": K}
+
+
+def _drukte_per_dagsoort(aantallen, effecten, soort):
+    """De drukte volgens de manier met een bedrag per soort dag: aantallen = {soort dag: hoe vaak}. Een soort product die de
+    tellingen niet kennen, krijgt de drukte van alles samen."""
+    factor = effecten["dagen"].get(soort) or effecten["dagen"][None]
+    return sum(factor[soort_dag] * aantal for soort_dag, aantal in aantallen.items())
 
 
 def drukte(b, effecten, soort=None):
     """Aantal 'normale dagen' dat deze blootstelling waard is (nooit minder dan 0). soort: de soort product (de
     categorie), voor de bijstelling per soort als het model die heeft geleerd (zie SOORT_PREFIX)."""
+    if "dagen" in effecten:
+        return _drukte_per_dagsoort(b["K"], effecten, soort)
     totaal = (
         b["D"] + effecten["wedstrijd"] * b["M"] + effecten["training"] * b["T"] + effecten["weer"] * b["S"]
         + effecten.get("evenement", 0.0) * b.get("E", 0.0)
@@ -326,6 +364,8 @@ def dag_drukte(kenmerken, effecten, soort=None):
     minder dan 0). Dezelfde som als drukte(), maar voor een hele dag."""
     if not kenmerken.get("open", True):
         return 0.0
+    if "dagen" in effecten:
+        return _drukte_per_dagsoort(dagsoorten(kenmerken), effecten, soort)
     m = wedstrijd_gewicht(kenmerken.get("wedstrijden", 0))
     t = 1.0 if kenmerken.get("training") else 0.0
     totaal = (

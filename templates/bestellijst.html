@@ -11,6 +11,7 @@
 </div>
 {% endblock %}
 {% block inhoud %}
+{% include "_stop_melding.html" %}
 {% macro gekozen_badge(keuze) -%}
 {% if keuze.gecontroleerd %}
 {# Nagelopen en bevestigd op de bestellijst in de handterminal-app (zie Controleren in bestelvoorstel.py). #}
@@ -23,7 +24,7 @@
 <section class="cs-paneel" id="bestellen-oproep">
     <div class="cs-paneel-kop">
         <h2>Bestellen</h2>
-        <span class="cs-aantal">{% if te_doen %}{{ te_doen }} {{ 'product' if te_doen == 1 else 'producten' }} om na te lopen{% else %}niets onder het minimum{% endif %}</span>
+        <span class="cs-aantal">{% if te_doen %}{{ te_doen }} {{ 'product' if te_doen == 1 else 'producten' }} om na te lopen{% elif stop %}niets nodig{% else %}niets onder het minimum{% endif %}</span>
         <div class="cs-rechts"><a href="{{ url_for('bestellijst_nalopen') }}" class="btn btn-geel">Nalopen en klaarzetten</a></div>
     </div>
     <p class="cs-paneel-tekst cs-zacht">Loop de lijst na zoals op de handterminal: per product de dozen of kratten kiezen en afvinken, met de prognose en wat er
@@ -119,8 +120,8 @@
                         {% if g.leverancier and g.leverancier.telefoon %}<br><span class="tekst-zacht">{{ g.leverancier.telefoon }}</span>{% endif %}</td>
                     <td>{{ g.besteldagen or '—' }}{% if g.leverancier and g.leverancier.levertijd_dagen %}<br><span class="tekst-zacht">levertijd {{ g.leverancier.levertijd_dagen }} {{ 'dag' if g.leverancier.levertijd_dagen == 1 else 'dagen' }}</span>{% endif %}</td>
                     <td style="text-align:right">{{ g.producten|length }}</td>
-                    <td style="text-align:right">&euro; {{ '%.2f'|format(g.waarde)|replace('.', ',') }}
-                        {% if g.onder_minimum %}<br><span class="badge badge-neutraal" title="Minimum bestelbedrag">onder minimum van &euro; {{ '%.0f'|format(g.leverancier.minimum_bedrag) }}</span>{% endif %}</td>
+                    <td style="text-align:right">&euro; {{ komma(g.waarde) }}
+                        {% if g.onder_minimum %}<br><span class="badge badge-neutraal" title="Minimum bestelbedrag">onder minimum van &euro; {{ komma(g.leverancier.minimum_bedrag, 0) }}</span>{% endif %}</td>
                     <td class="tabel-acties"><a href="{{ url_for('bestellijst_pdf_route', leverancier=g.sleutel) }}" class="btn btn-rand btn-klein">PDF</a></td>
                 </tr>
                 {% endfor %}
@@ -509,7 +510,7 @@
     </form>
     {% endfor %}
     {% else %}
-    <p class="leeg">Niets nodig — alle voorraad zit boven het minimum.</p>
+    <p class="leeg">{% if stop %}Er hoeft nu niets besteld te worden.{% else %}Niets nodig: alle voorraad zit boven het minimum.{% endif %}</p>
     {% endif %}
 </details>
 

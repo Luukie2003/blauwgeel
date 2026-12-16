@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titel %}Marge{% endblock %}
-{% macro euro(x) %}&euro; {{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% macro euro(x) %}&euro; {{ komma(x) }}{% endmacro %}
 {% macro pct(x) %}{% if x is none %}&mdash;{% else %}{{ '%.0f'|format(x) }}%{% endif %}{% endmacro %}
 {% block venster_titel %}
 <div class="cs-titel">

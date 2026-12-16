@@ -6,6 +6,7 @@ from helpers import (
     bereken_kassa_coupure_bedrag,
     bereken_kluis_stand,
     bereken_kluis_verschil_trend,
+    euros,
     kassa_telling_is_zelf_goedgekeurd,
     now_str,
 )
@@ -70,7 +71,7 @@ def boek_kluis_mutatie(db, type_, bedrag, naam, gebruiker_id, ontvanger="", opme
     db.execute("UPDATE instellingen SET kluis_stand = kluis_stand + ? WHERE id = 1", (delta,))
     db.commit()
     werkwoord = "Storting" if type_ == "storting" else "Opname"
-    return f"{werkwoord} van € {bedrag:.2f} geboekt.".replace(".", ",", 1)  # € 50,25
+    return f"{werkwoord} van {euros(bedrag)} geboekt."
 
 
 def register_routes(app):
@@ -225,8 +226,8 @@ def register_routes(app):
             db.commit()
 
             melding = (
-                f"Getelde bedrag gecorrigeerd van € {oud_geteld_bedrag:.2f} naar "
-                f"€ {nieuw_geteld_bedrag:.2f}."
+                f"Getelde bedrag gecorrigeerd van {euros(oud_geteld_bedrag)} naar "
+                f"{euros(nieuw_geteld_bedrag)}."
             )
             melding += (
                 " De kluisstand is meteen aangepast."
@@ -435,7 +436,7 @@ def register_routes(app):
         db.commit()
 
         werkwoord = "Storting" if mutatie["type"] == "storting" else "Opname"
-        melding = f"{werkwoord} gecorrigeerd van € {oud_bedrag:.2f} naar € {nieuw_bedrag:.2f}."
+        melding = f"{werkwoord} gecorrigeerd van {euros(oud_bedrag)} naar {euros(nieuw_bedrag)}."
         melding += (
             " De kluisstand is meteen aangepast."
             if kluis_stand_aangepast

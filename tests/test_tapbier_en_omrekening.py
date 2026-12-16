@@ -69,7 +69,7 @@ def test_een_weggeteld_fust_telt_als_120_euro_omzet(ingelogde_client, db):
     assert regel["verkocht"] == 2 and regel["verkoopprijs"] == 120.0  # 2 lege fusten = € 240
 
     tekst = ingelogde_client.get("/tellingen").data.decode()
-    assert "€ 240.00" in tekst
+    assert "€ 240,00" in tekst
 
 
 def test_het_tapbier_staat_in_de_marge(db):

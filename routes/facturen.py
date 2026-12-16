@@ -217,6 +217,8 @@ def register_routes(app):
             tekst += f" ({samenvatting['manco']} niet geleverd)." if samenvatting["manco"] else "."
         if samenvatting.get("prijzen"):
             tekst += f" {samenvatting['prijzen']} inkoopprijs/prijzen bijgewerkt naar de factuur."
+        if samenvatting["tv"]:
+            tekst += f" {samenvatting['tv']}"
         flash(tekst, "success")
         return redirect(url_for("factuur_ronde", ronde_id=ronde_id))
 

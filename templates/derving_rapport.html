@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titel %}Derving{% endblock %}
-{% macro euro(x) %}&euro; {{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% macro euro(x) %}&euro; {{ komma(x) }}{% endmacro %}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>{{ self.titel() }}</h1>

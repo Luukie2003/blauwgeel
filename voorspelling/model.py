@@ -5,6 +5,7 @@ import math
 from datetime import datetime, timedelta
 from statistics import NormalDist
 
+from voorspelling import dagbedrag as dagbedragen
 from voorspelling.basis import (
     aanname,
     blootstelling,
@@ -50,7 +51,7 @@ def lees_rijen(db, nu, weken=MAX_WEKEN_GESCHIEDENIS, eerste_meenemen=False):
     datum_van = {t["id"]: _parse(t["datum"]) for t in tellingen}
     positie = {t["id"]: i for i, t in enumerate(tellingen)}
     regels = db.execute(
-        f"""SELECT tr.telling_id, tr.product_id, tr.verkocht, tr.geteld_aantal, tr.verkoopprijs,
+        f"""SELECT tr.telling_id, tr.product_id, tr.verkocht, tr.geteld_aantal, tr.voorraad_voor, tr.verkoopprijs,
                    COALESCE(p.categorie, '') AS soort
             FROM telling_regels tr LEFT JOIN producten p ON p.id = tr.product_id
             WHERE tr.telling_id IN ({",".join("?" * len(datum_van))})""",
@@ -97,6 +98,8 @@ def lees_rijen(db, nu, weken=MAX_WEKEN_GESCHIEDENIS, eerste_meenemen=False):
                     "einde": einde,
                     "V": max(0, huidige["verkocht"]),
                     "afgekapt": huidige["geteld_aantal"] <= 0 and huidige["verkocht"] > 0,
+                    # De hele periode niets gehad: 'niets verkocht' zegt dan niets over de vraag (2.29.0, zie dagbedrag.py).
+                    "leeg": (huidige["voorraad_voor"] or 0) <= 0 and huidige["verkocht"] <= 0,
                     "prijs": huidige["verkoopprijs"] or 0.0,
                     "soort": huidige["soort"],  # de categorie, voor het patroon per soort (2.28.0)
                 }
@@ -135,7 +138,10 @@ def _voeg_blootstelling_toe(rijen, kalender, nu):
 def _snelheden(rijen, effecten):
     """Basissnelheid per product (per normale dag): gewogen verkoop gedeeld
     door gewogen blootstelling. Afgekapte periodes (uitverkocht) tellen niet
-    mee, tenzij er voor dat product niets anders is."""
+    mee, tenzij er voor dat product niets anders is. De manier met een bedrag per
+    soort dag (2.29.0) heeft de snelheden al berekend, met de verdeling erbij."""
+    if "snelheid" in effecten:
+        return {pid: effecten["snelheid"].get(pid, 0.0) for pid in {r["pid"] for r in rijen}}
     per_product = {}
     for r in rijen:
         per_product.setdefault(r["pid"], []).append(r)
@@ -360,12 +366,19 @@ def _schat_overspreiding(rijen, effecten, snelheid):
     return min(1.5, max(0.002, teller / noemer))
 
 
-def pas_model_aan(rijen, licht=False, ruim=False, per_soort=False):
+def pas_model_aan(rijen, licht=False, ruim=False, per_soort=False, dagbedrag=False):
     """Leert de drie effecten + de overspreiding uit de rijen. Geeft ook terug
     hoeveel er per effect te leren viel (voor de uitleg). 'licht' = sneller en
     minder precies (voor de terugtoetsing, die het vaak achter elkaar doet).
     ruim: met de ruimere grenzen (zie basis.GRENZEN_RUIM); per_soort: met een eigen
-    patroon per soort product (zie basis.SOORT_PREFIX). Zie basis.BEREKENINGEN."""
+    patroon per soort product (zie basis.SOORT_PREFIX). Zie basis.BEREKENINGEN.
+    dagbedrag: een heel andere manier, met een bedrag per soort dag (zie
+    voorspelling/dagbedrag.py); met te weinig tellingen daarvoor toch de gewone."""
+    if dagbedrag:
+        effecten = dagbedragen.leer(rijen)
+        if effecten is not None:
+            bruikbaar = [r for r in rijen if not r["afgekapt"] and not r.get("leeg")]
+            return effecten, _schat_overspreiding(bruikbaar, effecten, effecten["snelheid"]), effecten["gezien"]
     # Alleen de best verkopende producten sturen het leren (sneller, en de
     # zeldzame producten zijn te ruis-gevoelig om iets over drukte te zeggen).
     totaal = {}
@@ -522,6 +535,8 @@ def toets_tellingen(rijen, nu, leer=None, aantal=8):
             producten_in_trein = len({r["pid"] for r in trein})
             if werkelijk <= 0 or len(trein) < 8 or len(toets) < max(1, 0.5 * producten_in_trein):
                 continue  # te weinig om iets zinnigs over te zeggen (bijv. een telling van 1 product)
+            # Een product dat er de hele periode niet was, kon niet verkocht worden: geen fout van de prognose (2.29.0).
+            toets = [r for r in toets if not r.get("leeg")]
             for r in trein:
                 r["w"] = _gewicht(r["einde"], einde)
             effecten = leer(trein, einde)

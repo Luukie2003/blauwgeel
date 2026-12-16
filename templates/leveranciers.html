@@ -25,7 +25,7 @@
                         {% if l.klantnummer %}<div class="cs-zacht">Klantnummer {{ l.klantnummer }}</div>{% endif %}</td>
                     <td>{{ l.dagen or '—' }}{% if l.bestelwijze %}<div class="cs-zacht">{{ l.bestelwijze }}</div>{% endif %}</td>
                     <td class="cs-verberg-smal">{% if l.levertijd_dagen %}{{ l.levertijd_dagen }} {{ 'dag' if l.levertijd_dagen == 1 else 'dagen' }}{% else %}—{% endif %}</td>
-                    <td class="cs-getal cs-nowrap cs-verberg-smal">{% if l.minimum_bedrag %}&euro; {{ '%.2f'|format(l.minimum_bedrag)|replace('.', ',') }}{% else %}—{% endif %}</td>
+                    <td class="cs-getal cs-nowrap cs-verberg-smal">{% if l.minimum_bedrag %}&euro; {{ komma(l.minimum_bedrag) }}{% else %}—{% endif %}</td>
                     <td class="cs-verberg-smal">{{ l.contactpersoon or '' }}{% if l.telefoon %}<div>{{ l.telefoon }}</div>{% endif %}{% if l.website %}<div><a href="{{ l.website if '://' in l.website else 'https://' ~ l.website }}" target="_blank" rel="noopener">{{ l.website }}</a></div>{% endif %}</td>
                     <td class="cs-getal">{{ l.aantal_producten }}</td>
                     <td class="cs-getal">{% if huidige_gebruiker_rol == 'beheerder' %}<a href="{{ url_for('leverancier_bewerken', leverancier_id=l.id) }}" class="btn btn-rand btn-klein">Bewerken</a>{% endif %}</td>

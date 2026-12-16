@@ -121,7 +121,7 @@
                         <label for="eigenschap-product">Product</label>
                         <select id="eigenschap-product">
                             {% for p in producten %}
-                            <option value="{{ p.id }}">{{ p.naam }} (&euro; {{ '%.2f'|format(p.verkoopprijs) }})</option>
+                            <option value="{{ p.id }}">{{ p.naam }} (&euro; {{ komma(p.verkoopprijs) }})</option>
                             {% endfor %}
                         </select>
                     </div>

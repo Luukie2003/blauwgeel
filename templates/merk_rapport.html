@@ -2,7 +2,7 @@
 {# Merkanalyse (merkanalyse.py): alles over één merk voor een gesprek met de vertegenwoordiger. #}
 {% from '_iconen.html' import icoon %}
 {% macro euro(x) %}{% if x is none %}&mdash;{% else %}&euro; {{ '{:,.0f}'.format(x)|replace(',', '.') }}{% endif %}{% endmacro %}
-{% macro euro2(x) %}&euro; {{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% macro euro2(x) %}&euro; {{ komma(x) }}{% endmacro %}
 {% macro getal(x, d=1) %}{% if x is none %}&mdash;{% else %}{{ ('%.' ~ d ~ 'f')|format(x)|replace('.', ',') }}{% endif %}{% endmacro %}
 {% block titel %}Merkanalyse{% if a %} {{ a.merk }}{% endif %}{% endblock %}
 {% block venster_titel %}

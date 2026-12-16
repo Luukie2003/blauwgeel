@@ -31,14 +31,14 @@
     <h2 style="margin:0.2rem 0 0.4rem">{{ a.naam }}</h2>
     <p style="font-size:1.15rem; margin:0 0 0.6rem">
         <strong>{{ uitkomst.aantal }} {{ a.eenheid }}</strong> {{ a.product_naam }}
-        {% if uitkomst.inkoopprijs %}&middot; inkoop <strong>&euro; {{ '%.2f'|format(uitkomst.inkoopprijs)|replace('.', ',') }}</strong>{% endif %}
+        {% if uitkomst.inkoopprijs %}&middot; inkoop <strong>&euro; {{ komma(uitkomst.inkoopprijs) }}</strong>{% endif %}
     </p>
     <ul style="margin:0 0 0.8rem; padding-left:1.1rem">
         <li>Hoort bij product <strong>{{ a.product_naam }}</strong> ({{ a.categorie }}), nu {{ a.voorraad }} {{ a.eenheid }} op voorraad{% if a.product_gearchiveerd %} <span class="badge badge-laag">gearchiveerd</span>{% elif not a.product_actief %} <span class="badge badge-neutraal">inactief</span>{% endif %}</li>
         {% if uitkomst.niveau == 'omverpakking' %}
         <li>Doos met {{ a.per_omverpakking }} &times; {{ a.aantal_per_verpakking }} {{ a.eenheid }}</li>
         {% endif %}
-        {% if a.inkoopprijs %}<li>&euro; {{ '%.2f'|format(per_eenheid(a))|replace('.', ',') }} per {{ a.eenheid }}</li>{% endif %}
+        {% if a.inkoopprijs %}<li>&euro; {{ komma(per_eenheid(a)) }} per {{ a.eenheid }}</li>{% endif %}
         {% if a.merk %}<li>Merk: {{ a.merk }}</li>{% endif %}
         {% if a.leverancier_naam %}<li>Leverancier: {{ a.leverancier_naam }}</li>{% endif %}
     </ul>

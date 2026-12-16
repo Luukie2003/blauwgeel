@@ -34,7 +34,7 @@
                             <td class="cs-nowrap"><a href="{{ url_for('telling_detail', telling_id=t.id) }}">{{ t.datum|dag_maand }} {{ t.datum[:4] }}</a> <span class="cs-zacht cs-verberg-smal">{{ t.datum[11:16] }}</span></td>
                             <td class="cs-verberg-smal">{{ t.naam or '–' }}</td>
                             <td class="cs-getal cs-verberg-smal">{{ t.aantal_producten }}</td>
-                            <td class="cs-getal cs-nowrap">{{ "€ %.2f"|format(t.omzet) }}</td>
+                            <td class="cs-getal cs-nowrap">{{ euros(t.omzet) }}</td>
                             <td class="cs-getal">
                                 <button type="button" class="btn btn-rand btn-klein" onclick="tellingBekijken({{ t.id }}, this)" data-titel="Telling van {{ t.datum|datum_nl }}" data-naam="{{ t.naam or '—' }}" data-pdf="{{ url_for('telling_pdf', telling_id=t.id) }}">Bekijken</button>
                             </td>

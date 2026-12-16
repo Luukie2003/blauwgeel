@@ -12,6 +12,7 @@ from helpers import (
     naar_besteleenheden,
     now_str,
 )
+from helpers.producten import voorraadwaarde
 from pdf import compacte_uitdraai_pdf
 from seizoensrapport import bereken_seizoensrapport
 from voorspelling import maak_prognose
@@ -117,7 +118,7 @@ def bouw_kluis_gegevens(db):
 
 def bouw_voorraad_gegevens(db):
     producten = db.execute(
-        "SELECT naam, categorie, eenheid, voorraad, min_voorraad, verkoopprijs FROM producten "
+        "SELECT naam, categorie, eenheid, voorraad, min_voorraad, verkoopprijs, glazen_per_fust, prijs_per_glas FROM producten "
         "WHERE actief = 1 ORDER BY categorie, naam"
     ).fetchall()
     categorieen = {}
@@ -135,7 +136,7 @@ def bouw_voorraad_gegevens(db):
         "categorieen": [{"naam": naam, "producten": lijst} for naam, lijst in categorieen.items()],
         "aantal_producten": len(producten),
         "aantal_laag": sum(1 for p in producten if p["voorraad"] < p["min_voorraad"]),
-        "totale_waarde": sum(p["voorraad"] * p["verkoopprijs"] for p in producten),
+        "totale_waarde": sum(voorraadwaarde(p) for p in producten),
     }
 
 

@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 from helpers.basis import BASE_DIR
+from helpers.geld import komma
 
 
 KIOSK_VIDEOS_MAP = BASE_DIR / "static" / "kiosk_videos"
@@ -161,7 +162,7 @@ def _verklein(pad, duur, doelmap, meldingen):
         return None
     nieuwe_duur = mp4_duur(nieuw_pad) or duur
     meldingen.append(
-        f"De video is automatisch verkleind van {_mb(grootte):.1f} MB naar {_mb(nieuw_pad.stat().st_size):.1f} MB."
+        f"De video is automatisch verkleind van {komma(_mb(grootte), 1)} MB naar {komma(_mb(nieuw_pad.stat().st_size), 1)} MB."
     )
     pad.unlink(missing_ok=True)
     return nieuwe_naam, nieuwe_duur
@@ -225,7 +226,7 @@ def zwaarte_melding(info, duur):
     if not info or not info["zwaar"]:
         return None
     return (
-        f"Let op: deze video is zwaar ({info['mb']:.1f} MB voor {duur:.0f} seconden, ongeveer {info['mbit']:.0f} Mbit/s). "
+        f"Let op: deze video is zwaar ({komma(info['mb'], 1)} MB voor {duur:.0f} seconden, ongeveer {info['mbit']:.0f} Mbit/s). "
         "Het scherm moet 'm eerst helemaal binnenhalen en dat duurt op een trage verbinding even; tot die tijd slaat "
         "het de dia over. Handiger: maak 'm kleiner, bijvoorbeeld 720p en rond de 3 Mbit/s "
         "(op een Mac: QuickTime Player, Bestand, Exporteer als, 720p)."

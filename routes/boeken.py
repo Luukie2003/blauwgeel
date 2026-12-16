@@ -10,7 +10,9 @@ from helpers import (
     naar_voorraadeenheden,
     now_datetime_local,
     now_str,
+    tv_melding,
     verwerk_auto_inactief,
+    werk_uitverkocht_bij,
 )
 
 
@@ -51,6 +53,8 @@ def register_routes(app):
                 flash(f"{aantal} {werkwoord} '{product['naam']}'.", "success")
             if gedeactiveerd:
                 flash(f"'{gedeactiveerd}' is automatisch op inactief gezet (voorraad op 0).", "warning")
+            if melding := tv_melding([geboekt["tv"]]):
+                flash(melding, "success")
             return redirect(volgende)
 
         producten = db.execute(
@@ -83,6 +87,7 @@ def register_routes(app):
             ).fetchall()
 
             geboekte_regels = []
+            op_de_tv = []
             for p in producten:
                 waarde = request.form.get(f"aantal_{p['id']}", "").strip()
                 if waarde == "":
@@ -103,6 +108,7 @@ def register_routes(app):
                        VALUES (?, 'in', ?, ?, ?, ?, ?)""",
                     (p["id"], aantal, datum, naam, gebruiker_id, opmerking),
                 )
+                op_de_tv.append(werk_uitverkocht_bij(db, p["id"], p["voorraad"], p["voorraad"] + aantal))
                 verwerk_auto_inactief(db, p["id"], p["voorraad"] + aantal)
                 geboekte_regels.append((p, aantal, aantal_besteleenheden))
 
@@ -115,6 +121,8 @@ def register_routes(app):
                 f"Levering ingeboekt: {len(geboekte_regels)} product(en) bijgewerkt.",
                 "success",
             )
+            if melding := tv_melding(op_de_tv):
+                flash(melding, "success")
 
             regels_tekst = "\n".join(
                 f"  - {p['naam']}: +{aantal_be} {besteleenheid_naam(p)} (= {aantal} {p['eenheid']})"

@@ -348,7 +348,7 @@ class TestKassaOmzetCorrigeren:
         resp = ingelogde_client.get(f"/kassa/tellingen/{telling_id}")
         body = resp.data.decode()
         assert "goedkeurder" in body
-        assert "€ 10.00" in body  # het oude bedrag
+        assert "€ 10,00" in body  # het oude bedrag
         assert "Pin per ongeluk als contant aangeslagen" in body
 
 
@@ -444,7 +444,7 @@ class TestKassaCoupuresCorrigeren:
         resp = ingelogde_client.get(f"/kassa/tellingen/{telling_id}")
         body = resp.data.decode()
         assert "goedkeurder" in body
-        assert "€ 50.00" in body  # oude bedrag
+        assert "€ 50,00" in body  # oude bedrag
         assert "Test reden" in body
 
 
@@ -600,7 +600,7 @@ class TestKassaMutatieCorrigeren:
         resp = ingelogde_client.get("/kassa/geschiedenis")
         body = resp.data.decode()
         assert "gecorrigeerd door admin" in body
-        assert "€ 10.00" in body
+        assert "€ 10,00" in body
 
 
 class TestKassaladeLegenKnop:

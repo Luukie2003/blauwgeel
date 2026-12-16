@@ -124,7 +124,7 @@ def _week():
             _cijfers("Deze week", (_euro(o["totale_omzet"]), "omzet", None), (_euro(o["vorige_omzet"]), "de week ervoor", None),
                      ((f"{verschil:+.0f}%" if verschil is not None else "–"), "verschil", None)),
             _lijst("Best verkocht", _top_verkopers(o.get("top_verkopers", [])), "Deze week is er niets verkocht."),
-            _lijst("Onder het minimum", onder, "Alles zit boven het minimum."),
+            _lijst("Onder het minimum", onder, f"{o['stop'][0]}." if o.get("stop") else "Alles zit boven het minimum."),
         ],
     }
 

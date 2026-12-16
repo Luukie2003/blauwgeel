@@ -19,6 +19,7 @@ from keukenbeheer import (
     zet_keuken_verpakking,
     zet_product_verpakking,
 )
+from routes.logboek import logboek_overslaan
 from routes.producten import render_producten_pagina
 
 
@@ -235,6 +236,8 @@ def register_routes(app):
                 if prijs is not None and prijs >= 0:
                     prijzen[p["id"]] = round(prijs, 2)
             aantal = zet_keuken_prijzen(db, prijzen, session.get("gebruiker_naam"), now_str(), session.get("gebruiker_id"))
+            if not aantal:
+                logboek_overslaan()
             flash(f"{aantal} {'prijs' if aantal == 1 else 'prijzen'} aangepast." if aantal else "Geen prijzen gewijzigd.", "success")
             return redirect(url_for("keuken_prijzen"))
         producten = [dict(p, inkoop_stuk=inkoop_per_stuk(p)) for p in keuken_producten(db, alleen_actief=False)]

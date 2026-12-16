@@ -4,9 +4,9 @@ hoeveel er ligt, en wat een betere prijs of gratis dozen per seizoen zou schelen
 volgen.
 
 Een merk is wat bij het product als merk is ingevuld, of anders het eerste woord van de naam ('Bozu Peach': Bozu). De
-bedragen komen uit hetzelfde rapport als Inkoop en verkoop (inkoop_verkoop.bereken_inkoop_verkoop), maar dan netto: wat er
-bij een latere telling meer stond dan de app verwachtte (een telfout, vaak een verwisselde smaak), is eerder ten onrechte
-als verkocht geteld en gaat er weer af. Zo klopt het met wat er is ingekocht en wat er nog ligt. Btw en statiegeld zitten er
+bedragen komen uit hetzelfde rapport als Inkoop en verkoop (inkoop_verkoop.bereken_inkoop_verkoop), dus netto: wat er bij
+een latere telling meer stond dan de app verwachtte (een telfout, vaak een verwisselde smaak), is eerder ten onrechte als
+verkocht geteld en gaat er weer af. Zo klopt het met wat er is ingekocht en wat er nog ligt. Btw en statiegeld zitten er
 niet in: de verkoopprijs is wat de klant betaalt, de inkoopprijs wat bij het product staat."""
 
 from datetime import date, timedelta
@@ -45,16 +45,6 @@ def merken(db):
 
 
 _NETTO = netto_verkocht()  # zie helpers/omzet.py
-
-
-def _netto(r):
-    """Een productregel van Inkoop en verkoop, netto (zie bovenaan): verkocht, omzet, winst, marge en het tempo."""
-    verkocht, omzet = r["verkocht"] - r["telverschil"], r["omzet"] - r["telverschil_waarde"]
-    winst = omzet - verkocht * r["inkoop_stuk"] if r["heeft_inkoop"] else None
-    per_week = r["per_week"] * verkocht / r["verkocht"] if r["per_week"] and r["verkocht"] else r["per_week"]
-    return {**r, "verkocht": verkocht, "omzet": omzet, "winst": winst, "per_week": per_week,
-            "marge_pct": winst / omzet * 100 if winst is not None and omzet > 0 else None,
-            "weken_voorraad": r["voorraad"] / per_week if per_week and per_week > 0 else None}
 
 
 def _per_maand(db, ids, vanaf):
@@ -101,7 +91,7 @@ def analyse(db, merk, weken, vandaag, seizoen_weken=SEIZOEN_WEKEN):
     if not ids:
         return None
     rapport = bereken_inkoop_verkoop(db, weken, vandaag)
-    regels = [_netto(r) for r in rapport["producten"]]
+    regels = rapport["producten"]
     per_id = {r["id"]: r for r in regels}
     vanaf = rapport["vanaf"] + " 00:00"
     trend = _trend(db, ids, vandaag, weken)

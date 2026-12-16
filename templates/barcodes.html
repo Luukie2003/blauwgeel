@@ -38,7 +38,7 @@
 
     {% if per_product %}
     {% for groep in per_product %}
-    <h3 style="margin:1.1rem 0 0.4rem">{{ groep.naam }} <span class="tekst-zacht" style="font-weight:400; font-size:0.85rem">{{ groep.categorie }} &middot; geteld per {{ groep.eenheid }}{% if groep.inkoop %} &middot; inkoop gemiddeld &euro; {{ '%.2f'|format(groep.inkoop.per_eenheid)|replace('.', ',') }} per {{ groep.eenheid }}{% endif %}</span></h3>
+    <h3 style="margin:1.1rem 0 0.4rem">{{ groep.naam }} <span class="tekst-zacht" style="font-weight:400; font-size:0.85rem">{{ groep.categorie }} &middot; geteld per {{ groep.eenheid }}{% if groep.inkoop %} &middot; inkoop gemiddeld &euro; {{ komma(groep.inkoop.per_eenheid) }} per {{ groep.eenheid }}{% endif %}</span></h3>
     <div class="tabel-wrap">
         <table>
             <thead>
@@ -55,8 +55,8 @@
                     <td><code>{{ a.ean or '—' }}</code></td>
                     <td>{{ a.aantal_per_verpakking }} {{ groep.eenheid }}</td>
                     <td>
-                        {% if a.inkoopprijs %}&euro; {{ '%.2f'|format(a.inkoopprijs)|replace('.', ',') }}
-                        {% if a.aantal_per_verpakking > 1 %}<br><span class="tekst-zacht">&euro; {{ '%.2f'|format(per_eenheid(a))|replace('.', ',') }} per {{ groep.eenheid }}</span>{% endif %}
+                        {% if a.inkoopprijs %}&euro; {{ komma(a.inkoopprijs) }}
+                        {% if a.aantal_per_verpakking > 1 %}<br><span class="tekst-zacht">&euro; {{ komma(per_eenheid(a)) }} per {{ groep.eenheid }}</span>{% endif %}
                         {% else %}<span class="tekst-zacht">&mdash;</span>{% endif %}
                     </td>
                     <td>

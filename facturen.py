@@ -18,7 +18,14 @@ meekwam komt er als regel bij (besteld: 0)."""
 from datetime import datetime, timedelta
 
 import barcodes
-from helpers.producten import besteleenheid_factor, besteleenheid_naam, inkoop_per_stuk, is_fles_per_glas
+from helpers.producten import (
+    besteleenheid_factor,
+    besteleenheid_naam,
+    inkoop_per_stuk,
+    is_fles_per_glas,
+    tv_melding,
+    werk_uitverkocht_bij,
+)
 from helpers.tijd import now_str
 from inkoop_verkoop import is_correctie
 from manco import open_manco_per_product
@@ -596,8 +603,11 @@ def afronden(db, ronde_id, door=None, door_id=None):
     else:
         bestelling_id = None
 
+    op_de_tv = []
     for product_id, eenheden in binnen.items():
+        oud = db.execute("SELECT voorraad FROM producten WHERE id = ?", (product_id,)).fetchone()["voorraad"]
         db.execute("UPDATE producten SET voorraad = voorraad + ? WHERE id = ?", (eenheden, product_id))
+        op_de_tv.append(werk_uitverkocht_bij(db, product_id, oud, oud + eenheden))
         db.execute(
             """INSERT INTO mutaties (product_id, type, aantal, datum, naam, gebruiker_id, opmerking, bestelling_id)
                VALUES (?, 'in', ?, ?, ?, ?, ?, ?)""",
@@ -610,7 +620,7 @@ def afronden(db, ronde_id, door=None, door_id=None):
     )
     db.commit()
     return {"producten": len(binnen), "eenheden": sum(binnen.values()), "bestelling_id": bestelling_id,
-            "manco": manco, "prijzen": prijzen}, None
+            "manco": manco, "prijzen": prijzen, "tv": tv_melding(op_de_tv)}, None
 
 
 def als_json(gegevens, db=None):

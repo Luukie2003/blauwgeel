@@ -208,7 +208,7 @@
             {% if uitgelicht.kiosk_uitverkocht %}
             <span class="bedrag-uitverkocht">Uitverkocht</span>
             {% else %}
-            <span class="uitgelicht-bedrag">&euro; {{ '%.2f'|format(uitgelicht.verkoopprijs) }}</span>
+            <span class="uitgelicht-bedrag">&euro; {{ komma(uitgelicht.verkoopprijs) }}</span>
             {% endif %}
         </div>
         {% endif %}
@@ -227,7 +227,7 @@
                         {% if p.kiosk_uitverkocht %}
                         <span class="bedrag-uitverkocht">Uitverkocht</span>
                         {% else %}
-                        <span class="bedrag">&euro; {{ '%.2f'|format(p.verkoopprijs) }}</span>
+                        <span class="bedrag">&euro; {{ komma(p.verkoopprijs) }}</span>
                         {% endif %}
                     </div>
                     {% endfor %}

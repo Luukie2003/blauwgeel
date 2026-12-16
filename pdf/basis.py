@@ -14,6 +14,8 @@ from pathlib import Path
 
 from fpdf import FPDF
 
+from helpers.geld import euros as _euro  # noqa: F401 (de andere pdf-modules halen hem hier)
+
 
 NAAM_APP = "Kantine Beheer"
 
@@ -253,10 +255,6 @@ def _kort(pdf, tekst, breedte_mm):
     while tekst and pdf.get_string_width(tekst + "...") > max_breedte:
         tekst = tekst[:-1]
     return tekst + "..."
-
-
-def _euro(bedrag):
-    return f"€ {bedrag:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def _datum_nl(tekst):

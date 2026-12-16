@@ -14,7 +14,7 @@ in: de app zegt dan dat het niet in de app kan."""
 import json
 from datetime import date, datetime
 
-from flask import jsonify, request, session
+from flask import g, jsonify, request, session
 
 import barcodes
 import kiosk_timers
@@ -31,6 +31,7 @@ from helpers import (
     bereken_kassalade_stand,
     bereken_kluis_stand,
     besteleenheid_naam,
+    euros,
     naar_besteleenheden,
     now_str,
 )
@@ -62,7 +63,7 @@ from routes.app_api import _data, _foto, _fout, _getal, _product, eenmalig, taak
 from routes.kassa import boek_kassa_mutatie, keur_kassa_telling_goed, maak_kassa_telling
 from routes.kluis import boek_kluis_mutatie, keur_kluis_telling_goed, maak_kluis_telling
 from voorspelling.basis import lees_verkoopdagen, lees_wedstrijddagen
-from routes.logboek import schrijf_logboek
+from routes.logboek import logboek_overslaan, schrijf_logboek, toestel
 
 RECENTE_GELDTELLINGEN = 6
 RECENTE_GELDBEWEGINGEN = 5
@@ -102,7 +103,7 @@ def _info_json(db, product, beheerder):
         "opmerking": product["opmerking"] or None,
         "gearchiveerd": bool(product["gearchiveerd"]),
         "op_prijzenscherm": bool(product["toon_op_kiosk"]),
-        "uitverkocht_op_scherm": bool(product["kiosk_uitverkocht"]),
+        "uitverkocht_op_scherm": bool(product["toon_op_kiosk"] and product["kiosk_uitverkocht"]),
         "niet_tellen": bool(product["niet_tellen"]),
         "factor": factor,
         "besteleenheid_naam": besteleenheid_naam(product),
@@ -275,14 +276,10 @@ def _geld_formulier(data, met_omzet):
     return form
 
 
-def _euro(bedrag):
-    return f"€ {bedrag:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-
 def _verschil_tekst(verschil):
     if abs(verschil) < 0.005:
         return "Het klopt precies."
-    return f"{_euro(abs(verschil))} {'te veel' if verschil > 0 else 'te weinig'}."
+    return f"{euros(abs(verschil))} {'te veel' if verschil > 0 else 'te weinig'}."
 
 
 # ---------------------------------------------------------------- een nieuw product
@@ -326,7 +323,7 @@ def maak_product(db, data, door=None):
            VALUES (?, ?, ?, 0, 0, 0, ?, 1, ?, ?, '')""",
         (naam, categorie, eenheid, prijs, besteleenheid, factor),
     ).lastrowid
-    schrijf_logboek(db, "product_nieuw", f"Product '{naam}' aangemaakt op de handterminal{' door ' + door if door else ''}.")
+    schrijf_logboek(db, "product_nieuw", f"Product '{naam}' aangemaakt {toestel()}{' door ' + door if door else ''}.")
     return product_id, None
 
 
@@ -571,6 +568,8 @@ def register_routes(app):
                        (",".join(map(str, altijd)), ",".join(map(str, bij_wedstrijd))))
             db.commit()
             melding = "Verkoopdagen opgeslagen. De prognose rekent er meteen mee."
+            g.logboek_tekst = "Open: " + ", ".join(_WEEKDAGEN[i] for i in altijd) + (
+                "; alleen bij een thuiswedstrijd: " + ", ".join(_WEEKDAGEN[i] for i in bij_wedstrijd) if bij_wedstrijd else "")
         altijd, _ = lees_verkoopdagen(db)
         wedstrijd = lees_wedstrijddagen(db)
         return jsonify({
@@ -726,6 +725,8 @@ def register_routes(app):
                 if pid is not None and 0 <= prijs < 1000:
                     prijzen[pid] = prijs
             n = zet_keuken_prijzen(db, prijzen, session.get("gebruiker_naam"), now_str(), session.get("gebruiker_id"))
+            if not n:
+                logboek_overslaan()
             melding = f"{n} {'prijs' if n == 1 else 'prijzen'} aangepast." if n else "Geen prijzen gewijzigd."
         else:
             melding = None

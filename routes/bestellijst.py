@@ -4,6 +4,7 @@ from flask import Response, flash, jsonify, redirect, render_template, request, 
 
 import barcodes
 import bestelvoorstel
+import sluitperiode
 from database import get_db
 from helpers import (
     bereken_bestellijst_meldingen,
@@ -17,7 +18,9 @@ from helpers import (
     naar_voorraadeenheden,
     now_str,
     regels_per_bestelling,
+    tv_melding,
     verwerk_auto_inactief,
+    werk_uitverkocht_bij,
 )
 from helpers.tijd import vandaag_amsterdam
 from inkoop_verkoop import LANG_WEKEN
@@ -145,6 +148,7 @@ def register_routes(app):
             bestel_teksten={b["id"]: bestel_tekst(bestelling_gegevens(db, b["id"])) for b in open_bestellingen},
             recent_ontvangen=recent_ontvangen_met_regels,
             per_leverancier=per_leverancier(db, suggesties, vandaag_amsterdam()),
+            stop=sluitperiode.melding(sluitperiode.bestelfasen(db)),
             leverancier_namen={r["id"]: r["naam"] for r in db.execute("SELECT id, naam FROM leveranciers").fetchall()},
         )
 
@@ -271,6 +275,7 @@ def register_routes(app):
             gemeld={m["product"]["id"]: m["aantal"] for m in meldingen["producten"]},
             gemelde_teksten=[t["tekst"] for t in meldingen["teksten"]],
             lang_weken=LANG_WEKEN,
+            stop=sluitperiode.melding(sluitperiode.bestelfasen(db)),
         )
 
     @app.route("/bestellijst/nalopen/stand")
@@ -487,6 +492,7 @@ def register_routes(app):
             was_al_ontvangen = bestelling["status"] == "ontvangen"
             aantal_manco = 0
             gedeactiveerde_namen = []
+            op_de_tv = []  # wat er op de tv uitverkocht of weer te koop is door deze levering
 
             for regel in regels:
                 binnen = bool(request.form.get(f"binnen_{regel['id']}"))
@@ -515,9 +521,11 @@ def register_routes(app):
                         "UPDATE producten SET voorraad = voorraad + ? WHERE id = ?",
                         (delta, regel["product_id"]),
                     )
-                    gedeactiveerd = verwerk_auto_inactief(
-                        db, regel["product_id"], regel["product_voorraad"] + delta
+                    nieuwe_voorraad = regel["product_voorraad"] + delta
+                    op_de_tv.append(
+                        werk_uitverkocht_bij(db, regel["product_id"], regel["product_voorraad"], nieuwe_voorraad)
                     )
+                    gedeactiveerd = verwerk_auto_inactief(db, regel["product_id"], nieuwe_voorraad)
                     if gedeactiveerd:
                         gedeactiveerde_namen.append(gedeactiveerd)
 
@@ -580,7 +588,9 @@ def register_routes(app):
                     "UPDATE producten SET voorraad = voorraad + ? WHERE id = ?",
                     (aantal_ontvangen, product_id),
                 )
-                gedeactiveerd = verwerk_auto_inactief(db, product_id, product["voorraad"] + aantal_ontvangen)
+                nieuwe_voorraad = product["voorraad"] + aantal_ontvangen
+                op_de_tv.append(werk_uitverkocht_bij(db, product_id, product["voorraad"], nieuwe_voorraad))
+                gedeactiveerd = verwerk_auto_inactief(db, product_id, nieuwe_voorraad)
                 if gedeactiveerd:
                     gedeactiveerde_namen.append(gedeactiveerd)
                 db.execute(
@@ -613,6 +623,8 @@ def register_routes(app):
                 flash(f"Bestelling ingeboekt en voorraad bijgewerkt{melding_extra}{melding_manco}.", "success")
             for naam_gedeactiveerd in gedeactiveerde_namen:
                 flash(f"'{naam_gedeactiveerd}' is automatisch op inactief gezet (voorraad op 0).", "warning")
+            if melding := tv_melding(op_de_tv):
+                flash(melding, "success")
             return redirect(url_for("bestellijst"))
 
         beschikbare_producten = db.execute(
@@ -646,6 +658,7 @@ def register_routes(app):
             (bestelling_id,),
         ).fetchall()
         gedeactiveerde_namen = []
+        op_de_tv = []
         for regel in regels:
             ontvangen = regel["aantal_ontvangen"] or 0
             if ontvangen > 0:
@@ -653,9 +666,11 @@ def register_routes(app):
                     "UPDATE producten SET voorraad = voorraad - ? WHERE id = ?",
                     (ontvangen, regel["product_id"]),
                 )
-                gedeactiveerd = verwerk_auto_inactief(
-                    db, regel["product_id"], regel["product_voorraad"] - ontvangen
+                nieuwe_voorraad = regel["product_voorraad"] - ontvangen
+                op_de_tv.append(
+                    werk_uitverkocht_bij(db, regel["product_id"], regel["product_voorraad"], nieuwe_voorraad)
                 )
+                gedeactiveerd = verwerk_auto_inactief(db, regel["product_id"], nieuwe_voorraad)
                 if gedeactiveerd:
                     gedeactiveerde_namen.append(gedeactiveerd)
 
@@ -665,6 +680,8 @@ def register_routes(app):
         flash(f"Bestelling #{bestelling_id} verwijderd.", "success")
         for naam_gedeactiveerd in gedeactiveerde_namen:
             flash(f"'{naam_gedeactiveerd}' is automatisch op inactief gezet (voorraad op 0).", "warning")
+        if melding := tv_melding(op_de_tv):
+            flash(melding, "success")
         return redirect(url_for("bestellijst"))
 
     # ---------- Meldingen (QR-scans van bezoekers, verbruiksvoorwerpen) ----------

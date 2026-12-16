@@ -12,7 +12,7 @@ import mail
 import noodstop
 import uitrollen as uitrollen_module
 from aanmeldingen import aantal_openstaand
-from bezoeken import TRAAG_MS, soort_bezoek
+from bezoeken import TRAAG_MS, leg_vast, soort_bezoek
 from club_van_20 import bereken_club_van_20_status  # noqa: F401 (tests importeren 'm via app)
 from database import get_db, init_db, register_db
 from derving import DERVING_REDENEN
@@ -41,6 +41,7 @@ from helpers import (
     csrf_token,
     css_uitlijning,
     dagdeel_groet,
+    euros,
     format_datum,
     format_dag_lang,
     format_dag_maand,
@@ -51,6 +52,7 @@ from helpers import (
     inkoop_per_stuk,
     is_ajax_verzoek,
     kleine_afbeelding,
+    komma,
     met_tags_filter,
     naar_besteleenheden,
     naar_voorraadeenheden,
@@ -72,8 +74,10 @@ from rechten import (  # noqa: F401
     BEHEERDER_ENDPOINTS,
     ENDPOINT_SECTIE,
     GEBRUIK_NIET_LOGGEN,
+    IN_EEN_KADER,
     KIOSK_POLLS,
     KIOSK_SCHERMEN,
+    KORT_LEZEN,
     NOODSTOP_ALTIJD_OPEN,
     OPEN_ENDPOINTS,
     SECTIE_ENDPOINTS,
@@ -131,6 +135,8 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
     app.jinja_env.filters["besteleenheid_naam"] = besteleenheid_naam
     app.jinja_env.filters["naar_besteleenheden"] = naar_besteleenheden
     app.jinja_env.filters["met_tags"] = met_tags_filter
+    app.jinja_env.globals["komma"] = komma  # 1.234,50 (zie helpers/geld.py)
+    app.jinja_env.globals["euros"] = euros  # € 1.234,50
     app.jinja_env.filters["css_uitlijning"] = css_uitlijning
     app.jinja_env.globals["stemming_is_open"] = stemming_is_open
     app.jinja_env.globals["secties_lijst"] = secties_lijst
@@ -139,6 +145,15 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
     def start_klok():
         """Het begin van het verzoek, voor de laadtijd in de gebruiksstatistieken (zie log_paginabezoek)."""
         g.verzoek_start = time.perf_counter()
+        if "db" in g:  # alleen in de tests: die delen de verbinding met het verzoek, op de site is hij altijd nieuw
+            g.db.bundelen = True
+
+    @app.teardown_request
+    def bundel_sluiten(_fout=None):
+        """Het verzoek is klaar: de database is weer vrij (zie database.Verbinding)."""
+        if "db" in g:
+            g.db.bundelen = False
+            g.db.laat_los()
 
     @app.before_request
     def noodstop_bewaken():
@@ -328,23 +343,22 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
         )
         banner_tekst = None
         eenvoudig, favorieten = False, []
-        if "gebruiker_id" in session:
-            rij = get_db().execute(
-                "SELECT banner_tekst FROM instellingen WHERE id = 1"
-            ).fetchone()
-            banner_tekst = rij["banner_tekst"] if rij else None
-            gebruiker = get_db().execute(
-                "SELECT eenvoudig, favorieten FROM gebruikers WHERE id = ?", (session["gebruiker_id"],)
-            ).fetchone()
-            if gebruiker:
-                eenvoudig = bool(gebruiker["eenvoudig"])
-                favorieten = favoriete_items(zichtbare_nav_items, gebruiker["favorieten"])
-        # Aantal aanmeldingen dat op goedkeuring wacht, als badge in de zijbalk.
         club_aanmeldingen_open = 0
-        if "gebruiker_id" in session and heeft_sectie_toegang(
-            gebruiker_rol, gebruiker_secties, "club_van_20"
-        ):
-            club_aanmeldingen_open = aantal_openstaand(get_db())
+        if "gebruiker_id" in session:
+            with get_db().bundel():  # drie vragen in één keer, ook op een pagina die verder niet bundelt
+                rij = get_db().execute(
+                    "SELECT banner_tekst FROM instellingen WHERE id = 1"
+                ).fetchone()
+                banner_tekst = rij["banner_tekst"] if rij else None
+                gebruiker = get_db().execute(
+                    "SELECT eenvoudig, favorieten FROM gebruikers WHERE id = ?", (session["gebruiker_id"],)
+                ).fetchone()
+                if gebruiker:
+                    eenvoudig = bool(gebruiker["eenvoudig"])
+                    favorieten = favoriete_items(zichtbare_nav_items, gebruiker["favorieten"])
+                # Aantal aanmeldingen dat op goedkeuring wacht, als badge in de zijbalk.
+                if heeft_sectie_toegang(gebruiker_rol, gebruiker_secties, "club_van_20"):
+                    club_aanmeldingen_open = aantal_openstaand(get_db())
         sectie_toegang = {
             sectie: heeft_sectie_toegang(gebruiker_rol, gebruiker_secties, sectie) for sectie in SECTIES
         }
@@ -413,21 +427,8 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
         # op open wifi). Over http negeert de browser deze header, dus lokaal ontwikkelen werkt gewoon. Zonder
         # includeSubDomains: kantineblauwgeel.nl zonder www staat bij STRATO, niet hier.
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
-        # De 3 kiosk-schermen zijn publieke, puur tonende pagina's zonder
-        # enige interactieve/klikbare inhoud (geen formulieren, geen links)
-        # -- geen clickjacking-risico dus, en die uitzondering is nodig
-        # zodat de instellingenpagina en de Kiosk-hub 'm in een
-        # live-voorbeeld-iframe kunnen tonen. Hetzelfde geldt voor het
-        # voorbeeld van een griezeldia bij het dia-formulier en het plaatje
-        # van een dia op zijn tegel bij Dia's. Overal elders blijft framen
-        # (SAMEORIGIN-uitzondering incluis) uit.
-        response.headers["X-Frame-Options"] = (
-            "SAMEORIGIN"
-            if request.endpoint in ("kiosk_scherm", "kiosk_prijzen_scherm", "kiosk_tv", "kaartjes_pdf_route",
-                                    "kiosk_griezel_voorbeeld", "kiosk_dia_miniatuur", "kiosk_webpagina_scherm",
-                                    "kiosk_webpagina_voorbeeld")
-            else "DENY"
-        )
+        # Alleen een pagina die de site zelf in een kader toont, mag in een kader (zie IN_EEN_KADER in rechten.py).
+        response.headers["X-Frame-Options"] = "SAMEORIGIN" if request.endpoint in IN_EEN_KADER else "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
@@ -466,9 +467,10 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
             and request.endpoint is not None
             and request.endpoint not in GEBRUIK_NIET_LOGGEN
             and not is_ajax_verzoek()
+            # Het live beeld van een scherm op de beheerpagina's is geen tv die het scherm opent (2.29.0).
+            and not (request.endpoint in IN_EEN_KADER and request.args.get("voorbeeld") == "1")
         ):
-            db = get_db()
-            db.execute(
+            vraag, waarden = (
                 """INSERT INTO paginabezoeken (endpoint, gebruiker_id, weergave_modus, datum, duur_ms, soort)
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (
@@ -480,15 +482,23 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
                     soort_bezoek(request.endpoint, request.headers.get("User-Agent", ""), request.args.get("next")),
                 ),
             )
-            db.commit()
         elif duur_ms is not None and duur_ms >= TRAAG_MS and request.endpoint not in (None, "static"):
             # Geen paginabezoek (bijv. een deel van een pagina dat apart wordt opgehaald), maar wel traag: bewaren.
-            db = get_db()
-            db.execute(
+            vraag, waarden = (
                 "INSERT INTO trage_verzoeken (endpoint, duur_ms, datum) VALUES (?, ?, ?)",
                 (request.endpoint, duur_ms, now_str()),
             )
+        else:
+            return response
+        if app.config.get("BEZOEK_METEEN", app.testing):  # de tests kijken er meteen naar
+            db = get_db()
+            db.execute(vraag, waarden)
             db.commit()
+        else:
+            # Pas als het antwoord verstuurd is (2.29.0): opslaan is op de server het traagste van een pagina, en daar
+            # hoeft de bezoeker niet op te wachten.
+            pad = app.config["DATABASE"]
+            response.call_on_close(lambda: leg_vast(pad, vraag, waarden))
         return response
 
     @app.errorhandler(413)
@@ -518,6 +528,9 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
 
     @app.errorhandler(500)
     def interne_fout(fout):
+        if "db" in g:  # de fout bewaren en de versie opzoeken kan even duren: niet in de bundel (zie database.Verbinding)
+            g.db.bundelen = False
+            g.db.laat_los()
         # Alleen echte (onverwachte) fouten melden, en niet tijdens de tests.
         origineel = getattr(fout, "original_exception", None)
         if origineel is not None:
@@ -638,6 +651,16 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
     uitrollen.register_routes(app)
     verbruiksvoorwerpen.register_routes(app)
     zoeken.register_routes(app)
+
+    @app.before_request
+    def bundel_afbakenen():
+        """Als laatste, na het inloggen en de rechten: alleen een pagina die snel klaar is (KORT_LEZEN in rechten.py) leest
+        de database verder in één keer. Bij al het andere, en bij elke keer opslaan, gaat de bundel hier dicht, zodat een
+        ander verzoek niet op een lange berekening hoeft te wachten (zie database.Verbinding)."""
+        if "db" in g and not (request.method == "GET" and request.endpoint in KORT_LEZEN):
+            g.db.bundelen = False
+            g.db.laat_los()
+
     if sjablonen_voorladen:
         _laad_sjablonen_voor(app)
     return app

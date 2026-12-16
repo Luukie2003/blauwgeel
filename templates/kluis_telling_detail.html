@@ -41,15 +41,15 @@
 
 <div class="statgrid">
     <div class="stat">
-        <div class="getal">€ {{ '%.2f'|format(telling.geteld_bedrag) }}</div>
+        <div class="getal">€ {{ komma(telling.geteld_bedrag) }}</div>
         <div class="label">Geteld bedrag</div>
     </div>
     <div class="stat">
-        <div class="getal">€ {{ '%.2f'|format(telling.verwacht_bedrag) }}</div>
+        <div class="getal">€ {{ komma(telling.verwacht_bedrag) }}</div>
         <div class="label">Verwacht bedrag</div>
     </div>
     <div class="stat {{ 'waarschuwing' if telling.verschil != 0 }}">
-        <div class="getal">{{ '+' if telling.verschil > 0 else '' }}€ {{ '%.2f'|format(telling.verschil) }}</div>
+        <div class="getal">{{ '+' if telling.verschil > 0 else '' }}€ {{ komma(telling.verschil) }}</div>
         <div class="label">{{ 'Overschot' if telling.verschil > 0 else 'Tekort' if telling.verschil < 0 else 'Verschil' }}</div>
     </div>
 </div>
@@ -67,14 +67,14 @@
                 <tr>
                     <td>{{ label }}</td>
                     <td>{{ aantal }}</td>
-                    <td>€ {{ '%.2f'|format(aantal * waarde) }}</td>
+                    <td>€ {{ komma(aantal * waarde) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
             <tfoot>
                 <tr>
                     <td colspan="2" style="text-align:right"><strong>Totaal geteld</strong></td>
-                    <td><strong>€ {{ '%.2f'|format(telling.geteld_bedrag) }}</strong></td>
+                    <td><strong>€ {{ komma(telling.geteld_bedrag) }}</strong></td>
                 </tr>
             </tfoot>
         </table>
@@ -85,11 +85,11 @@
     <h2>Berekening</h2>
     <table>
         <tbody>
-            <tr><td>Verwacht bedrag (bekende kluisstand)</td><td>€ {{ '%.2f'|format(telling.verwacht_bedrag) }}</td></tr>
-            <tr><td>Geteld bedrag</td><td>€ {{ '%.2f'|format(telling.geteld_bedrag) }}</td></tr>
+            <tr><td>Verwacht bedrag (bekende kluisstand)</td><td>€ {{ komma(telling.verwacht_bedrag) }}</td></tr>
+            <tr><td>Geteld bedrag</td><td>€ {{ komma(telling.geteld_bedrag) }}</td></tr>
             <tr>
                 <td><strong>{{ 'Overschot' if telling.verschil > 0 else 'Tekort' if telling.verschil < 0 else 'Verschil' }}</strong></td>
-                <td><strong>{{ '+' if telling.verschil > 0 else '' }}€ {{ '%.2f'|format(telling.verschil) }}</strong></td>
+                <td><strong>{{ '+' if telling.verschil > 0 else '' }}€ {{ komma(telling.verschil) }}</strong></td>
             </tr>
         </tbody>
     </table>
@@ -116,7 +116,7 @@
     <p class="tekst-zacht" style="margin-top:0.8rem">
         Laatst gecorrigeerd door {{ telling.geteld_bedrag_gecorrigeerd_door or 'onbekend' }}
         op {{ telling.geteld_bedrag_gecorrigeerd_op|datum_nl }}
-        (was € {{ '%.2f'|format(telling.geteld_bedrag_voor_correctie) }}){% if telling.geteld_bedrag_correctie_opmerking %}: {{ telling.geteld_bedrag_correctie_opmerking }}{% endif %}
+        (was € {{ komma(telling.geteld_bedrag_voor_correctie) }}){% if telling.geteld_bedrag_correctie_opmerking %}: {{ telling.geteld_bedrag_correctie_opmerking }}{% endif %}
     </p>
     {% endif %}
 </div>

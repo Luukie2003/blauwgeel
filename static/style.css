@@ -715,6 +715,8 @@ form.inline { display: inline; }
 }
 .tabel-acties .btn { text-align: center; }
 .tabel-acties form { margin: 0; }
+/* Bij een bestelling op de bestellijst (geen tabel) staan de knoppen naast elkaar. */
+.actiebalk .tabel-acties { flex-direction: row; flex-wrap: wrap; }
 
 /* Club van 20 -- administratie (zie templates/club_van_20_*.html). De
    seizoenskolommen kleuren net als de oude spreadsheet groen bij betaald;

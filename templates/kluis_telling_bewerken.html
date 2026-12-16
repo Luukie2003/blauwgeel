@@ -13,7 +13,7 @@
 
 <div class="statgrid">
     <div class="stat">
-        <div class="getal">€ {{ '%.2f'|format(kluis_stand.stand) }}</div>
+        <div class="getal">€ {{ komma(kluis_stand.stand) }}</div>
         <div class="label">
             Bekende stand
             {% if kluis_stand.laatste_telling %}
@@ -47,11 +47,11 @@
 
         <div class="statgrid" style="margin-bottom:1.1rem">
             <div class="stat">
-                <div class="getal" id="uitkomst-geteld">€ {{ '%.2f'|format(telling.geteld_bedrag) }}</div>
+                <div class="getal" id="uitkomst-geteld">€ {{ komma(telling.geteld_bedrag) }}</div>
                 <div class="label">Geteld bedrag</div>
             </div>
             <div class="stat">
-                <div class="getal" id="uitkomst-verwacht">€ {{ '%.2f'|format(kluis_stand.stand) }}</div>
+                <div class="getal" id="uitkomst-verwacht">€ {{ komma(kluis_stand.stand) }}</div>
                 <div class="label">Verwacht bedrag</div>
             </div>
             <div class="stat" id="uitkomst-verschil-stat">

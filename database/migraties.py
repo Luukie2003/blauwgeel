@@ -147,9 +147,10 @@ KOLOM_MIGRATIES = [
     ("producten", "auto_inactief_bij_nul", "INTEGER NOT NULL DEFAULT 0"),
     ("producten", "toon_op_kiosk", "INTEGER NOT NULL DEFAULT 0"),
     # Puur voor het prijzenscherm -- een snelle "even geen voorraad meer"
-    # markering, los van de echte voorraad/actief-status (zie
-    # kiosk_product_uitverkocht_wisselen). Staat de knop weer uit zodra er
-    # bijvoorbeeld een nieuw fust is aangesloten.
+    # markering, los van de actief-status. Met de hand (zie
+    # kiosk_product_uitverkocht_wisselen en de handterminal), en de site zet
+    # hem ook zelf aan als een product op 0 komt en weer uit als er weer
+    # voorraad is (2.29.0, zie helpers.producten.werk_uitverkocht_bij).
     ("producten", "kiosk_uitverkocht", "INTEGER NOT NULL DEFAULT 0"),
     ("club_van_20_leden", "status", "TEXT NOT NULL DEFAULT 'actief'"),
     # Losse kolommen i.p.v. alleen een looptijd, zodat een gewijzigde
@@ -772,6 +773,19 @@ def _m7_bereikbaarheid_is_geen_bezoek(db):
     )
 
 
+def _m8_wat_op_is_staat_op_de_tv_als_uitverkocht(db):
+    """Sinds 2.29.0 komt een product vanzelf als uitverkocht op de tv zodra het op 0 geteld of geboekt is, en weer te koop
+    zodra er weer voorraad is (helpers.producten.werk_uitverkocht_bij). Wat op dat moment al op is, wordt hier één keer
+    bijgewerkt: anders staat het op de tv nog te koop tot de volgende telling. Alleen wat ooit geteld is (van de rest is 0
+    niet meer dan 'nog niets ingevuld'), en net als daar niet wat per glas gaat en niets van de keuken."""
+    db.execute(
+        """UPDATE producten SET kiosk_uitverkocht = 1
+           WHERE voorraad <= 0 AND actief = 1 AND COALESCE(niet_tellen, 0) = 0 AND categorie != 'Keuken'
+             AND COALESCE(glazen_per_fust, 0) = 0
+             AND id IN (SELECT product_id FROM telling_regels)"""
+    )
+
+
 GENUMMERDE_MIGRATIES = [
     (1, _m1_tapbier_in_de_omzet),
     (2, _m2_opmerking_none_leegmaken),
@@ -780,6 +794,7 @@ GENUMMERDE_MIGRATIES = [
     (5, _m5_oud_manco_afgehandeld),
     (6, _m6_bijstelling_in_stuks_weg),
     (7, _m7_bereikbaarheid_is_geen_bezoek),
+    (8, _m8_wat_op_is_staat_op_de_tv_als_uitverkocht),
 ]
 
 

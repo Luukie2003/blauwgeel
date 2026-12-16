@@ -114,7 +114,7 @@ def _uitdraai_bestellijst(pdf, bestellijst):
     pdf.set_x(10)
     pdf.sectie("Bestellijst")
     if not bestellijst["nu"] and not bestellijst["tekorten"]:
-        pdf.leeg_bericht("Niets te bestellen - alle voorraad zit boven het minimum.")
+        pdf.leeg_bericht("Er hoeft nu niets besteld te worden.")
         return
     if bestellijst["nu"]:
         pdf.kop_rij([("Nu bestellen (onder het minimum)", 75, "L"), ("Voorraad", 30, "R"), ("Minimum", 30, "R"), ("Bestellen", 55, "R")])

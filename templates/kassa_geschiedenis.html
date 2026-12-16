@@ -15,7 +15,7 @@
 
 <div class="statgrid">
     <div class="stat">
-        <div class="getal">€ {{ '%.2f'|format(kassalade_stand.stand) }}</div>
+        <div class="getal">€ {{ komma(kassalade_stand.stand) }}</div>
         <div class="label">
             Kassalade &mdash; bekende stand
             {% if kassalade_stand.laatste_telling %}
@@ -25,7 +25,7 @@
     </div>
     {% if kluis_stand is defined and huidige_gebruiker_rol == 'beheerder' %}
     <div class="stat">
-        <div class="getal">€ {{ '%.2f'|format(kluis_stand.stand) }}</div>
+        <div class="getal">€ {{ komma(kluis_stand.stand) }}</div>
         <div class="label">
             Kluis &mdash; bekende stand
             <span class="tekst-zacht">
@@ -43,15 +43,15 @@
     <div class="omzet-trend-grafiek">
         {% for balk in verschil_trend.balken %}
         <div class="omzet-bar-kolom">
-            <span class="omzet-bar-waarde">{{ '+' if balk.verschil > 0 else '' }}€{{ '%.0f'|format(balk.verschil) }}</span>
+            <span class="omzet-bar-waarde">{{ '+' if balk.verschil > 0 else '' }}€{{ komma(balk.verschil, 0) }}</span>
             <a href="{{ url_for('kassa_telling_detail', telling_id=balk.id) }}"
                class="omzet-bar {{ 'omzet-bar-tekort' if balk.verschil < 0 else ('omzet-bar-overschot' if balk.verschil > 0 else '') }}"
                style="height: {{ balk.hoogte_pct }}%; display:block"
-               title="{{ balk.naam or 'Onbekend' }}: {{ '+' if balk.verschil > 0 else '' }}€ {{ '%.2f'|format(balk.verschil) }}"></a>
+               title="{{ balk.naam or 'Onbekend' }}: {{ '+' if balk.verschil > 0 else '' }}€ {{ komma(balk.verschil) }}"></a>
             <span class="omzet-bar-label">{{ balk.datum_kort }}</span>
             {% if balk.afwijkend %}
             <span class="omzet-bar-wedstrijden"
-                  title="Ingetypte omzet (PayPal): € {{ '%.2f'|format(balk.contante_omzet) }}. Omzet volgens voorraadtellingen in dezelfde periode: € {{ '%.2f'|format(balk.verkoop_omzet) }}. Klopt dit bedrag?">
+                  title="Ingetypte omzet (PayPal): € {{ komma(balk.contante_omzet) }}. Omzet volgens voorraadtellingen in dezelfde periode: € {{ komma(balk.verkoop_omzet) }}. Klopt dit bedrag?">
                 ⚠ wijkt af
             </span>
             {% endif %}
@@ -80,7 +80,7 @@
                         <span class="badge badge-neutraal">Telling &mdash; nog open (concept)</span>
                         {% else %}
                         <span class="badge {{ 'badge-ok' if item.verschil == 0 else 'badge-laag' }}">
-                            Telling &mdash; {{ 'klopt' if item.verschil == 0 else ('+€ %.2f overschot'|format(item.verschil) if item.verschil > 0 else '€ %.2f tekort'|format(-item.verschil)) }}
+                            Telling &mdash; {{ 'klopt' if item.verschil == 0 else ('+' ~ euros(item.verschil) ~ ' overschot' if item.verschil > 0 else euros(-item.verschil) ~ ' tekort') }}
                         </span>
                         {% endif %}
                         {% elif regel.soort == 'afdracht' %}
@@ -93,15 +93,15 @@
                     <td>{{ item.naam or '—' }}</td>
                     <td>
                         {% if regel.soort == 'telling' %}
-                        € {{ '%.2f'|format(item.geteld_bedrag) }}
+                        € {{ komma(item.geteld_bedrag) }}
                         {% elif regel.soort == 'afdracht' %}
-                        &minus; € {{ '%.2f'|format(item.bedrag) }}
+                        &minus; € {{ komma(item.bedrag) }}
                         {% else %}
-                        + € {{ '%.2f'|format(item.bedrag) }}
+                        + € {{ komma(item.bedrag) }}
                         {% endif %}
                         {% if regel.soort != 'telling' and item.gecorrigeerd_op %}
                         <div class="tekst-zacht" style="font-size:0.72rem">
-                            gecorrigeerd door {{ item.gecorrigeerd_door or 'onbekend' }} (was € {{ '%.2f'|format(item.bedrag_voor_correctie) }})
+                            gecorrigeerd door {{ item.gecorrigeerd_door or 'onbekend' }} (was € {{ komma(item.bedrag_voor_correctie) }})
                         </div>
                         {% endif %}
                     </td>

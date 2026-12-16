@@ -127,7 +127,7 @@
                 {% for r in statistieken.snelheid %}
                 <tr>
                     <td>{{ r.label }}</td><td style="text-align:right">{{ r.aantal }}</td>
-                    <td style="text-align:right">{{ '%.2f'|format(r.mediaan / 1000)|replace('.', ',') }} s</td>
+                    <td style="text-align:right">{{ komma(r.mediaan / 1000) }} s</td>
                     <td style="text-align:right">{% if r.p90 >= 2000 %}<span class="badge badge-laag">{% endif %}{{ '%.1f'|format(r.p90 / 1000)|replace('.', ',') }} s{% if r.p90 >= 2000 %}</span>{% endif %}</td>
                 </tr>
                 {% endfor %}

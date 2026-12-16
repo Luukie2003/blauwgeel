@@ -7,7 +7,9 @@
 <div class="cs-titel">
     <h1>Overzicht</h1>
     <span class="cs-titel-datum">{{ vandaag_lang }}</span>
-    {% if thuisdag %}
+    {% if stop_fasen and stop_fasen.dicht %}
+    <a href="{{ url_for('prognose_stop') }}" class="cs-wedstrijd"><b>{{ stop_fasen.naam }}</b> weer open op {{ stop_fasen.weer_open|string|dag_lang }}</a>
+    {% elif thuisdag %}
     <a href="{{ url_for('agenda') }}" class="cs-wedstrijd">
         <b>{% if thuisdag_vandaag %}Thuis vandaag{% else %}{{ thuisdag.dag_kort }} {{ thuisdag.dag_nummer }} {{ thuisdag.maand_kort }} thuis{% endif %}</b>
         {% set eerste = thuisdag.wedstrijden[0] %}
@@ -17,6 +19,7 @@
 </div>
 {% endblock %}
 {% block inhoud %}
+{% set rust = stop_fasen and stop_fasen.stil %}
 {% if eenvoudig and favoriete_nav %}
 {# Eenvoudige weergave: de favorieten als grote knoppen (zie Mijn voorkeuren). #}
 <div class="grote-knoppen">
@@ -30,7 +33,7 @@
 
 <div class="cs-scorebord">
     <a href="{{ url_for('voorraadoverzicht') }}" class="cs-scorebord-vak"><strong>{{ producten|length }}</strong><span>producten</span></a>
-    <a href="{{ url_for('bestellijst') }}" class="cs-scorebord-vak"><strong class="{{ 'cs-rood' if laag|length > laag_besteld else '' }}">{{ laag|length }}</strong><span>onder het minimum{% if laag_besteld %}, {{ laag_besteld }} al besteld{% endif %}</span></a>
+    <a href="{{ url_for('bestellijst') }}" class="cs-scorebord-vak"><strong class="{{ 'cs-rood' if laag|length > laag_besteld and not rust else '' }}">{{ laag|length }}</strong><span>onder het minimum{% if rust %}, hoeft nu niet{% elif laag_besteld %}, {{ laag_besteld }} al besteld{% endif %}</span></a>
     <a href="{{ url_for('bestellingen_overzicht') }}" class="cs-scorebord-vak"><strong>{{ open_bestellingen }}</strong><span>{{ 'bestelling' if open_bestellingen == 1 else 'bestellingen' }} open</span></a>
     {% set dagen = laatste_telling_status.dagen_geleden %}
     <a href="{{ url_for('tellen') }}" class="cs-scorebord-vak">
@@ -95,14 +98,14 @@
                 <tr>
                     <td><a href="{{ url_for('bestellingen_overzicht') }}">Bestelling</a></td>
                     <td class="cs-verberg-smal">{% if b.laatste_bestelling %}{{ (b.laatste_bestelling.ontvangen_op or b.laatste_bestelling.aangemaakt_op)|dag_maand }}<div class="cs-zacht">{{ b.laatste_bestelling.besteld_door or '' }}</div>{% else %}&ndash;{% endif %}</td>
-                    <td class="cs-getal"><span class="cs-punt {{ {'groen': 'cs-groen', 'rood': 'cs-rood', 'oranje': 'cs-oranje'}.get(b.status, 'cs-zacht') }}" title="{{ b.tekst }}">{{ {'groen': 'Ingeboekt', 'rood': 'Te laat', 'oranje': 'Nog inboeken'}.get(b.status, '–') }}</span></td>
+                    <td class="cs-getal"><span class="cs-punt {{ {'groen': 'cs-groen', 'rood': 'cs-rood', 'oranje': 'cs-oranje'}.get(b.status, 'cs-zacht') }}" title="{{ b.tekst }}">{{ {'groen': 'Ingeboekt', 'rood': 'Te laat', 'oranje': 'Nog inboeken', 'rust': 'Hoeft nu niet'}.get(b.status, '–') }}</span></td>
                 </tr>
                 {% set f = frituurvet_status %}
                 <tr>
                     <td>Frituurvet<div class="cs-zacht">elke {{ f.interval }} dagen</div></td>
                     <td class="cs-verberg-smal">{% if f.laatste %}{{ f.laatste.datum|dag_maand }}<div class="cs-zacht">{{ f.laatste.naam or '' }}</div>{% else %}nooit{% endif %}</td>
                     <td class="cs-getal">
-                        <span class="cs-punt {{ 'cs-groen' if f.ok else 'cs-rood' }}">{{ 'Vervangen' if f.ok else 'Te laat' }}</span>
+                        <span class="cs-punt {{ 'cs-zacht' if f.stop else 'cs-groen' if f.ok else 'cs-rood' }}">{{ 'Hoeft nu niet' if f.stop else 'Vervangen' if f.ok else 'Te laat' }}</span>
                         <form method="post" action="{{ url_for('frituurvet_vervangen') }}" style="margin:0.35rem 0 0"
                               data-vraag="Frituurvet vandaag vervangen?" onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag);">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -142,7 +145,9 @@
         {% if laag %}<div class="cs-rechts"><span class="cs-aantal">{{ laag|length }} {{ 'product' if laag|length == 1 else 'producten' }}{% if laag_besteld %}, {{ laag_besteld }} al besteld{% endif %}</span>
             <a href="{{ url_for('bestellijst') }}" class="btn btn-geel btn-klein">Naar de bestellijst</a></div>{% endif %}
     </div>
+    {% if stop %}<p class="cs-paneel-tekst"><strong>{{ stop[0] }}.</strong> {{ stop[1] }} <a href="{{ url_for('prognose_stop') }}">Bekijk het plan</a></p>{% endif %}
     {% if laag %}
+    {% if rust %}<details><summary class="cs-paneel-tekst" style="cursor:pointer">Bekijk de {{ laag|length }} {{ 'product' if laag|length == 1 else 'producten' }} onder het minimum</summary>{% endif %}
     <div class="tabel-wrap">
         <table>
             <thead>
@@ -161,6 +166,7 @@
             </tbody>
         </table>
     </div>
+    {% if rust %}</details>{% endif %}
     {% else %}
     <p class="cs-leeg">Alles zit boven het minimum. Niets te bestellen.</p>
     {% endif %}

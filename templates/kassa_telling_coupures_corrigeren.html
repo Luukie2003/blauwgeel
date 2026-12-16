@@ -37,15 +37,15 @@
 
         <div class="statgrid" style="margin-bottom:1.1rem">
             <div class="stat">
-                <div class="getal" id="uitkomst-geteld">€ {{ '%.2f'|format(telling.geteld_bedrag) }}</div>
+                <div class="getal" id="uitkomst-geteld">€ {{ komma(telling.geteld_bedrag) }}</div>
                 <div class="label">Nieuw geteld bedrag</div>
             </div>
             <div class="stat">
-                <div class="getal">€ {{ '%.2f'|format(telling.verwacht_bedrag) }}</div>
+                <div class="getal">€ {{ komma(telling.verwacht_bedrag) }}</div>
                 <div class="label">Verwacht bedrag (ongewijzigd)</div>
             </div>
             <div class="stat" id="uitkomst-verschil-stat">
-                <div class="getal" id="uitkomst-verschil">€ {{ '%.2f'|format(telling.verschil) }}</div>
+                <div class="getal" id="uitkomst-verschil">€ {{ komma(telling.verschil) }}</div>
                 <div class="label">Nieuw verschil</div>
             </div>
         </div>

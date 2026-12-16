@@ -1,5 +1,6 @@
 {# Het rekenwerk van de Prognose-pagina (zie routes/prognose.py, prognose_resultaat). #}
-{% if categorieen %}
+{% if prognose.beschikbaar %}{% include "_stop_melding.html" %}{% endif %}
+{% if categorieen and not alles_dicht %}
 <div class="actiebalk" style="justify-content:flex-start; margin-bottom:1rem">
 <form method="get" style="margin:0; display:flex; gap:0.4rem">
     <input type="hidden" name="dagen" value="{{ dagen }}">
@@ -16,17 +17,24 @@
 {% set t = prognose.totaal %}
 {% set s = prognose.samenvatting %}
 {% set m = prognose.model %}
+{% if alles_dicht %}
+{# De hele periode dicht (een winterstop, 2.29.0): dan zijn alle getallen nul. Alleen de volgende dag open telt. #}
+<div class="cs-paneel">
+    <p class="cs-leeg">De komende {{ prognose.dagen }} dagen is de kantine dicht: er wordt niets verkocht en niets raakt op.
+        Wat het systeem van jullie tellingen heeft geleerd, staat hieronder.</p>
+</div>
+{% else %}
 
 <div class="statgrid">
     <div class="stat">
-        <div class="getal">&euro; {{ '%.0f'|format(t.omzet) }}</div>
+        <div class="getal">&euro; {{ komma(t.omzet, 0) }}</div>
         <div class="label">Verwachte omzet komende {{ prognose.dagen }} dagen<br>
-            <span class="tekst-zacht">(waarschijnlijk tussen &euro; {{ '%.0f'|format(t.laag) }} en &euro; {{ '%.0f'|format(t.hoog) }})</span></div>
+            <span class="tekst-zacht">(waarschijnlijk tussen &euro; {{ komma(t.laag, 0) }} en &euro; {{ komma(t.hoog, 0) }})</span></div>
     </div>
     <div class="stat">
         {% set d = prognose.drukste_dag %}
         <div class="getal">{% if d %}{{ d.weekdag_kort|capitalize }} {{ d.datum.day }}-{{ d.datum.month }}{% else %}&ndash;{% endif %}</div>
-        <div class="label">Drukste dag{% if d %}: ongeveer &euro; {{ '%.0f'|format(d.omzet) }}{% endif %}</div>
+        <div class="label">Drukste dag{% if d %}: ongeveer &euro; {{ komma(d.omzet, 0) }}{% endif %}</div>
     </div>
     <div class="stat {{ 'waarschuwing' if s.urgent else '' }}">
         <div class="getal">{{ s.urgent }}</div>
@@ -56,9 +64,9 @@
     <div class="omzet-trend-grafiek">
         {% for dag in prognose.dagen_overzicht %}
         <div class="omzet-bar-kolom"{% if not dag.open %} style="opacity:0.45"{% endif %}>
-            <span class="omzet-bar-waarde">{% if dag.open %}&euro;{{ '%.0f'|format(dag.omzet) }}{% else %}dicht{% endif %}</span>
+            <span class="omzet-bar-waarde">{% if dag.open %}&euro;{{ komma(dag.omzet, 0) }}{% else %}dicht{% endif %}</span>
             <div class="omzet-bar" style="height: {{ (dag.omzet / maximum * 100)|round|int }}%"
-                 title="{{ dag.weekdag }} {{ dag.datum.day }}-{{ dag.datum.month }}: ongeveer &euro; {{ '%.0f'|format(dag.omzet) }}"></div>
+                 title="{{ dag.weekdag }} {{ dag.datum.day }}-{{ dag.datum.month }}: ongeveer &euro; {{ komma(dag.omzet, 0) }}"></div>
             <span class="omzet-bar-label">{{ dag.weekdag_kort }} {{ dag.datum.day }}</span>
         </div>
         {% endfor %}
@@ -69,7 +77,7 @@
             <tbody>
                 {% for dag in prognose.dagen_overzicht %}
                 <tr>
-                    <td>{{ dag.weekdag|capitalize }} {{ dag.datum.day }}-{{ dag.datum.month }}{% if dag.deel < 0.95 %} <span class="tekst-zacht">(rest van de dag)</span>{% endif %}</td>
+                    <td>{{ dag.weekdag|capitalize }} {{ dag.datum.day }}-{{ dag.datum.month }}{% if dag.deel < 0.95 %} <span class="tekst-zacht">({{ 'rest van de dag' if loop.first else 'tot ' ~ prognose.nu.strftime('%H:%M') }})</span>{% endif %}</td>
                     <td>
                         {% if not dag.open %}<span class="badge badge-neutraal" title="Op deze dag wordt niet verkocht, zie Verkoopdagen hierboven">gesloten</span>{% endif %}
                         {% if dag.wedstrijden %}<span class="badge badge-ok">&#9917; {{ dag.wedstrijden }}x thuis</span>{% endif %}
@@ -81,7 +89,7 @@
                         {% if dag.open and not dag.wedstrijden and not dag.evenementen and not dag.rustig and not dag.training and dag.weer_score in (none, 0) %}<span class="tekst-zacht">gewone dag</span>{% endif %}
                     </td>
                     <td>{% if dag.open %}{{ '%+.0f'|format((dag.drukte - 1) * 100) }}%{% else %}&ndash;{% endif %}</td>
-                    <td>{% if dag.open %}&euro; {{ '%.0f'|format(dag.omzet) }}{% else %}&ndash;{% endif %}</td>
+                    <td>{% if dag.open %}&euro; {{ komma(dag.omzet, 0) }}{% else %}&ndash;{% endif %}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -110,7 +118,7 @@
                         {% if p.weinig_data %}<span class="tekst-zacht" title="Nog weinig tellingen van dit product, dus een grove schatting">*</span>{% endif %}</td>
                     <td>{{ p.voorraad }} {{ p.product.eenheid }}{% if p.voorraad_app is defined and p.voorraad_app != p.voorraad %} <span class="tekst-zacht" title="Volgens de laatste telling, met de boekingen erna">(app: {{ p.voorraad_app }})</span>{% endif %}{% if p.onderweg %} <span class="tekst-zacht">(+{{ p.onderweg }} onderweg)</span>{% endif %}</td>
                     <td>{{ '%.0f'|format(p.verwacht) }} <span class="tekst-zacht">({{ p.laag }} tot {{ p.hoog }})</span></td>
-                    <td>{% if p.dekking_dagen is none %}&ndash;{% elif p.dekking_dagen >= 28 %}28+ dagen{% else %}{{ '%.1f'|format(p.dekking_dagen) }} dagen{% endif %}</td>
+                    <td>{% if p.dekking_dagen is none %}&ndash;{% elif p.dekking_dagen >= 28 %}28+ dagen{% else %}{{ komma(p.dekking_dagen, 1) }} dagen{% endif %}</td>
                     <td>
                         {% set pct = (p.kans_tekort * 100)|round|int %}
                         <span class="badge {{ 'badge-laag' if p.status == 'urgent' else 'badge-uit' if p.status == 'let_op' else 'badge-ok' }}">
@@ -135,13 +143,15 @@
     {% endif %}
 </div>
 
+{% endif %}
+
 <div class="kaart">
     <h2>Wat het systeem heeft geleerd</h2>
     <p class="tekst-zacht" style="margin-top:-0.4rem">
         Gebaseerd op {{ m.aantal_tellingen }} tellingen sinds {{ m.eerste_datum.strftime('%d-%m-%Y') }}
-        ({{ '%.1f'|format(m.weken_data) }} weken), voor {{ m.aantal_producten_in_model }} producten.
+        ({{ komma(m.weken_data, 1) }} weken), voor {{ m.aantal_producten_in_model }} producten.
         Zolang er te weinig data is, houdt het systeem de standaard aanname aan en leert het stap voor stap bij.
-        {% if m.berekening %}Het rekent nu met <strong>{{ m.berekening_naam }}</strong>: van de drie manieren die het
+        {% if m.berekening %}Het rekent nu met <strong>{{ m.berekening_naam }}</strong>: van de vier manieren die het
         terugtoetst, zat die per product het minst naast (zie <a href="{{ url_for('prognose_terugblik') }}">Prognose en verkoop</a>).{% endif %}
     </p>
     {% if m.dagwaarde and m.dagwaarde.rijen %}
@@ -152,15 +162,43 @@
             <thead><tr><th>Soort</th>{% for k in dw.kolommen %}<th class="cs-getal">{{ k }}</th>{% endfor %}</tr></thead>
             <tbody>
                 {% for r in dw.rijen %}
-                <tr><td>{{ r.soort }}</td>{% for w in r.waarden %}<td class="cs-getal">&euro; {{ '%.0f'|format(w) }}</td>{% endfor %}</tr>
+                <tr><td>{{ r.soort }}</td>{% for w in r.waarden %}<td class="cs-getal">&euro; {{ komma(w, 0) }}</td>{% endfor %}</tr>
                 {% endfor %}
             </tbody>
-            <tfoot><tr><td><strong>Samen</strong></td>{% for w in dw.totaal %}<td class="cs-getal"><strong>&euro; {{ '%.0f'|format(w) }}</strong></td>{% endfor %}</tr></tfoot>
+            <tfoot><tr><td><strong>Samen</strong></td>{% for w in dw.totaal %}<td class="cs-getal"><strong>&euro; {{ komma(w, 0) }}</strong></td>{% endfor %}</tr></tfoot>
         </table>
     </div>
-    <p class="tekst-zacht" style="margin:0.3rem 0 0.8rem">Met de prijzen van nu, zonder het weer of een bepaald team. Een
-        thuiswedstrijd van een team dat meer publiek trekt, levert meer op (zie hieronder).</p>
+    <p class="tekst-zacht" style="margin:0.3rem 0 0.8rem">Met de prijzen van nu, zonder het weer of een bepaald team.{% if not m.dagbedragen %} Een
+        thuiswedstrijd van een team dat meer publiek trekt, levert meer op (zie hieronder).{% endif %}</p>
     {% endif %}
+    {% if m.dagbedragen %}
+    {# De manier met een bedrag per soort dag (2.29.0, voorspelling/dagbedrag.py). #}
+    <h3 style="margin:0.8rem 0 0.3rem">Elke soort dag heeft een bedrag</h3>
+    <p class="tekst-zacht" style="margin:0 0 0.5rem">Na elke telling schuiven de bedragen van de dagen die erin zaten mee met wat
+        er echt verkocht is: ver als een bedrag nog onzeker is, een klein beetje als het al vaak klopte. Is er op een dag meer
+        te doen (een wedstrijd en een feest), dan tellen de bedragen bij elkaar op.</p>
+    <div class="tabel-wrap">
+        <table class="cs-soortdag">
+            <thead><tr><th>Soort dag</th><th class="cs-getal">Bedrag nu</th><th>Hoe zeker?</th></tr></thead>
+            <tbody>
+                {% for d in m.dagbedragen %}
+                <tr>
+                    <td>{{ d.naam }}</td>
+                    <td class="cs-getal">{% if d.gezien %}<strong>&euro; {{ komma(d.bedrag, 0) }}</strong>{% else %}<span class="tekst-zacht">&euro; {{ komma(d.bedrag, 0) }}</span>{% endif %}</td>
+                    <td>
+                        {% if d.status == 'geleerd' %}<span class="badge badge-ok">bijgeleerd</span>
+                        {% elif d.status == 'deels' %}<span class="badge badge-uit">deels bijgeleerd</span>
+                        {% elif d.gezien %}<span class="badge badge-neutraal">nog onzeker</span>
+                        {% else %}<span class="badge badge-neutraal">nog een aanname</span>{% endif %}
+                        <span class="tekst-zacht">{% if d.gezien %}{{ d.gezien }} keer in de tellingen{% else %}nog niet voorgekomen{% endif %}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="tekst-zacht" style="margin:0.3rem 0 0.6rem">De drukte bij Dag voor dag is ten opzichte van een gemiddelde open dag.</p>
+    {% else %}
     <div class="tabel-wrap">
         <table>
             <thead><tr><th>Wat</th><th>Aanname</th><th>Nu geschat</th><th>Hoe zeker?</th></tr></thead>
@@ -186,18 +224,18 @@
     <p class="tekst-zacht" style="margin:0.3rem 0 0.6rem">Een 'gewone dag' is een verkoopdag zonder wedstrijd, training of
         evenement. Staat de trainingsavond ver onder nul, dan is een woensdag veel rustiger dan een wedstrijddag: de
         tabel hierboven laat in euro's zien wat dat betekent.</p>
+    {% endif %}
     {% if m.nauwkeurigheid %}
     <p style="margin-bottom:0.4rem">
         <strong>Nauwkeurigheid:</strong> in de laatste {{ m.nauwkeurigheid.aantal }} tellingen zat de omzetvoorspelling er
         meestal <strong>{{ '%.0f'|format(m.nauwkeurigheid.mape_model * 100) }}%</strong> naast (de middelste afwijking), op basis van alleen wat toen al bekend was.
         Een simpele schatting op basis van de gemiddelde dagverkoop zat er {{ '%.0f'|format(m.nauwkeurigheid.mape_naief * 100) }}% naast{% if m.nauwkeurigheid.verbetering > 0.02 %},
         dus de slimmere aanpak is ongeveer {{ '%.0f'|format(m.nauwkeurigheid.verbetering * 100) }}% nauwkeuriger{% endif %}. <a href="{{ url_for('prognose_terugblik') }}">Bekijk per telling wat er voorspeld en verkocht is</a>.
-        Dat het niet beter gaat komt vooral door grote verschillen tussen weken die niemand kan voorzien; met meer tellingen worden vooral de effecten van wedstrijden en weer scherper.
+        Dat het niet beter gaat komt vooral door grote verschillen tussen weken die niemand kan voorzien; met meer tellingen worden {{ 'de bedragen per soort dag' if m.dagbedragen else 'vooral de effecten van wedstrijden en weer' }} scherper.
     </p>
     {% endif %}
     <ul class="tekst-zacht" style="margin-top:0.6rem">
         <li>Is een product uitverkocht geraakt, dan is de echte vraag hoger dan wat er verkocht is. Die periodes tellen daarom niet mee.</li>
-        <li>Het weer wordt pas vanaf nu bewaard, dus het weereffect blijft nog even een aanname.</li>
         <li>Een vergelijkbare dag blijft onzeker: een uitzonderlijk druk of stil weekend kan het systeem niet voorzien.</li>
     </ul>
 </div>

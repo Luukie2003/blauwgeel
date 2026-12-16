@@ -112,7 +112,7 @@
                     <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.4rem; flex-wrap:wrap">
                         <video src="{{ url_for('static', filename='kiosk_videos/' + sponsor.video) }}#t=0.5" muted preload="metadata"
                                style="max-height:5rem; border-radius:6px; background:#000"></video>
-                        <span class="tekst-zacht">Huidige video{% if sponsor.video_duur %} ({{ sponsor.video_duur|round|int }} seconden{% if video_info %}, {{ '%.1f'|format(video_info.mb) }} MB{% if video_info.mbit %}, ongeveer {{ video_info.mbit|round|int }} Mbit/s{% endif %}{% endif %}){% endif %}</span>
+                        <span class="tekst-zacht">Huidige video{% if sponsor.video_duur %} ({{ sponsor.video_duur|round|int }} seconden{% if video_info %}, {{ komma(video_info.mb, 1) }} MB{% if video_info.mbit %}, ongeveer {{ video_info.mbit|round|int }} Mbit/s{% endif %}{% endif %}){% endif %}</span>
                         {% if video_info and video_info.zwaar %}<span style="color:#b45309; font-weight:700">Zwaar: het scherm moet 'm eerst helemaal binnenhalen. Kleiner maken (720p, ca. 3 Mbit/s) werkt beter.</span>{% endif %}
                         <label style="display:flex; align-items:center; gap:0.4rem; font-weight:400; cursor:pointer">
                             <input type="checkbox" name="video_verwijderen" style="width:auto">

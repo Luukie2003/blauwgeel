@@ -29,5 +29,5 @@ def test_bouw_mailtekst_met_minimaal_overzicht():
     tekst = week_overzicht_mail.bouw_mailtekst(overzicht)
 
     assert "Weekoverzicht 05-01-2026 t/m 11-01-2026" in tekst
-    assert "Omzet: € 123.45" in tekst
+    assert "Omzet: € 123,45" in tekst
     assert "(geen verkoop deze week)" in tekst

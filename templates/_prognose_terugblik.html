@@ -1,14 +1,14 @@
 {# Het berekende deel van Prognose en verkoop (zie prognose_terugblik_resultaat in routes/prognose.py). #}
 {% from '_iets_bijzonders.html' import iets_bijzonders, wat_wist_het_model with context %}
-{% macro euro(x) %}&euro; {{ '%.0f'|format(x) }}{% endmacro %}
+{% macro euro(x) %}&euro; {{ komma(x, 0) }}{% endmacro %}
 {% if perioden %}
 {% set s = samenvatting %}
 {% if berekening and berekening.vergelijking %}
 {% set v = berekening.vergelijking %}
-{% set volgorde = ['gewoon', 'ruim', 'per_soort'] %}
+{% set volgorde = ['dagbedrag', 'per_soort', 'ruim', 'gewoon'] %}
 <section class="cs-paneel">
     <div class="cs-paneel-kop">
-        <h2>Drie manieren van rekenen</h2>
+        <h2>Vier manieren van rekenen</h2>
         <span class="cs-zacht">teruggetoetst op de laatste {{ (v.values()|list)[0].aantal }} tellingen</span>
     </div>
     <div class="tabel-wrap">
@@ -27,8 +27,9 @@
         </table>
     </div>
     <p class="cs-paneel-tekst cs-zacht">De prognose kiest op de fout per product, want daar rekent het besteladvies mee:
-        een uitgebreidere manier moet per product minstens 5 procentpunten beter zijn, en mag in de omzet hooguit 3 punten
-        slechter zijn. Per product zit het er altijd verder naast dan in de omzet, vooral bij producten die met grote stappen
+        een andere manier moet per product minstens 5 procentpunten beter zijn dan de gewone, en mag in de omzet hooguit 3
+        punten slechter zijn. Bij <em>een bedrag per soort dag</em> heeft een trainingsavond, een wedstrijddag en een evenement
+        elk een eigen bedrag, dat na elke telling meeschuift. Wat er de hele periode niet lag, telt bij geen van de manieren mee. Per product zit het er altijd verder naast dan in de omzet, vooral bij producten die met grote stappen
         gaan, zoals fusten. Hieronder per telling wat de gebruikte manier voorspelde, en bij de laatste tellingen ook de andere.</p>
 </section>
 {% endif %}
@@ -84,7 +85,7 @@
         {% if berekening and berekening.vergelijking %}
         {% set iso = p.tot.isoformat() %}
         {% set anders = [] %}
-        {% for naam in ['gewoon', 'ruim', 'per_soort'] if naam in berekening.vergelijking and naam != berekening.berekening and iso in berekening.vergelijking[naam].per_telling %}
+        {% for naam in ['dagbedrag', 'per_soort', 'ruim', 'gewoon'] if naam in berekening.vergelijking and naam != berekening.berekening and iso in berekening.vergelijking[naam].per_telling %}
         {% set _ = anders.append(berekening.vergelijking[naam].naam ~ ' ' ~ euro(berekening.vergelijking[naam].per_telling[iso])) %}
         {% endfor %}
         {% if anders %}<p class="tekst-zacht" style="margin:0.4rem 0 0">Voorspeld met de andere manieren: {{ anders|join(' · ') }}.</p>{% endif %}

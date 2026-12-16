@@ -90,6 +90,15 @@ NOODSTOP_ALTIJD_OPEN = {
 KIOSK_SCHERMEN = {"kiosk_prijzen_scherm", "kiosk_scherm", "kiosk_tv", "kiosk_koppelen", "kiosk_tv_scherm"}
 KIOSK_POLLS = {"kiosk_prijzen_versie", "kiosk_scherm_versie", "kiosk_tv_versie", "kiosk_welkom", "kiosk_tv_scherm_versie"}
 
+# Pagina's die de site zelf in een kader (iframe) toont: het live beeld van de schermen op de Kiosk-hub en bij de tv's,
+# het voorbeeld en het plaatje van een dia, de webpagina in een dia en het voorbeeld van de kaartjes. Dat zijn allemaal
+# pagina's die alleen iets tonen, zonder knoppen, dus een ander kan er niemand mee laten klikken (clickjacking). Al het
+# andere mag nooit in een kader. Tot 2.29.0 ontbrak het scherm van een gekoppelde tv: dat voorbeeld bleef leeg.
+IN_EEN_KADER = {
+    "kiosk_scherm", "kiosk_prijzen_scherm", "kiosk_tv", "kiosk_tv_scherm", "kiosk_griezel_voorbeeld", "kiosk_dia_miniatuur",
+    "kiosk_webpagina_scherm", "kiosk_webpagina_voorbeeld", "kaartjes_pdf_route",
+}
+
 # Iedereen moet bij de eerste keer inloggen een eigen 6-cijferige tablet-code
 # instellen (zie tablet_code_instellen in routes/auth.py) -- die code wordt
 # straks gebruikt om aan te melden op de kiosk-tablet/tv-app (los van deze
@@ -173,6 +182,49 @@ GEBRUIK_NIET_LOGGEN = {
     "kiosk_tvs_status",
     "timer_stand",
     "api_app_timers",
+}
+
+# Pagina's die de database van begin tot eind in één keer lezen (de bundel, zie database.Verbinding): op de server scheelt
+# dat 10 tot 20 ms per vraag. Zolang zo'n pagina bezig is, kan niemand anders iets opslaan. Hier horen dus alleen pagina's
+# die snel klaar zijn en nergens op wachten: geen pdf's of exports, geen pagina van een andere site, geen opslagmeting en
+# niets dat vooral het voorspelmodel laat rekenen (dat sluit de bundel ook zelf, zie voorspelling._los). Bij elke andere
+# pagina geldt de bundel alleen voor het inloggen en het menu. Alleen voor het openen van een pagina (GET).
+KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
+    "login", "noodstop_status", "dashboard", "help_pagina", "tips_pagina", "rapporten_overzicht", "zoeken", "zoeken_live",
+    "agenda", "bijzonderheden", "eigen_taken_pagina", "account_voorkeuren", "wedstrijden_overzicht",
+    # Voorraad en producten
+    "producten_lijst", "product_detail", "product_bewerken", "product_nieuw", "product_zoeken", "producten_prijzen",
+    "producten_bulk_bewerken", "voorraadoverzicht", "prijslijst_pagina", "boeken", "geschiedenis", "barcodes_overzicht",
+    "barcode_zoeken", "levering_inboeken", "tellen", "tellen_lopen", "tellen_lopen_controleren", "tellingen_overzicht",
+    "telling_detail", "telling_regels", "verbruiksvoorwerpen_lijst", "gegevenscontrole",
+    # Bestellen
+    "bestellijst", "bestellijst_nalopen", "bestellijst_zoek", "bestellingen_overzicht", "besteloverzicht_pagina",
+    "bestelling_nieuw", "bestelling_bewerken", "facturen_overzicht", "leveranciers_lijst", "boodschappenlijst",
+    "prognose_pagina", "prognose_stop", "prognose_terugblik",
+    # Geld
+    "kassa_tellen", "kassa_geschiedenis", "kassa_telling_detail", "kassa_mutatie_nieuw",
+    "kluis_tellen", "kluis_geschiedenis", "kluis_telling_detail", "kluis_mutatie_nieuw",
+    # Keuken
+    "keuken_voorraad", "keuken_tellen", "keuken_tellen_lopen", "keuken_inboeken", "keuken_muteren", "keuken_prijzen",
+    "keuken_tellingen_overzicht", "keuken_instellingen",
+    # Kantine-tv
+    "kiosk_hub", "kiosk_tvs_beheer", "kiosk_tvs_status", "kiosk_diashow", "kiosk_dia_miniatuur", "kiosk_sponsoren_leden",
+    "kiosk_sponsor_nieuw", "kiosk_sponsor_bewerken", "kiosk_sponsorlogos", "kiosk_prijzen_instellingen", "kiosk_acties",
+    "kiosk_bardienst", "timer_pagina", "timer_stand",
+    # Club
+    "club_van_20_overzicht", "club_van_20_aanmeldingen", "club_van_20_publiek", "club_van_20_aanmelden", "stemmen_overzicht",
+    "stem_pagina", "stem_overzicht_publiek",
+    # Beheer
+    "accounts_lijst", "categorieen_lijst", "instellingen_pagina", "logboek", "gebruiksstatistieken", "fouten_lijst",
+    "systeemstatus",
+    # De apps op de handterminal en de tablet
+    "api_app_start", "api_app_producten", "api_app_product", "api_app_bestellijst", "api_app_bestelling",
+    "api_app_boodschappen", "api_app_tellen", "api_app_tellingen", "api_app_telling", "api_app_geschiedenis",
+    "api_app_kassa", "api_app_kluis", "api_app_keuken", "api_app_keuken_stand", "api_app_keuken_prijzen",
+    "api_app_kantine_tv", "api_app_tv_dias", "api_app_tv_producten", "api_app_prijzenscherm", "api_app_timers",
+    "api_app_agenda", "api_app_prikbord", "api_app_aanmeldingen", "api_app_barcodes", "api_app_koppelronde", "api_barcode",
+    "api_facturen", "api_factuur", "api_tablet_producten", "api_tablet_acties", "api_tablet_bardiensten",
+    "api_tablet_uitgelicht", "api_tablet_wedstrijddag_welkom",
 }
 
 # Routes die alleen voor de rol 'beheerder' toegankelijk zijn. Vrijwilligers

@@ -37,7 +37,7 @@
       {% endif %}
 
       <div style="font-size:30px; font-weight:bold; color:#1c2333;">
-        &euro; {{ '%.0f'|format(overzicht.totale_omzet) }}
+        &euro; {{ komma(overzicht.totale_omzet, 0) }}
         {% if overzicht.verschil_percentage is not none %}
         <span style="font-size:14px; font-weight:bold; color:{{ '#146c34' if overzicht.verschil_percentage >= 0 else '#a91c1c' }};">
           {{ '+' if overzicht.verschil_percentage >= 0 else '' }}{{ '%.0f'|format(overzicht.verschil_percentage) }}%
@@ -55,7 +55,7 @@
         <tr>
           <td style="padding:5px 0; border-bottom:1px solid #f0f0f0;">{{ tv.product_naam }}</td>
           <td style="padding:5px 0; border-bottom:1px solid #f0f0f0; color:#5b6270;">{{ tv.verkocht }} {{ tv.eenheid }}</td>
-          <td align="right" style="padding:5px 0; border-bottom:1px solid #f0f0f0;">&euro; {{ '%.2f'|format(tv.omzet) }}</td>
+          <td align="right" style="padding:5px 0; border-bottom:1px solid #f0f0f0;">&euro; {{ komma(tv.omzet) }}</td>
         </tr>
         {% endfor %}
       </table>
@@ -75,7 +75,7 @@
         {% endfor %}
       </table>
       {% else %}
-      <div style="font-size:13px; color:#5b6270;">Alles zit boven het minimum.</div>
+      <div style="font-size:13px; color:#5b6270;">{% if overzicht.stop %}{{ overzicht.stop[0] }}. {{ overzicht.stop[1] }}{% else %}Alles zit boven het minimum.{% endif %}</div>
       {% endif %}
 
       <div style="font-size:15px; font-weight:bold; color:#1c2333; margin:20px 0 8px; padding-top:16px; border-top:1px solid #eee;">Openstaande bestellingen</div>

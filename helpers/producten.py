@@ -3,7 +3,7 @@
 from flask import request
 
 from helpers.tijd import now_str
-from productkaart import KEUKEN_CATEGORIE
+from productkaart import KEUKEN_CATEGORIE, in_gewone_telling
 
 
 def verwerk_auto_inactief(db, product_id, nieuwe_voorraad):
@@ -28,11 +28,60 @@ def verwerk_auto_inactief(db, product_id, nieuwe_voorraad):
     return product["naam"]
 
 
+def werk_uitverkocht_bij(db, product_id, oud, nieuw, geteld=False):
+    """Zet een product op de tv vanzelf op uitverkocht als het op is, en weer te koop als er weer iets is (2.29.0). Hoort
+    na elke wijziging van producten.voorraad, net als verwerk_auto_inactief en daarvóór (een inactief product staat niet op
+    de tv). 'oud' en 'nieuw': de voorraad voor en na de wijziging. 'geteld': iemand heeft het net geteld.
+
+    - Uitverkocht: op 0 geteld, of door een boeking op 0 of lager gekomen.
+    - Weer te koop: het stond op 0 (of lager) en er is weer iets.
+    - Anders blijft het zoals het is. Zet iemand met de hand iets op uitverkocht (op de Zebra, de tablet of de site) terwijl
+      de site nog voorraad kent, dan blijft dat dus staan tot iemand het terugzet, ook na een levering. De Zebra vraagt er
+      na het inboeken naar.
+
+    Niet vanzelf op uitverkocht: wat niet geteld wordt, en wat per glas gaat (op 0 geteld kan er nog een fust op de tap
+    zitten of een open fles staan). De keuken blijft helemaal handwerk: daar staat van alles op 0 dat gewoon verkocht wordt.
+
+    Geeft ("op" of "terug", de naam) als er op de tv iets verandert (zie tv_melding), anders None."""
+    if nieuw <= 0 and (oud > 0 or geteld):
+        op = True
+    elif oud <= 0 < nieuw:
+        op = False
+    else:
+        return None
+    product = db.execute(
+        """SELECT naam, categorie, actief, auto_inactief_bij_nul, niet_tellen, glazen_per_fust, toon_op_kiosk, kiosk_uitverkocht,
+                  id IN (SELECT uitgelicht_product_id FROM kiosk_prijzen_instellingen) AS uitgelicht
+           FROM producten WHERE id = ?""",
+        (product_id,),
+    ).fetchone()
+    if product is None or product["categorie"] == KEUKEN_CATEGORIE or bool(product["kiosk_uitverkocht"]) == op:
+        return None
+    if op and (not in_gewone_telling(product) or _veld(product, "glazen_per_fust") > 0):
+        return None
+    db.execute("UPDATE producten SET kiosk_uitverkocht = ? WHERE id = ?", (1 if op else 0, product_id))
+    weg = not product["actief"] or (op and product["auto_inactief_bij_nul"])  # gaat op inactief, zie verwerk_auto_inactief
+    if weg or not (product["toon_op_kiosk"] or product["uitgelicht"]):
+        return None  # het staat nu niet op de tv; komt het er later op, dan klopt het meteen
+    return "op" if op else "terug", product["naam"]
+
+
+def tv_melding(wijzigingen):
+    """Wat een telling of boeking op de tv veranderd heeft: "Op de tv nu uitverkocht: Fanta en Mars. Op de tv weer te koop:
+    Twix." Leeg als er niets veranderd is. wijzigingen: uitkomsten van werk_uitverkocht_bij (None mag ertussen zitten)."""
+    zinnen = []
+    for soort, begin in (("op", "Op de tv nu uitverkocht"), ("terug", "Op de tv weer te koop")):
+        namen = [w[1] for w in wijzigingen if w and w[0] == soort]
+        if namen:
+            zinnen.append(f"{begin}: {' en '.join(filter(None, [', '.join(namen[:-1]), namen[-1]]))}.")
+    return " ".join(zinnen)
+
+
 def boek_mutatie(db, product_id, mtype, aantal, naam, gebruiker_id, opmerking="", reden=None):
     """Boekt 'aantal' erin (mtype 'in') of eruit ('uit') bij een product, met een regel in de mutaties. Hetzelfde voor
-    de boekpagina en de handterminal-app. Geeft {"product", "voorraad", "gedeactiveerd"} terug (gedeactiveerd: de
-    naam als het product door de lege voorraad op inactief ging), of None als het product niet bestaat. Commit niet:
-    zo kan de aanroeper er nog iets in dezelfde transactie bij doen."""
+    de boekpagina en de handterminal-app. Geeft {"product", "voorraad", "gedeactiveerd", "tv"} terug (gedeactiveerd: de
+    naam als het product door de lege voorraad op inactief ging; tv: zie werk_uitverkocht_bij), of None als het product
+    niet bestaat. Commit niet: zo kan de aanroeper er nog iets in dezelfde transactie bij doen."""
     product = db.execute("SELECT * FROM producten WHERE id = ?", (product_id,)).fetchone()
     if product is None:
         return None
@@ -44,6 +93,7 @@ def boek_mutatie(db, product_id, mtype, aantal, naam, gebruiker_id, opmerking=""
         (product_id, mtype, aantal, now_str(), naam, gebruiker_id, opmerking, reden if mtype == "uit" else None),
     )
     return {"product": product, "voorraad": nieuwe_voorraad,
+            "tv": werk_uitverkocht_bij(db, product_id, product["voorraad"], nieuwe_voorraad),
             "gedeactiveerd": verwerk_auto_inactief(db, product_id, nieuwe_voorraad)}
 
 
@@ -87,6 +137,12 @@ def omzet_per_eenheid(product):
     if glazen > 0:
         return glazen * _veld(product, "prijs_per_glas")
     return _veld(product, "verkoopprijs")
+
+
+def voorraadwaarde(product):
+    """Wat de voorraad van dit product opbrengt als alles verkocht is (2.29.0). Niet met de verkoopprijs zelf rekenen: die
+    is bij een fust leeg (of de prijs van één glas), want een fust wordt per glas verkocht (zie omzet_per_eenheid)."""
+    return product["voorraad"] * omzet_per_eenheid(product)
 
 
 def naar_besteleenheden(aantal_voorraadeenheden, product):
@@ -203,27 +259,27 @@ def vervang_product_prijsopties(db, product_id):
         volgorde += 1
 
 
-def bestel_suggesties(db):
-    """De producten onder hun minimum die nog niet besteld zijn, voor de bestellijst. Zonder de keuken: die koopt zelf in
-    en zet wat op raakt op de boodschappenlijst (zie keukenbeheer.boodschappen_bij_tekort)."""
-    product_ids_in_open_bestelling = {
-        row["product_id"]
-        for row in db.execute(
-            """SELECT br.product_id FROM bestelregels br
-               JOIN bestellingen b ON b.id = br.bestelling_id
-               WHERE b.status = 'besteld'"""
-        ).fetchall()
-    }
-    return [
-        p
-        for p in db.execute(
-            """SELECT * FROM producten
-               WHERE actief = 1 AND voorraad < min_voorraad AND categorie != ?
-               ORDER BY categorie, naam""",
-            (KEUKEN_CATEGORIE,),
-        ).fetchall()
-        if p["id"] not in product_ids_in_open_bestelling
-    ]
+def onder_minimum(db, zonder_besteld=True):
+    """De producten onder hun minimum, zonder de keuken: die koopt zelf in en zet wat op raakt op de boodschappenlijst (zie
+    keukenbeheer.boodschappen_bij_tekort). zonder_besteld: niet wat al in een open bestelling staat."""
+    sql = "SELECT * FROM producten WHERE actief = 1 AND voorraad < min_voorraad AND categorie != ?"
+    if zonder_besteld:
+        sql += """ AND id NOT IN (SELECT br.product_id FROM bestelregels br
+                   JOIN bestellingen b ON b.id = br.bestelling_id WHERE b.status = 'besteld')"""
+    return db.execute(sql + " ORDER BY categorie, naam", (KEUKEN_CATEGORIE,)).fetchall()
+
+
+def bestel_suggesties(db, nu=None):
+    """Wat er volgens het minimum besteld moet worden, voor de bestellijst: onder het minimum en nog niet besteld. Rond een
+    winterstop (2.29.0) alleen wat dan ook echt besteld moet worden: vlak voor de stop telt het minimum niet mee, en
+    tijdens de stop pas weer als het tijd is om voor de herstart te bestellen (zie sluitperiode.bestelfasen)."""
+    import sluitperiode
+
+    laag = onder_minimum(db)
+    if not laag:
+        return []
+    fasen = sluitperiode.bestelfasen(db, nu)
+    return [p for p in laag if sluitperiode.fase_van(fasen, p) in (None, sluitperiode.HERSTART)]
 
 
 def regels_per_bestelling(db, bestelling_ids):
@@ -302,7 +358,7 @@ def bestel_advies(db, dagen=7, nu=None):
     if not alles["beschikbaar"] and not bij:
         return {"beschikbaar": False, "dagen": dagen, "producten": {}, "extra": []}
     adviezen = alles["producten"]
-    suggesties = {p["id"]: p for p in bestel_suggesties(db)}
+    suggesties = {p["id"]: p for p in bestel_suggesties(db, nu)}
 
     def keuze_json(pid):
         b = bij.get(pid)

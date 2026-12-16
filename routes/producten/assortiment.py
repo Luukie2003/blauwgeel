@@ -14,7 +14,9 @@ from helpers import (
     bewaar_subcategorie,
     now_str,
     sla_afbeelding_op,
+    tv_melding,
     vervang_product_prijsopties,
+    werk_uitverkocht_bij,
 )
 
 
@@ -197,6 +199,7 @@ def register_routes(app):
             gedwongen_inactief = bool(auto_inactief_bij_nul and nieuwe_voorraad <= 0 and actief)
             if gedwongen_inactief:
                 actief = 0
+            uitverkocht = 1 if request.form.get("kiosk_uitverkocht") else 0
             kaart = _productkaart_velden(db, product_id, product["artikelcode"])
             db.execute(
                 """UPDATE producten
@@ -227,7 +230,7 @@ def register_routes(app):
                     float(request.form.get("prijs_per_glas") or 0),
                     auto_inactief_bij_nul,
                     1 if request.form.get("toon_op_kiosk") else 0,
-                    1 if request.form.get("kiosk_uitverkocht") else 0,
+                    uitverkocht,
                     request.form.get("kiosk_categorie", "").strip() or None,
                     kaart["merk"],
                     kaart["niet_tellen"],
@@ -247,8 +250,13 @@ def register_routes(app):
                     (product_id, "in" if verschil > 0 else "uit", abs(verschil), datum, naam, gebruiker_id,
                      f"{HANDMATIG_AANGEPAST} ({product['voorraad']} → {nieuwe_voorraad})"),
                 )
+            # Wie hier zelf het vinkje 'uitverkocht' omzet, heeft het laatste woord.
+            tv = (werk_uitverkocht_bij(db, product_id, product["voorraad"], nieuwe_voorraad)
+                  if uitverkocht == product["kiosk_uitverkocht"] else None)
             db.commit()
             flash(f"Product '{request.form['naam']}' bijgewerkt.", "success")
+            if melding := tv_melding([tv]):
+                flash(melding, "success")
             if gedwongen_inactief:
                 flash(
                     f"'{request.form['naam']}' is automatisch op inactief gezet (voorraad op 0).",

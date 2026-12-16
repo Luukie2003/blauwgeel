@@ -8,12 +8,13 @@
 <div class="bestelblok" id="verkoop">
     <div class="bestelblok-kop">
         <strong>Bestellen{% if b.leverancier %} bij {{ b.leverancier }}{% endif %}</strong>
-        {% if b.uiterst %}<span class="tekst-zacht">uiterlijk {{ b.uiterst_tekst }} &middot; levering {{ b.levering_tekst }}</span>{% endif %}
+        {% if b.uiterst and b.fase != 'stil' %}<span class="tekst-zacht">uiterlijk {{ b.uiterst_tekst }} &middot; levering {{ b.levering_tekst }}</span>{% endif %}
     </div>
+    {% if b.stop_uitleg %}<p class="tekst-zacht" style="margin:0 0 0.5rem">{{ b.stop_uitleg }}</p>{% endif %}
     <div class="bestelblok-cijfers">
         <div><span class="label">Voorraad</span><strong>{{ b.voorraad }}</strong></div>
         <div><span class="label">Onderweg</span><strong>{{ b.onderweg }}</strong></div>
-        <div><span class="label">Prognose {% if b.volgende_levering %}tot {{ b.volgende_levering_tekst }}{% else %}{{ b.dagen }} dagen{% endif %}</span>
+        <div><span class="label">Prognose {% if b.volgende_levering and b.fase != 'herstart' %}tot {{ b.volgende_levering_tekst }}{% else %}{{ b.dagen }} dagen{% endif %}</span>
             <strong>{{ '%.0f'|format(b.verwacht) }}</strong></div>
         <div><span class="label">Advies</span><strong>{{ b.advies_eenheden }} {{ b.besteleenheid }}</strong>{% if b.factor > 1 and b.advies_stuks %} <span class="tekst-zacht">({{ b.advies_stuks }})</span>{% endif %}</div>
     </div>
@@ -54,7 +55,7 @@
     <div class="statgrid">
         <div class="stat">
             <div class="getal">{{ getal(verkoop.per_week) if verkoop.per_week is not none else '—' }} <span class="stat-eenheid">{{ product.eenheid }}</span></div>
-            <div class="label">Gemiddeld per week{% if verkoop.weken_gemiddeld %} (laatste {{ verkoop.weken_gemiddeld }} we{{ 'ken' if verkoop.weken_gemiddeld != 1 else 'ek' }}){% endif %}{% if verkoop.omzet_recent %}<br>samen &euro; {{ '%.0f'|format(verkoop.omzet_recent) }} omzet{% endif %}</div>
+            <div class="label">Gemiddeld per week{% if verkoop.weken_gemiddeld %} (laatste {{ verkoop.weken_gemiddeld }} we{{ 'ken' if verkoop.weken_gemiddeld != 1 else 'ek' }}){% endif %}{% if verkoop.omzet_recent %}<br>samen &euro; {{ komma(verkoop.omzet_recent, 0) }} omzet{% endif %}</div>
         </div>
         {% if v %}
         <div class="stat">
@@ -82,7 +83,7 @@
     <div class="omzet-trend-grafiek product-week-grafiek">
         {% for w in verkoop.weken %}
         {% set hoogte = ((w.aantal / verkoop.hoogste * 100) if verkoop.hoogste else 0) %}
-        <div class="omzet-bar-kolom" title="Week {{ w.week }}: {{ getal(w.aantal) }} {{ product.eenheid }}, &euro; {{ '%.2f'|format(w.omzet)|replace('.', ',') }}{{ ' (nog niet af)' if w.nog_niet_af }}">
+        <div class="omzet-bar-kolom" title="Week {{ w.week }}: {{ getal(w.aantal) }} {{ product.eenheid }}, &euro; {{ komma(w.omzet) }}{{ ' (nog niet af)' if w.nog_niet_af }}">
             <div class="omzet-bar-waarde">{{ '%.0f'|format(w.aantal) }}</div>
             <div class="omzet-bar{{ ' omzet-bar-afwijkend' if w.nog_niet_af }}" style="height:{{ '%.1f'|format(hoogte) }}%"></div>
             <div class="omzet-bar-label"><span class="week-voorvoegsel">wk </span>{{ w.week }}</div>

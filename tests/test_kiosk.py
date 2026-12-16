@@ -422,12 +422,12 @@ def test_prijzenscherm_toont_prijsopties_i_p_v_eigen_prijs(client, db):
 
     assert resp.status_code == 200
     assert "Jupiler pitcher" in tekst
-    assert "&euro; 12.00" in tekst
+    assert "&euro; 12,00" in tekst
     assert "Jupiler glas" in tekst
-    assert "&euro; 2.00" in tekst
+    assert "&euro; 2,00" in tekst
     # De naam/prijs van het fust-product zelf mag niet los verschijnen.
     assert "Fust Jupiler<" not in tekst
-    assert "&euro; 80.00" not in tekst
+    assert "&euro; 80,00" not in tekst
 
 
 def test_uitverkocht_popup_toont_productnaam_niet_portienaam(client, db):
@@ -469,7 +469,7 @@ def test_prijzenscherm_prijsopties_tonen_uitverkocht_als_fust_leeg_is(client, db
 
     assert "Glas" in tekst
     assert "Uitverkocht" in tekst
-    assert "&euro; 2.00" not in tekst
+    assert "&euro; 2,00" not in tekst
 
 
 def test_prijzenscherm_versie_verandert_bij_uitverkocht_wisselen(ingelogde_client, db):

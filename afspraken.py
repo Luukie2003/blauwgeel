@@ -8,6 +8,7 @@ ingeboekte factuur of bestelling, of een losse levering), zoals bij Inkoop en ve
 
 from datetime import date
 
+from helpers.geld import euros
 from helpers.producten import besteleenheid_factor
 from helpers.tijd import now_str
 from inkoop_verkoop import is_correctie
@@ -17,14 +18,10 @@ from productkaart import KEUKEN_CATEGORIE
 SOORTEN = {"korting": "Korting per doos", "gratis": "Gratis doos", "anders": "Iets anders"}
 
 
-def _euro(x):
-    return f"€ {x:.2f}".replace(".", ",")
-
-
 def tekst(a):
     """De afspraak in een zin: 'Korting: € 1,00 per doos', '1 doos gratis op 10' of de omschrijving."""
     if a["soort"] == "korting" and a["bedrag"]:
-        basis = f"{_euro(a['bedrag'])} korting per doos"
+        basis = f"{euros(a['bedrag'])} korting per doos"
     elif a["soort"] == "gratis" and a["aantal"]:
         basis = f"1 doos gratis op {a['aantal']}"
     else:

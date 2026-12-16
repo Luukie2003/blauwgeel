@@ -15,7 +15,7 @@
 
 <div class="statgrid">
     <div class="stat">
-        <div class="getal">€ {{ '%.2f'|format(kluis_stand.stand) }}</div>
+        <div class="getal">€ {{ komma(kluis_stand.stand) }}</div>
         <div class="label">
             Huidige bekende stand
             {% if kluis_stand.laatste_telling %}
@@ -32,11 +32,11 @@
     <div class="omzet-trend-grafiek">
         {% for balk in verschil_trend.balken %}
         <div class="omzet-bar-kolom">
-            <span class="omzet-bar-waarde">{{ '+' if balk.verschil > 0 else '' }}€{{ '%.0f'|format(balk.verschil) }}</span>
+            <span class="omzet-bar-waarde">{{ '+' if balk.verschil > 0 else '' }}€{{ komma(balk.verschil, 0) }}</span>
             <a href="{{ url_for('kluis_telling_detail', telling_id=balk.id) }}"
                class="omzet-bar {{ 'omzet-bar-tekort' if balk.verschil < 0 else ('omzet-bar-overschot' if balk.verschil > 0 else '') }}"
                style="height: {{ balk.hoogte_pct }}%; display:block"
-               title="{{ balk.naam or 'Onbekend' }}: {{ '+' if balk.verschil > 0 else '' }}€ {{ '%.2f'|format(balk.verschil) }}"></a>
+               title="{{ balk.naam or 'Onbekend' }}: {{ '+' if balk.verschil > 0 else '' }}€ {{ komma(balk.verschil) }}"></a>
             <span class="omzet-bar-label">{{ balk.datum_kort }}</span>
         </div>
         {% endfor %}
@@ -63,7 +63,7 @@
                         <span class="badge badge-neutraal">Telling &mdash; nog open (concept)</span>
                         {% else %}
                         <span class="badge {{ 'badge-ok' if item.verschil == 0 else 'badge-laag' }}">
-                            Telling &mdash; {{ 'klopt' if item.verschil == 0 else ('+€ %.2f overschot'|format(item.verschil) if item.verschil > 0 else '€ %.2f tekort'|format(-item.verschil)) }}
+                            Telling &mdash; {{ 'klopt' if item.verschil == 0 else ('+' ~ euros(item.verschil) ~ ' overschot' if item.verschil > 0 else euros(-item.verschil) ~ ' tekort') }}
                         </span>
                         {% endif %}
                         {% elif regel.soort == 'storting' %}
@@ -80,19 +80,19 @@
                     <td>{{ item.naam or '—' }}</td>
                     <td>
                         {% if regel.soort == 'telling' %}
-                        € {{ '%.2f'|format(item.geteld_bedrag) }}
+                        € {{ komma(item.geteld_bedrag) }}
                         {% elif regel.soort == 'opname' %}
-                        &minus; € {{ '%.2f'|format(item.bedrag) }}
+                        &minus; € {{ komma(item.bedrag) }}
                         {% elif regel.soort == 'storting' %}
-                        + € {{ '%.2f'|format(item.bedrag) }}
+                        + € {{ komma(item.bedrag) }}
                         {% elif regel.richting == 'afdracht' %}
-                        + € {{ '%.2f'|format(item.bedrag) }}
+                        + € {{ komma(item.bedrag) }}
                         {% else %}
-                        &minus; € {{ '%.2f'|format(item.bedrag) }}
+                        &minus; € {{ komma(item.bedrag) }}
                         {% endif %}
                         {% if regel.soort in ('storting', 'opname') and item.gecorrigeerd_op %}
                         <div class="tekst-zacht" style="font-size:0.72rem">
-                            gecorrigeerd door {{ item.gecorrigeerd_door or 'onbekend' }} (was € {{ '%.2f'|format(item.bedrag_voor_correctie) }})
+                            gecorrigeerd door {{ item.gecorrigeerd_door or 'onbekend' }} (was € {{ komma(item.bedrag_voor_correctie) }})
                         </div>
                         {% endif %}
                     </td>

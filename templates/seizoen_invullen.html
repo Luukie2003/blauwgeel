@@ -36,7 +36,7 @@
                         <td>{{ m.naam }}</td>
                         <td><input type="text" inputmode="decimal" name="maand_{{ m.nummer }}" value="{{ m.waarde }}"
                                    placeholder="bijv. 1234,50" style="width:9rem" aria-label="Omzet {{ m.naam }}"></td>
-                        <td class="tekst-zacht">{% if m.uit_tellingen %}&euro; {{ '%.2f'|format(m.uit_tellingen) }} &mdash; telt die mee{% else %}&ndash;{% endif %}</td>
+                        <td class="tekst-zacht">{% if m.uit_tellingen %}&euro; {{ komma(m.uit_tellingen) }} &mdash; telt die mee{% else %}&ndash;{% endif %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

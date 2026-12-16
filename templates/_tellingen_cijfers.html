@@ -68,7 +68,7 @@
                         <div class="cs-punt cs-grijs" title="Er was in deze week al een verkoopdag vóór de eerste telling; die is niet gemeten. Was de kantine toen dicht? Zet die dag dan bij Prognose → Verkoopdagen als uitzondering op dicht.">begin meting</div>
                         {% endif %}
                     </td>
-                    <td class="cs-getal cs-nowrap">{{ "€ %.2f"|format(w.omzet) }}</td>
+                    <td class="cs-getal cs-nowrap">{{ euros(w.omzet) }}</td>
                     <td class="cs-getal">
                         <a href="{{ url_for('verkooprapport_pdf_route', van=w.van, tot=w.tot) }}"
                            class="btn btn-rand btn-klein" target="_blank"

@@ -4,15 +4,12 @@ Elke controle geeft een lijst producten met een korte toelichting. De pagina (Pr
 zet ze onder elkaar, het belangrijkste eerst. De fout van 1.44.1 (inkoopprijs per krat als prijs per stuk gerekend) en
 het tapbier dat nergens meetelde, hadden hier allebei tussen gestaan."""
 
+from helpers.geld import euros
 from helpers.producten import categorienamen_zonder_verkoopprijsplicht, inkoop_per_stuk, omzet_per_eenheid
 from productkaart import BESTELEENHEDEN, EENHEDEN, KEUKEN_CATEGORIE, NIET_GEARCHIVEERD, in_gewone_telling, normaliseer
 
 HOGE_MARGE_PCT = 85  # daarboven is de inkoopprijs waarschijnlijk per stuk ingevuld in plaats van per krat
 ERNST_VOLGORDE = {"hoog": 0, "middel": 1, "laag": 2}
-
-
-def _bedrag(x):
-    return f"€ {x:.2f}".replace(".", ",")
 
 
 def _controle(sleutel, titel, uitleg, ernst, regels):
@@ -38,7 +35,7 @@ def controleer(db):
     for p in actief:
         verkoop, inkoop = omzet_per_eenheid(p), inkoop_per_stuk(p)
         if verkoop > 0 and inkoop > 0 and verkoop < inkoop:
-            regels.append(_regel(p, f"verkoop {_bedrag(verkoop)}, inkoop per {(p['eenheid'] or 'stuk').lower()} {_bedrag(inkoop)}"))
+            regels.append(_regel(p, f"verkoop {euros(verkoop)}, inkoop per {(p['eenheid'] or 'stuk').lower()} {euros(inkoop)}"))
     controles.append(_controle(
         "onder_inkoop", "Verkoopprijs onder de inkoopprijs",
         "Op elk verkocht stuk wordt verlies gemaakt, of de inkoopprijs of het aantal per besteleenheid klopt niet.",

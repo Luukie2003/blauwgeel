@@ -25,7 +25,10 @@ min wat er nu waarschijnlijk ligt (sinds 2.21.0: de voorraad van de laatste tell
 verkocht is, zie voorspelling.maak_prognose) en wat al onderweg is, naar boven afgerond op hele besteleenheden; moet er besteld worden en heeft het
 product een vaste bestelhoeveelheid, dan minstens die. Dit is het enige besteladvies (sinds 1.71.0): de bestellijst, het
 product, de Prognose, de tekorten op het overzicht, de uitdraai en de app halen het hier (adviezen, voor_product), zodat
-er overal hetzelfde aantal staat. Het voorspelmodel zelf geeft alleen de verwachting en de kansen."""
+er overal hetzelfde aantal staat. Het voorspelmodel zelf geeft alleen de verwachting en de kansen.
+
+Rond een winterstop (2.29.0, zie sluitperiode.bestelfasen) schuift dat mee: de laatste keer vóór de stop telt het minimum
+niet, tijdens de stop is het advies 0, en voor de herstart is het genoeg voor de eerste twee weken open."""
 
 import math
 from datetime import datetime, time, timedelta
@@ -154,18 +157,20 @@ def onderweg(db):
     }
 
 
-def advies(product, regel, al_onderweg=0):
+def advies(product, regel, al_onderweg=0, fase=None):
     """Het advies voor een product. regel: de regel van het product uit voorspelling.maak_prognose (of None als er nog
-    niets van verkocht is: dan is de prognose 0). {"verwacht", "hoog", "nodig", "advies_stuks", "advies_eenheden",
-    "besteleenheid", "factor", "onderweg"}."""
+    niets van verkocht is: dan is de prognose 0). fase: waar het bestellen staat rond een winterstop (zie
+    sluitperiode.bestelfasen), of None. {"verwacht", "hoog", "nodig", "advies_stuks", "advies_eenheden", "besteleenheid",
+    "factor", "onderweg"}."""
     factor = besteleenheid_factor(product)
     verwacht = regel["verwacht"] if regel else 0.0
     hoog = regel["hoog"] if regel else 0.0
     onderweg = al_onderweg
     # Wat er nu waarschijnlijk ligt (2.21.0): de prognose trekt er af wat er sinds de laatste telling verkocht is.
     voorraad = max(0, regel["voorraad"] if regel and "voorraad" in regel else product["voorraad"])
-    nodig = max(product["min_voorraad"] or 0, hoog) - voorraad - onderweg
-    stuks = max(0, math.ceil(nodig - 1e-9))
+    minimum = 0 if fase == "voor" else product["min_voorraad"] or 0
+    nodig = max(minimum, hoog) - voorraad - onderweg
+    stuks = 0 if fase == "stil" else max(0, math.ceil(nodig - 1e-9))
     vast = product["bestel_hoeveelheid"] if "bestel_hoeveelheid" in product.keys() else 0
     if stuks and vast and vast > 0:
         stuks = max(stuks, vast)  # een vaste bestelhoeveelheid: als er besteld moet worden, minstens die
@@ -186,7 +191,11 @@ def adviezen(db, nu=None):
     """Het besteladvies (advies) van alle actieve producten (niet die van de keuken: die koopt zelf in, zie
     keukenbeheer), elk met de bestelperiode van zijn leverancier (zonder besteldagen: STANDAARD_DAGEN). {"beschikbaar": of er een prognose is, "producten":
     {product_id: {**advies(...), "product", "regel" (de prognose van het product, of None), "dagen", "kans_tekort",
-    "status"}}}. De kans en de status gaan over dezelfde periode, met de voorraad en wat onderweg is."""
+    "status"}}}. De kans en de status gaan over dezelfde periode, met de voorraad en wat onderweg is. Voor de herstart na
+    een winterstop loopt die periode tot twee weken nadat de kantine weer open is."""
+    import sluitperiode
+
+    fasen = sluitperiode.bestelfasen(db, nu)
     nu = nu or datetime.now()
     producten = {
         p["id"]: p
@@ -198,6 +207,8 @@ def adviezen(db, nu=None):
     }
 
     def dagen_van(p):
+        if sluitperiode.fase_van(fasen, p) == sluitperiode.HERSTART:
+            return fasen["horizon"]
         periode = periodes.get(p["leverancier_id"])
         return periode["dagen"] if periode else STANDAARD_DAGEN
 
@@ -208,7 +219,7 @@ def adviezen(db, nu=None):
         dagen = dagen_van(p)
         regel = (per_dagen.get(dagen) or {}).get(pid)
         uitkomst[pid] = {
-            **advies(p, regel, al_onderweg.get(pid, 0)),
+            **advies(p, regel, al_onderweg.get(pid, 0), sluitperiode.fase_van(fasen, p)),
             "product": p,
             "regel": regel,
             "dagen": dagen,
@@ -235,14 +246,23 @@ def prognoses(db, dagen_set, nu=None):
 
 def voor_product(db, product, nu=None):
     """Alles voor het bestelblok van één product (productscherm in de app en op de site)."""
+    import sluitperiode
+
+    fasen = sluitperiode.bestelfasen(db, nu)
+    fase = sluitperiode.fase_van(fasen, product)
     periode = periode_voor(db, product, nu)
     dagen = periode["dagen"] if periode else STANDAARD_DAGEN
+    if fase == sluitperiode.HERSTART:
+        dagen = fasen["horizon"]
     per_id = prognoses(db, [dagen], nu)[dagen]
     bij = bijstellingen(db).get(product["id"])
-    uit = advies(product, per_id.get(product["id"]) if per_id else None, onderweg(db).get(product["id"], 0))
+    uit = advies(product, per_id.get(product["id"]) if per_id else None, onderweg(db).get(product["id"], 0), fase)
     keuze = gekozen(bij)
     uit.update({
         "dagen": dagen,
+        # Rond een winterstop (2.29.0): waar het bestellen staat, en de uitleg erbij.
+        "fase": fase,
+        "stop_uitleg": sluitperiode.uitleg_bij_product(fasen, fase),
         "prognose_beschikbaar": per_id is not None,
         "uiterst": periode["uiterst"].strftime("%Y-%m-%d %H:%M") if periode else None,
         "levering": periode["levering"].isoformat() if periode else None,
@@ -273,7 +293,7 @@ def zet_op_bestellijst(db, product, door=None, gebruiker_id=None, nu=None):
     keuze, colli = blok["gekozen"], blok["besteleenheid"]
     if keuze:
         return blok, f"{product['naam']} staat al bij Voorgesteld om te bestellen: {keuze} {colli}."
-    if keuze is None and any(p["id"] == product["id"] for p in bestel_suggesties(db)):
+    if keuze is None and any(p["id"] == product["id"] for p in bestel_suggesties(db, nu)):
         return blok, (f"{product['naam']} zit onder het minimum en staat al bij Voorgesteld om te bestellen "
                       f"(advies {blok['advies_eenheden']} {colli}).")
     aantal = max(1, blok["advies_eenheden"])
@@ -294,7 +314,8 @@ def herinner_moment(uiterst):
     return moment
 
 
-def _vorig_bestelmoment(lev, uiterst):
+def vorig_bestelmoment(lev, uiterst):
+    """Het bestelmoment van deze leverancier vóór 'uiterst' (zonder vaste besteldagen: een week eerder)."""
     dagen, voor = besteldagen(lev), _bestellen_voor(lev)
     for i in range(1, 8):
         dag = uiterst.date() - timedelta(days=i)
@@ -303,10 +324,10 @@ def _vorig_bestelmoment(lev, uiterst):
     return uiterst - timedelta(days=7)
 
 
-def _voorgesteld_per_leverancier(db):
+def _voorgesteld_per_leverancier(db, nu=None):
     """{leverancier_id: aantal producten} van wat nu bij "Voorgesteld om te bestellen" staat zonder de prognose: onder
     het minimum (en nog niet besteld) of zelf gekozen (zie zet_bestelaantal)."""
-    ids = {p["id"] for p in bestel_suggesties(db)}
+    ids = {p["id"] for p in bestel_suggesties(db, nu)}
     ids |= {pid for pid, b in bijstellingen(db).items() if (gekozen(b) or 0) > 0}
     if not ids:
         return {}
@@ -323,17 +344,24 @@ def bestelmomenten(db, nu=None, dagen=HERINNER_DAGEN):
     """De uiterste bestelmomenten van de komende 'dagen' dagen, van elke actieve leverancier met besteldagen: voor de
     herinnering in de handterminal-app (een melding op het startscherm en een notificatie, ook als de app dicht is).
     Per moment: wanneer de app herinnert, hoeveel producten er nu voor die leverancier klaarstaan (zonder de prognose,
-    zie _voorgesteld_per_leverancier) en of er sinds het vorige bestelmoment al een bestelling is klaargezet. Op tijd."""
+    zie _voorgesteld_per_leverancier) en of er sinds het vorige bestelmoment al een bestelling is klaargezet. Op tijd.
+    Een moment waarop door een winterstop niets besteld hoeft te worden, staat er niet bij."""
+    import sluitperiode
+
+    stil = sluitperiode.stille_momenten(db, nu)
+    aantallen = _voorgesteld_per_leverancier(db, nu)
     nu = nu or datetime.now()
-    aantallen = _voorgesteld_per_leverancier(db)
     uitkomst = []
     for lev in db.execute("SELECT * FROM leveranciers WHERE actief = 1 ORDER BY naam COLLATE NOCASE").fetchall():
         vanaf = nu
         while (periode := bestelperiode(lev, vanaf)) is not None and periode["uiterst"] <= nu + timedelta(days=dagen):
             uiterst = periode["uiterst"]
+            if stil(lev, uiterst):
+                vanaf = uiterst + timedelta(minutes=1)
+                continue
             al_besteld = db.execute(
                 "SELECT 1 FROM bestellingen WHERE leverancier_id = ? AND aangemaakt_op > ? AND aangemaakt_op <= ? LIMIT 1",
-                (lev["id"], _vorig_bestelmoment(lev, uiterst).strftime("%Y-%m-%d %H:%M"), uiterst.strftime("%Y-%m-%d %H:%M")),
+                (lev["id"], vorig_bestelmoment(lev, uiterst).strftime("%Y-%m-%d %H:%M"), uiterst.strftime("%Y-%m-%d %H:%M")),
             ).fetchone() is not None
             uitkomst.append({
                 "leverancier_id": lev["id"],

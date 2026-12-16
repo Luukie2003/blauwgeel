@@ -1,6 +1,6 @@
 {% extends basis_template %}
 {% block titel %}Keuken prijzen{% endblock %}
-{% macro bedrag(x) %}{{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% macro bedrag(x) %}{{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}{# ook voor invoervelden: zonder punt bij de duizendtallen #}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>Keuken prijzen</h1>

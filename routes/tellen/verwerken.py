@@ -2,7 +2,7 @@
 
 from flask import flash
 
-from helpers import omzet_per_eenheid, verwerk_auto_inactief
+from helpers import omzet_per_eenheid, tv_melding, verwerk_auto_inactief, werk_uitverkocht_bij
 
 
 def signaleer_afwijkende_telling(db, product_id, voorraad_voor, geteld, limiet=8):
@@ -50,6 +50,7 @@ def verwerk_telling(db, waarden, naam, opmerking, datum, gebruiker_id=None):
         ).fetchall()
     }
 
+    op_de_tv = []  # wat er op de tv uitverkocht of weer te koop is door deze telling
     for product_id, geteld in waarden.items():
         product = producten_bij_id.get(product_id)
         if product is None:
@@ -76,6 +77,7 @@ def verwerk_telling(db, waarden, naam, opmerking, datum, gebruiker_id=None):
         db.execute(
             "UPDATE producten SET voorraad = ? WHERE id = ?", (geteld, product_id)
         )
+        op_de_tv.append(werk_uitverkocht_bij(db, product_id, product["voorraad"], geteld, geteld=True))
         gedeactiveerd = verwerk_auto_inactief(db, product_id, geteld)
         if gedeactiveerd:
             flash(f"'{gedeactiveerd}' is automatisch op inactief gezet (voorraad op 0).", "warning")
@@ -95,4 +97,6 @@ def verwerk_telling(db, waarden, naam, opmerking, datum, gebruiker_id=None):
             )
 
     db.commit()
+    if melding := tv_melding(op_de_tv):
+        flash(melding, "success")
     return telling_id

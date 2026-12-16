@@ -4,7 +4,7 @@ from flask import Response, render_template
 
 from database import get_db
 from helpers import bereken_fust_verkopen, categorienamen_zonder_verkoopprijsplicht, csv_response
-from helpers.producten import is_fles_per_glas
+from helpers.producten import is_fles_per_glas, omzet_per_eenheid, voorraadwaarde
 from productkaart import NIET_GEARCHIVEERD, in_gewone_telling
 from pdf import voorraadoverzicht_pdf
 
@@ -15,7 +15,7 @@ def bereken_voorraadoverzicht(db):
     producten = db.execute(f"SELECT * FROM producten WHERE {NIET_GEARCHIVEERD} ORDER BY categorie, naam").fetchall()
     niet_verplicht = categorienamen_zonder_verkoopprijsplicht(db)
 
-    totale_waarde = sum(p["voorraad"] * p["verkoopprijs"] for p in producten)
+    totale_waarde = sum(voorraadwaarde(p) for p in producten)
     zonder_voorraad = [p for p in producten if p["actief"] and p["voorraad"] == 0]
     onder_minimum = [p for p in producten if p["actief"] and p["voorraad"] < p["min_voorraad"]]
     zonder_prijs = [
@@ -28,10 +28,10 @@ def bereken_voorraadoverzicht(db):
     for p in producten:
         c = per_categorie.setdefault(p["categorie"], {"aantal": 0, "waarde": 0.0, "subcats": {}})
         c["aantal"] += 1
-        c["waarde"] += p["voorraad"] * p["verkoopprijs"]
+        c["waarde"] += voorraadwaarde(p)
         sub = c["subcats"].setdefault(p["subcategorie"], {"aantal": 0, "waarde": 0.0})
         sub["aantal"] += 1
-        sub["waarde"] += p["voorraad"] * p["verkoopprijs"]
+        sub["waarde"] += voorraadwaarde(p)
 
     def _subcategorie_lijst(info):
         # Alleen tonen als er binnen deze categorie echt subcategorieën in
@@ -68,9 +68,11 @@ def bereken_voorraadoverzicht(db):
         reverse=True,
     )
 
-    top_waarde = sorted(
-        producten, key=lambda p: p["voorraad"] * p["verkoopprijs"], reverse=True
-    )[:10]
+    # "prijs": wat één eenheid opbrengt, bij een fust dus alle glazen samen.
+    top_waarde = [
+        {**dict(p), "prijs": omzet_per_eenheid(p), "waarde": voorraadwaarde(p)}
+        for p in sorted(producten, key=voorraadwaarde, reverse=True)[:10]
+    ]
 
     laatste_tellingen = db.execute(
         """SELECT tr.product_id, MAX(t.datum) AS laatste_datum
@@ -164,8 +166,8 @@ def register_routes(app):
                 p["voorraad"],
                 p["eenheid"],
                 p["min_voorraad"],
-                f"{p['verkoopprijs']:.2f}".replace(".", ","),
-                f"{p['voorraad'] * p['verkoopprijs']:.2f}".replace(".", ","),
+                f"{omzet_per_eenheid(p):.2f}".replace(".", ","),
+                f"{voorraadwaarde(p):.2f}".replace(".", ","),
                 "Ja" if p["actief"] else "Nee",
             )
             for p in producten

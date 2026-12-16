@@ -2,7 +2,7 @@
 {% block titel %}Inkoop en verkoop{% endblock %}
 {% macro euro(x) %}{% set heel = (x|abs|round(2) + 0.5)|int %}{% if x < 0 and heel > 0 %}&minus;{% endif %}&euro; {{ '{:,.0f}'.format(heel)|replace(',', '.') }}{% endmacro %}
 {% macro stuks(n) %}{{ '{:,}'.format(n)|replace(',', '.') }}{% endmacro %}
-{% macro euro2(x) %}&euro; {{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% macro euro2(x) %}&euro; {{ komma(x) }}{% endmacro %}
 {% macro pct(x) %}{% if x is none %}&mdash;{% else %}{{ '%.0f'|format(x) }}%{% endif %}{% endmacro %}
 {% macro getal(x, d=1) %}{% if x is none %}&mdash;{% else %}{{ ('%.' ~ d ~ 'f')|format(x)|replace('.', ',') }}{% endif %}{% endmacro %}
 {% macro dm(datum) %}{{ datum[8:10]|int }}-{{ datum[5:7]|int }}{% endmacro %}
@@ -205,7 +205,7 @@
     <p style="margin-top:-0.3rem">
         Bij het tellen stond er {{ t.telverschil }} keer een stuk meer dan de app verwachtte, samen {{ euro(t.telverschil_waarde) }} aan verkoopwaarde
         ({{ pct(t.telverschil_waarde / t.omzet * 100 if t.omzet else none) }} van de omzet). Meestal is de telling ervoor te laag geweest (dan telde
-        de verkoop toen te hoog mee) of is een levering niet ingeboekt. Bij smaken van hetzelfde product: kijk of ze niet door elkaar zijn geteld.
+        de verkoop toen te hoog mee) of is een levering niet ingeboekt. Dat is er bij verkocht en omzet hierboven al afgehaald, net als bij Marge. Bij smaken van hetzelfde product: kijk of ze niet door elkaar zijn geteld.
     </p>
     <div class="tabel-wrap">
         <table>

@@ -106,7 +106,7 @@
             <h2>{{ titel }}</h2>
             <a href="{{ url_for(endpoint) }}" target="_blank" rel="noopener" class="kt-ikoon" title="Openen" aria-label="{{ titel }} openen">{{ ikoon('buiten') }}</a>
         </div>
-        <div class="kt-scherm"><iframe class="kiosk-mini-voorbeeld" data-bron="{{ url_for(endpoint) }}" title="Live voorbeeld {{ titel }}"></iframe></div>
+        <div class="kt-scherm"><iframe class="kiosk-mini-voorbeeld" data-bron="{{ url_for(endpoint, voorbeeld=1) }}" title="Live voorbeeld {{ titel }}"></iframe></div>
         {% if endpoint == 'kiosk_tv' %}
         <p class="kt-uitleg">Voor wie maar één scherm heeft. Toont nu:
             <strong id="tv-modus-tekst">{{ "de dia's" if instellingen.actief_tv_scherm == 'dias' else 'de prijzenlijst' }}</strong></p>

@@ -155,7 +155,7 @@
             <h2>Live voorbeeld</h2>
             <button type="button" class="kt-ikoon" id="voorbeeld-verversen" title="Verversen" aria-label="Voorbeeld verversen">{{ ikoon('opnieuw') }}</button>
         </div>
-        <div class="kt-scherm"><iframe id="scherm-preview" src="{{ url_for('kiosk_scherm') }}" title="Voorbeeld van de diashow"></iframe></div>
+        <div class="kt-scherm"><iframe id="scherm-preview" src="{{ url_for('kiosk_scherm', voorbeeld=1) }}" title="Voorbeeld van de diashow"></iframe></div>
         <p class="kt-uitleg">Ververst vanzelf als je de onderdelen opslaat.</p>
     </div>
 </aside>

@@ -26,6 +26,9 @@ Hoe het werkt, in het kort
   waarin recente periodes zwaarder tellen (halvering per 6 weken) en
   periodes waarin het product uitverkocht raakte (te lage verkoop) niet
   meetellen.
+* Daarnaast is er sinds 2.29.0 een eenvoudiger manier: een bedrag per soort
+  dag, dat na elke telling meeschuift (voorspelling/dagbedrag.py). Welke
+  manier gebruikt wordt, beslist de terugtoets (zie _kies_berekening).
 * Voor de komende dagen geeft dat per product een verwachte verkoop, een
   bandbreedte, de kans dat de voorraad niet toereikend is en een advies voor
   de bestelhoeveelheid. De nauwkeurigheid wordt gecontroleerd door het
@@ -35,10 +38,12 @@ Alles is gewoon Python (geen numpy), zodat het op de hosting zonder extra
 pakketten draait.
 """
 
-# De code staat in drie delen: voorspelling/basis.py (aannames en kalender), voorspelling/model.py (leren uit de
-# tellingen en kansrekening) en dit bestand (de prognose, de omzet per dag en week en het bewaren van uitkomsten). Alles
-# blijft bereikbaar als voorspelling.<naam>, zoals voorheen.
+# De code staat in vier delen: voorspelling/basis.py (aannames en kalender), voorspelling/model.py (leren uit de
+# tellingen en kansrekening), voorspelling/dagbedrag.py (de manier met een bedrag per soort dag) en dit bestand (de
+# prognose, de omzet per dag en week en het bewaren van uitkomsten). Alles blijft bereikbaar als voorspelling.<naam>,
+# zoals voorheen.
 
+import contextlib
 import functools
 import hashlib
 import math
@@ -53,6 +58,7 @@ from statistics import NormalDist
 
 from helpers import TRAININGSDAG, bestel_suggesties, omzet_per_eenheid
 
+from voorspelling import dagbedrag as dagbedragen
 from voorspelling.basis import (  # noqa: F401
     aanname,
     BEREKENING_NAMEN,
@@ -225,6 +231,7 @@ def _prognose_fit(db, nu):
     gewicht_blootstelling = _gewicht_blootstelling(rijen_per_product, effecten)
 
     effect_lijst = []
+    per_soort_dag = "dagen" in effecten  # de manier met een bedrag per soort dag: geen effecten, maar bedragen
     groepen = sorted(n for n in effecten if n.startswith(GROEP_PREFIX))
     teams = sorted(n for n in effecten if n.startswith(TEAM_PREFIX))
     groep_namen = _groep_namen(db)
@@ -237,7 +244,7 @@ def _prognose_fit(db, nu):
             return f"Thuiswedstrijd van {team_namen.get(sleutel, sleutel[len(TEAM_PREFIX):])} (bovenop een thuiswedstrijd)"
         return f"{groep_namen.get(sleutel, sleutel[len(GROEP_PREFIX):])} (bovenop de soort)"
 
-    for sleutel in ("wedstrijd", "training", "weer", "evenement", "rustig", *groepen, *teams):
+    for sleutel in () if per_soort_dag else ("wedstrijd", "training", "weer", "evenement", "rustig", *groepen, *teams):
         waargenomen = _waargenomen_dagen(rijen, kalender, sleutel)
         effect_lijst.append(
             {
@@ -281,6 +288,7 @@ def _prognose_fit(db, nu):
             },
             "dagwaarde": _dagwaarde(effecten, snelheid, rijen_per_product, soorten),
             "effecten": effect_lijst,
+            "dagbedragen": [dict(d, status=_status(d["gezien"])) for d in dagbedragen.uitleg(effecten)] if per_soort_dag else [],
             "overspreiding": overspreiding,
             "sigma_gemeenschappelijk": sigma_gemeenschappelijk,
             "aantal_tellingen": len(tellingen),
@@ -584,7 +592,8 @@ def verwachte_verkoop_sinds_telling(db, nu=None, alleen_bewaard=False):
     if fit is None and alleen_bewaard and CACHE_AAN:
         return {}
     if fit is None:
-        fit = _licht_model(db, nu)
+        with _los(db):
+            fit = _licht_model(db, nu)
     if fit["beschikbaar"]:
         effecten, overspreiding = fit["effecten"], fit["overspreiding"]
         rijen_per_product = fit["rijen_per_product"]
@@ -657,7 +666,7 @@ def telling_ver_van_verwachting(verwachting, voorraad, geteld):
 
 def _dagdrukte(dag, kalender, effecten, soort=None):
     kenmerken = kalender.get(dag) or {
-        "wedstrijden": 0, "training": dag.weekday() == TRAININGSDAG, "weer": None, "open": True,
+        "wedstrijden": 0, "training": dag.weekday() == TRAININGSDAG, "weer": None, "open": True, "weekend": dag.weekday() >= 5,
     }
     return dag_drukte(kenmerken, effecten, soort)  # 0 als de kantine dicht is
 
@@ -847,7 +856,7 @@ def data_vingerafdruk(db):
 # model zelf uit, en na elke update van de server opnieuw. De sleutel bevat de vingerafdruk van de gegevens en de versie van
 # de site, dus een bestand van oudere gegevens of oudere code wordt nooit gebruikt.
 SCHIJF_AAN = True
-SCHIJF_VERSIE = 8  # ophogen als de vorm van een uitkomst verandert zonder dat de siteversie meegaat
+SCHIJF_VERSIE = 9  # ophogen als de vorm van een uitkomst verandert zonder dat de siteversie meegaat
 SCHIJF_MAX_LEEFTIJD_SECONDEN = 3 * 24 * 3600
 SCHIJF_MAX_BESTANDEN = 60
 
@@ -968,6 +977,12 @@ def _bewaard_model(db, nu):
     return uitkomst
 
 
+def _los(db):
+    """Rekenen duurt op de server soms een minuut, en wachten op een ander verzoek dat rekent ook. Zolang mag de database
+    niet bezet blijven, anders kan niemand iets opslaan (zie de bundel in database.Verbinding)."""
+    return db.zonder_bundel() if hasattr(db, "zonder_bundel") else contextlib.nullcontext()
+
+
 def _bewaard(db, naam, nu, argumenten, bereken, vingerafdruk=None, tijdvak="uur"):
     """Geeft de bewaarde uitkomst als de gegevens en het tijdvenster hetzelfde zijn, anders
     rekent het opnieuw (zie CACHE_AAN). vingerafdruk: de functie die bepaalt wanneer de gegevens
@@ -976,7 +991,8 @@ def _bewaard(db, naam, nu, argumenten, bereken, vingerafdruk=None, tijdvak="uur"
     wisselt) of "altijd" (tot de vingerafdruk verandert), voor wat niet van het tijdstip afhangt
     (zie _prognose_fit)."""
     if not CACHE_AAN:
-        return bereken()
+        with _los(db):
+            return bereken()
     sleutel = _sleutel(db, naam, nu, argumenten, vingerafdruk, tijdvak)
     with _CACHE_SLOT:
         if sleutel in _CACHE:
@@ -984,7 +1000,7 @@ def _bewaard(db, naam, nu, argumenten, bereken, vingerafdruk=None, tijdvak="uur"
         slot = _BEZIG.setdefault(sleutel, threading.Lock())
     # Vraagt een tweede verzoek hetzelfde terwijl de eerste nog rekent (bijvoorbeeld de pagina en het voorverwarmen vanaf
     # het overzicht), dan wacht die op de eerste in plaats van het nog eens uit te rekenen.
-    with slot:
+    with _los(db), slot:
         with _CACHE_SLOT:
             if sleutel in _CACHE:
                 return _recent_gebruikt(sleutel)
@@ -1154,10 +1170,10 @@ def week_samenvatting(db, maandag, nu=None, data=None):
 # ---------------------------------------------------------------------------
 # Welke berekening? (2.28.0)
 # ---------------------------------------------------------------------------
-# De prognose kan op drie manieren rekenen (basis.BEREKENINGEN): zoals voor 2.28.0, met de woensdag apart (ruimere
-# grenzen) en daarbovenop met een eigen patroon per soort product. Welke het beste past, verschilt per kantine en kan
-# veranderen. Daarom toetst de prognose ze alle drie terug op de laatste tellingen en neemt ze de eenvoudigste die
-# daar het best scoort. Sinds 2.28.3 telt daarbij de fout per product, want daar rekent het besteladvies mee: een
+# De prognose kan op vier manieren rekenen (basis.BEREKENINGEN): zoals voor 2.28.0, met de woensdag apart (ruimere
+# grenzen), daarbovenop met een eigen patroon per soort product, en sinds 2.29.0 met een bedrag per soort dag
+# (dagbedrag.py). Welke het beste past, verschilt per kantine en kan veranderen. Daarom toetst de prognose ze alle vier
+# terug op de laatste tellingen en neemt ze een nieuwere alleen als die daar duidelijk beter scoort. Sinds 2.28.3 telt daarbij de fout per product, want daar rekent het besteladvies mee: een
 # uitgebreidere manier moet per product minstens PRODUCT_WINST beter zijn, en mag in de totale omzet (wat Prognose en
 # verkoop laat zien) hooguit OMZET_RUIMTE slechter zijn. Per product zit elke manier er bij jullie ver naast (rond 90%),
 # vooral door producten die met grote stappen gaan, zoals fusten; daarom pas bij een duidelijk verschil. Het terugtoetsen
@@ -1195,8 +1211,9 @@ def _instellingen_vingerafdruk():
 
 def _rij_handtekening(r):
     b = r["b"]
-    return repr((r["pid"], r["tid"], r["start"], r["einde"], r["V"], r["afgekapt"], r.get("soort"), b["D"], b["M"],
-                 b.get("MD"), b["T"], b["S"], b.get("E"), b.get("R"), sorted((b.get("G") or {}).items())))
+    return repr((r["pid"], r["tid"], r["start"], r["einde"], r["V"], r["afgekapt"], r.get("leeg"), r["prijs"], r.get("soort"),
+                 b["D"], b["M"], b.get("MD"), b["T"], b["S"], b.get("E"), b.get("R"), sorted((b.get("G") or {}).items()),
+                 sorted((b.get("K") or {}).items())))
 
 
 def _toets_aan():
@@ -1287,8 +1304,8 @@ def _toets_effecten(trein, einde, naam, geheugen):
 
 
 def _kies_berekening(rijen, nu, map_=None):
-    """Toetst de drie berekeningen terug op de laatste tellingen (model.toets_tellingen) en kiest de eenvoudigste die het
-    best scoort, zie hierboven. Geeft {"gekozen": naam, "uitslag": {naam: samenvatting (model.vat_toets_samen) of None},
+    """Toetst de berekeningen terug op de laatste tellingen (model.toets_tellingen) en kiest de eenvoudigste die het best
+    scoort, zie hierboven. Geeft {"gekozen": naam, "uitslag": {naam: samenvatting (model.vat_toets_samen) of None},
     "per_telling": {naam: {einde (iso): voorspelde omzet}}}. Zonder genoeg tellingen om terug te toetsen blijft het de
     berekening van voor 2.28.0."""
     geheugen = _Toetsgeheugen(map_)
@@ -1296,7 +1313,7 @@ def _kies_berekening(rijen, nu, map_=None):
     geheugen.bewaar()
     uitslag = {naam: vat_toets_samen(lijst) for naam, lijst in getoetst.items()}
     gekozen = "gewoon"
-    for naam in ("ruim", "per_soort"):
+    for naam in ("ruim", "per_soort", "dagbedrag"):
         nieuw, nu_gekozen = uitslag[naam], uitslag[gekozen]
         if (nieuw and nu_gekozen and nieuw["fout_product"] <= nu_gekozen["fout_product"] - PRODUCT_WINST
                 and nieuw["mape_model"] <= nu_gekozen["mape_model"] + OMZET_RUIMTE):
@@ -1308,8 +1325,8 @@ def _kies_berekening(rijen, nu, map_=None):
 # Wat een dag ongeveer oplevert (2.28.0), voor op de prognosepagina: een paar herkenbare dagen in euro's.
 DAGSOORTEN = (
     ("Woensdag (training)", {"wedstrijden": 0, "training": True}),
-    ("Zaterdag, 1 wedstrijd", {"wedstrijden": 1, "training": False}),
-    ("Zaterdag, 2 wedstrijden", {"wedstrijden": 2, "training": False}),
+    ("Zaterdag, 1 wedstrijd", {"wedstrijden": 1, "training": False, "weekend": True}),
+    ("Zaterdag, 2 wedstrijden", {"wedstrijden": 2, "training": False, "weekend": True}),
 )
 DAGWAARDE_SOORTEN = 6  # zoveel soorten apart, de rest bij elkaar
 
@@ -1399,7 +1416,7 @@ def _toets_perioden(db, rijen, kalender, nu, berekening, alleen_laatste=False):
             trein = [r for r in rijen if r["einde"] < einde]
             for r in trein:
                 r["w"] = _gewicht(r["einde"], einde)
-            toets = [r for r in rijen if r["tid"] == tid]
+            toets = [r for r in rijen if r["tid"] == tid and not r.get("leeg")]  # zie model.toets_tellingen
             effecten = leer(trein, einde)
             snelheid = _snelheden(trein, effecten)
             producten = []
@@ -1493,7 +1510,7 @@ def laatste_periode(db, nu=None):
 
 
 def berekening_uitleg(db, nu=None):
-    """Welke berekening de prognose gebruikt en hoe de drie het in de terugtoets deden (voor de terugblik), of None.
+    """Welke berekening de prognose gebruikt en hoe ze het allemaal in de terugtoets deden (voor de terugblik), of None.
     Rekent het model zo nodig uit, dus alleen voor iets dat na het laden komt."""
     nu = nu or datetime.now()
     fit = _bewaard(db, "prognose-fit", nu, (), lambda: _prognose_fit(db, nu), model_vingerafdruk, tijdvak="altijd")

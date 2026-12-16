@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timedelta
 
+from helpers.tijd import dagen_geleden
 
 # (kolomnaam, waarde in euro's, weergavenaam) -- geen 1- en 2-centstukken,
 # die worden bij contant afrekenen in Nederland toch afgerond op 5 cent.
@@ -178,6 +179,12 @@ def kassa_telling_is_zelf_goedgekeurd(telling):
     )
 
 
+def _dicht_sinds(db, datum):
+    import sluitperiode
+
+    return sluitperiode.dicht_sinds(db, datum)
+
+
 def bereken_kassa_telling_status(db):
     """Status van het statusblokje 'Kassa tellen'. Twee regels:
     - Algemeen: minstens 1x per 7 dagen geteld -> groen.
@@ -186,6 +193,9 @@ def bereken_kassa_telling_status(db):
       voor de algemene regel, want geld na een wedstrijd moet tijdig
       afgehandeld worden). Binnen de eerste 3 dagen na een wedstrijd zonder
       telling is het nog niet mis: neutraal.
+
+    Is de kantine sinds de laatste telling dicht geweest (een winterstop),
+    dan is er niets bijgekomen en blijft het groen (2.29.0).
 
     Staat de allerlaatste telling nog open (concept, nog niet afgesloten),
     dan gaat dat voor alle andere regels: oranje."""
@@ -208,11 +218,7 @@ def bereken_kassa_telling_status(db):
         "SELECT * FROM kassa_tellingen WHERE afgesloten = 1 ORDER BY datum DESC, id DESC LIMIT 1"
     ).fetchone()
 
-    dagen_sinds_telling = None
-    if laatste_kassatelling is not None:
-        dagen_sinds_telling = (
-            datetime.now() - datetime.strptime(laatste_kassatelling["datum"], "%Y-%m-%d %H:%M")
-        ).days
+    dagen_sinds_telling = dagen_geleden(laatste_kassatelling["datum"]) if laatste_kassatelling is not None else None
 
     wedstrijd_datum = None
     geteld_na_wedstrijd = False
@@ -241,6 +247,9 @@ def bereken_kassa_telling_status(db):
         deadline = wedstrijd_datum + timedelta(days=3)
         status = "neutraal"
         tekst = f"Nog tijd tot {deadline.strftime('%d-%m')}"
+    elif laatste_kassatelling is not None and _dicht_sinds(db, laatste_kassatelling["datum"]):
+        status = "groen"
+        tekst = "Sinds de telling is de kantine dicht"
     else:
         status = "rood"
         tekst = "Meer dan 7 dagen niet geteld" if laatste_kassatelling else "Nog nooit geteld"
@@ -249,9 +258,13 @@ def bereken_kassa_telling_status(db):
 
 
 def _voorraad_omzet_tussen(db, van, tot):
-    """De omzet uit de voorraadtellingen en de keukentellingen met een datum na 'van' tot en met 'tot'."""
+    """De omzet uit de voorraadtellingen en de keukentellingen met een datum na 'van' tot en met 'tot', zonder telfouten
+    (netto_verkocht, 2.29.0): wat er eerder te weinig geteld is, komt er bij de volgende telling weer af. Daardoor klopt
+    het over meerdere periodes samen; voor één periode kan het er nog naast zitten."""
+    from helpers.omzet import netto_verkocht
+
     omzet = db.execute(
-        """SELECT COALESCE(SUM(tr.verkocht * tr.verkoopprijs), 0)
+        f"""SELECT COALESCE(SUM({netto_verkocht()} * tr.verkoopprijs), 0)
            FROM tellingen t JOIN telling_regels tr ON tr.telling_id = t.id
            WHERE t.datum > ? AND t.datum <= ?""",
         (van, tot),

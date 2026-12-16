@@ -9,7 +9,39 @@
 </p>
 {% include "_kiosk_prijzen_subnav.html" %}
 
-
+{% if op_de_tv %}
+<div class="kaart" id="uitverkocht">
+    <h2 style="margin-top:0">Uitverkocht op de tv</h2>
+    <p class="tekst-zacht" style="margin-top:-0.4rem">
+        Klik een product aan om het op uitverkocht te zetten, en nog een keer om het weer te koop te zetten. Komt een product
+        na het tellen of boeken op 0, dan doet de site het zelf, tot er weer voorraad is. Alleen bij fusten, flessen per glas
+        en de keuken niet.
+    </p>
+    {% for categorie, lijst in op_de_tv|groupby('categorie') %}
+    <div class="kt-chips">
+        <span class="kt-chips-kop">{{ categorie }}</span>
+        {% for p in lijst %}
+        <form method="post" action="{{ url_for('kiosk_product_uitverkocht_wisselen', product_id=p.id) }}" class="js-ajax-form kt-inline js-uitverkocht">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="kt-chip{{ ' kt-chip--uit' if p.kiosk_uitverkocht else '' }}"
+                    aria-pressed="{{ 'true' if p.kiosk_uitverkocht else 'false' }}" title="Uitverkocht aan of uit">{{ p.naam }}</button>
+        </form>
+        {% endfor %}
+    </div>
+    {% endfor %}
+</div>
+<script>
+(function () {
+    document.querySelectorAll('.js-uitverkocht').forEach(function (form) {
+        form.addEventListener('ajax-form:success', function (e) {
+            var knop = form.querySelector('button');
+            knop.classList.toggle('kt-chip--uit', !!e.detail.kiosk_uitverkocht);
+            knop.setAttribute('aria-pressed', e.detail.kiosk_uitverkocht ? 'true' : 'false');
+        });
+    });
+})();
+</script>
+{% endif %}
 
 <div class="kaart" id="wedstrijddag-welkom">
     <h2 style="margin-top:0">Wedstrijddag-welkomstbanner</h2>
@@ -222,7 +254,7 @@
                         </td>
                         <td>{{ p.naam }}</td>
                         <td>{{ p.categorie }}</td>
-                        <td>&euro; {{ '%.2f'|format(p.verkoopprijs) }}</td>
+                        <td>&euro; {{ komma(p.verkoopprijs) }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

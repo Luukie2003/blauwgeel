@@ -56,6 +56,7 @@ from helpers.kiosk_constanten import (
     KIOSK_WEBPAGINA_VERBERGEN,
     css_uitlijning,
 )
+from helpers.geld import euros, komma
 from helpers.tijd import (
     dagdeel_groet,
     datum_lang,
@@ -105,8 +106,10 @@ from helpers.producten import (
     omzet_per_eenheid,
     naar_voorraadeenheden,
     regels_per_bestelling,
+    tv_melding,
     vervang_product_prijsopties,
     verwerk_auto_inactief,
+    werk_uitverkocht_bij,
 )
 from helpers.omzet import (
     TRAININGSDAG,
@@ -220,8 +223,10 @@ __all__ = [
     "naar_besteleenheden",
     "naar_voorraadeenheden",
     "regels_per_bestelling",
+    "tv_melding",
     "vervang_product_prijsopties",
     "verwerk_auto_inactief",
+    "werk_uitverkocht_bij",
     "TRAININGSDAG",
     "_aantal_dagen_met_weekdag",
     "bereken_omzet_trend_periode",

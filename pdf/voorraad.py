@@ -1,5 +1,7 @@
 """PDF's over voorraad: bestellijst en voorraadoverzicht."""
 
+from helpers.geld import komma
+from helpers.producten import voorraadwaarde
 from pdf.basis import LETTER, Rapport, _datum_nl, _euro, _kort
 
 
@@ -34,7 +36,7 @@ def bestellijst_pdf(suggesties, ondertitel="Producten onder de minimumvoorraad")
             zebra=i % 2 == 1,
         )
     if not suggesties:
-        pdf.leeg_bericht("Niets te bestellen - alle voorraad zit boven het minimum.")
+        pdf.leeg_bericht("Er hoeft nu niets besteld te worden.")
     return bytes(pdf.output())
 
 
@@ -90,7 +92,7 @@ def voorraadoverzicht_pdf(gegevens):
                 (_kort(pdf, c["naam"], 70), 70, "L"),
                 (c["aantal"], 30, "R"),
                 (_euro(c["waarde"]), 40, "R"),
-                (f"{c['percentage']:.1f}%", 30, "R"),
+                (f"{komma(c['percentage'], 1)}%", 30, "R"),
             ],
             zebra=i % 2 == 1,
         )
@@ -101,7 +103,7 @@ def voorraadoverzicht_pdf(gegevens):
                     (_kort(pdf, f"   {s['naam']}", 70), 70, "L"),
                     (s["aantal"], 30, "R"),
                     (_euro(s["waarde"]), 40, "R"),
-                    (f"{s['percentage']:.1f}%", 30, "R"),
+                    (f"{komma(s['percentage'], 1)}%", 30, "R"),
                 ],
                 zebra=i % 2 == 1,
             )
@@ -117,13 +119,12 @@ def voorraadoverzicht_pdf(gegevens):
         ]
     )
     for i, p in enumerate(gegevens["top_waarde"]):
-        waarde = p["voorraad"] * p["verkoopprijs"]
         pdf.data_rij(
             [
                 (_kort(pdf, p["naam"], 66), 66, "L"),
                 (f"{p['voorraad']} {p['eenheid']}", 34, "R"),
-                (_euro(p["verkoopprijs"]), 32, "R"),
-                (_euro(waarde), 38, "R"),
+                (_euro(p["prijs"]), 32, "R"),
+                (_euro(p["waarde"]), 38, "R"),
             ],
             zebra=i % 2 == 1,
         )
@@ -196,7 +197,7 @@ def voorraadoverzicht_pdf(gegevens):
         ]
     )
     for i, p in enumerate(gegevens["producten"]):
-        waarde = p["voorraad"] * p["verkoopprijs"]
+        waarde = voorraadwaarde(p)
         pdf.data_rij(
             [
                 (p["artikelcode"] or "-", 22, "L"),

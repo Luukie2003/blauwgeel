@@ -45,7 +45,7 @@
                     <td id="ki-pakket-{{ p.id }}"></td>
                     <td id="ki-inkoop-{{ p.id }}">
                         {% if p.id in prijs_per_merk %}
-                        <span class="tekst-zacht" style="font-size:0.85rem">per merk, gem. &euro;&nbsp;{{ '%.2f'|format(p.inkoopprijs / (p.besteleenheid_factor if p.besteleenheid_factor and p.besteleenheid_factor > 0 else 1))|replace('.', ',') }} per {{ 'stuk' if p.eenheid|lower == 'stuks' else p.eenheid|lower }}</span>
+                        <span class="tekst-zacht" style="font-size:0.85rem">per merk, gem. &euro;&nbsp;{{ komma(p.inkoopprijs / (p.besteleenheid_factor if p.besteleenheid_factor and p.besteleenheid_factor > 0 else 1)) }} per {{ 'stuk' if p.eenheid|lower == 'stuks' else p.eenheid|lower }}</span>
                         {% elif product_pakket %}
                         &euro; <input type="text" inputmode="decimal" name="inkoop_{{ p.id }}" style="width:6rem; text-align:right"
                                       value="{{ '%.2f'|format(p.inkoopprijs)|replace('.', ',') }}" aria-label="Inkoopprijs {{ p.naam }}">

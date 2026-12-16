@@ -37,18 +37,18 @@
     <div class="actiebalk">
         <h2 style="margin:0">Omzettrend</h2>
         {% if omzet_trend.balken %}
-        <span class="tekst-zacht">Totaal in periode: <strong>€ {{ '%.2f'|format(omzet_trend.totale_omzet) }}</strong></span>
+        <span class="tekst-zacht">Totaal in periode: <strong>€ {{ komma(omzet_trend.totale_omzet) }}</strong></span>
         {% endif %}
     </div>
     {% if omzet_trend.balken %}
     <div class="omzet-trend-grafiek">
         {% for balk in omzet_trend.balken %}
         <div class="omzet-bar-kolom">
-            <span class="omzet-bar-waarde">€{{ '%.0f'|format(balk.omzet) }}</span>
+            <span class="omzet-bar-waarde">€{{ komma(balk.omzet, 0) }}</span>
             <div class="omzet-bar{{ ' omzet-bar-afwijkend' if balk.periode_afwijkend else '' }}" style="height: {{ balk.hoogte_pct }}%"
-                 title="€ {{ '%.2f'|format(balk.omzet) }} over {{ balk.aantal_dagen }} dag{{ '' if balk.aantal_dagen == 1 else 'en' }} (€ {{ '%.2f'|format(balk.omzet_per_dag) }}/dag){% if balk.periode_afwijkend %} — veel korter of langer dan je gewoonlijk telt, vergelijk de omzet per dag{% endif %}"></div>
+                 title="€ {{ komma(balk.omzet) }} over {{ balk.aantal_dagen }} dag{{ '' if balk.aantal_dagen == 1 else 'en' }} (€ {{ komma(balk.omzet_per_dag) }}/dag){% if balk.periode_afwijkend %} — veel korter of langer dan je gewoonlijk telt, vergelijk de omzet per dag{% endif %}"></div>
             <span class="omzet-bar-label">{{ balk.datum_kort }}</span>
-            <span class="omzet-bar-dagen">{{ balk.aantal_dagen }}d{% if balk.periode_afwijkend %} ⚠️{% endif %}<br>€{{ '%.0f'|format(balk.omzet_per_dag) }}/dag</span>
+            <span class="omzet-bar-dagen">{{ balk.aantal_dagen }}d{% if balk.periode_afwijkend %} ⚠️{% endif %}<br>€{{ komma(balk.omzet_per_dag, 0) }}/dag</span>
             {% if balk.thuiswedstrijden %}
             <span class="omzet-bar-wedstrijden" title="{{ balk.thuiswedstrijden }} thuiswedstrijd{{ '' if balk.thuiswedstrijden == 1 else 'en' }} in deze periode">
                 🏠{{ '×%d'|format(balk.thuiswedstrijden) if balk.thuiswedstrijden > 1 else '' }}
@@ -65,7 +65,7 @@
     {% if omzet_trend.bevat_afwijkende_periode %}
     {% set ritme = omzet_trend.gebruikelijke_periode %}
     <p class="tekst-zacht" style="font-size:0.8rem; margin:0.4rem 0 0">
-        Elke balk is de periode sinds de vorige telling. Je telt gewoonlijk om de {{ '%.0f'|format(ritme) if ritme == ritme|round else '%.1f'|format(ritme)|replace('.', ',') }} dagen;
+        Elke balk is de periode sinds de vorige telling. Je telt gewoonlijk om de {{ '%.0f'|format(ritme) if ritme == ritme|round else komma(ritme, 1) }} dagen;
         een gestippelde balk (⚠️) is veel korter of langer, dus vergelijk daar de omzet per dag in plaats van de hoogte.
     </p>
     {% endif %}
@@ -85,7 +85,7 @@
                         {% if tv.subcategorie %}<div class="tekst-zacht" style="font-size:0.72rem">{{ tv.subcategorie }}</div>{% endif %}
                     </td>
                     <td>{{ tv.verkocht }} {{ tv.eenheid }}</td>
-                    <td>€ {{ '%.2f'|format(tv.omzet) }}</td>
+                    <td>€ {{ komma(tv.omzet) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

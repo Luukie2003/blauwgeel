@@ -27,7 +27,7 @@ def test_uitgelicht_product_verschijnt_groot_en_valt_uit_eigen_categorie(client,
     assert '<div class="uitgelicht-kaart' in tekst
     assert '<span class="uitgelicht-label">Snack van de week</span>' in tekst
     assert '<span class="uitgelicht-naam">Bitterballen</span>' in tekst
-    assert "&euro; 4.50" in tekst
+    assert "&euro; 4,50" in tekst
     # Niet nogmaals als gewone regel onder 'Keuken'.
     assert "Keuken" not in tekst
 

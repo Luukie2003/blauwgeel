@@ -181,7 +181,7 @@ def test_een_nieuw_product_vanaf_de_handterminal(app, db):
     assert (product["naam"], product["besteleenheid"], product["per_besteleenheid"], product["voorraad"]) == ("Brand Weizen", "Krat", 24, 0)
     rij = db.execute("SELECT categorie, verkoopprijs, actief FROM producten WHERE id = ?", (product["id"],)).fetchone()
     assert tuple(rij) == (categorie, 2.5, 1)
-    assert "aangemaakt op de handterminal door voorraadhulp" in db.execute(
+    assert "aangemaakt via de handterminal door voorraadhulp" in db.execute(
         "SELECT omschrijving FROM logboek WHERE endpoint = 'product_nieuw'").fetchone()[0]
 
     def fout(**anders):

@@ -108,7 +108,7 @@ def test_de_rest_van_een_product_bewerken(app_client, db):  # noqa: F811
             rij["toon_op_kiosk"], rij["opmerking"]) == ("Bier", lid, "cb-1", 0.85, 24, 1, "Alleen in blik")
     # Een andere inkoopprijs staat in de prijsgeschiedenis, en het staat in het logboek.
     assert db.execute("SELECT nieuwe_prijs FROM prijs_geschiedenis WHERE product_id = ? AND veld = 'inkoopprijs'", (pid,)).fetchone()[0] == 0.85
-    assert db.execute("SELECT COUNT(*) FROM logboek WHERE actie = 'api_app_product_bewerken'").fetchone()[0] == 1
+    assert db.execute("SELECT COUNT(*) FROM logboek WHERE endpoint = 'api_app_product_bewerken' AND actie = 'Product bewerkt'").fetchone()[0] == 1
 
 
 def test_product_bewerken_weigert_wat_niet_klopt(app_client, db):  # noqa: F811

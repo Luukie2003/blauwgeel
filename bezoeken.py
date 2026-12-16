@@ -5,6 +5,7 @@ een soort: 'bot' (een zoekmachine of ander programma, telt niet mee in de cijfer
 pagina zonder ingelogd te zijn, bijvoorbeeld omdat de sessie op een tablet verlopen was) of 'direct'."""
 
 import re
+import sqlite3
 
 TRAAG_MS = 3000  # langzamer dan dit wordt ook bewaard als het geen paginabezoek is (zie trage_verzoeken)
 
@@ -27,3 +28,17 @@ def soort_bezoek(endpoint, user_agent, volgende=None):
     if endpoint == "login":
         return "doorverwezen" if volgende else "direct"
     return None
+
+
+def leg_vast(pad, vraag, waarden):
+    """Bewaart een bezoek met een eigen verbinding, nadat het antwoord verstuurd is (zie log_paginabezoek in app.py). Lukt
+    het niet (de database is net bezet), dan missen we één bezoek: daar hoeft niemand een foutmelding van te krijgen."""
+    try:
+        db = sqlite3.connect(pad)
+        try:
+            db.execute(vraag, waarden)
+            db.commit()
+        finally:
+            db.close()
+    except sqlite3.Error as fout:
+        print(f"[bezoeken] niet bewaard: {fout}")

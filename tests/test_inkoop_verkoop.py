@@ -7,6 +7,7 @@ from test_producten_prijzen import _product
 from test_secties_rechten import _login, _maak_vrijwilliger
 
 from inkoop_verkoop import STANDAARD_WEKEN, WEKEN_KEUZES, bereken_inkoop_verkoop, is_correctie, is_retour, kies_weken
+from marge import bereken_marge
 
 VANDAAG = date(2026, 3, 31)  # 13 weken terug is 30 december 2025
 
@@ -56,7 +57,8 @@ def pils(db):
     """Een krat van 24 voor € 24,00: € 1,00 per fles, verkocht voor € 2,00.
 
     20 feb nulmeting 10, 25 feb 48 binnen uit een bestelling, 26 feb een correctie van +5 (geen inkoop), 10 mrt een
-    telling (verkocht 20), 15 mrt 12 retour, 28 mrt een telling met 2 meer dan verwacht. Er staan er nu 33."""
+    telling (verkocht 20), 15 mrt 12 retour, 28 mrt een telling met 2 meer dan verwacht. Er staan er nu 33. Die 2 waren bij
+    de telling ervoor dus niet verkocht: netto is het 18 (zie helpers.omzet.netto_verkocht)."""
     pid = _product(db, "Pils", verkoop=2.0, inkoop=24.0, besteleenheid="Krat", besteleenheid_factor=24)
     _telling(db, "2026-02-20 12:00", {pid: (0, 10, 2.0)})
     bid = _bestelling(db, {pid: (48, 48)})
@@ -93,9 +95,10 @@ def test_inkoop_is_zonder_correcties_en_min_de_retour(db, pils):
 def test_verkoop_omzet_en_marge_komen_uit_de_tellingen(db, pils):
     rapport = bereken_inkoop_verkoop(db, 13, VANDAAG)
     p = _regel(rapport, "Pils")
-    assert p["verkocht"] == 20 and p["omzet"] == pytest.approx(40)
-    assert p["kostprijs"] == pytest.approx(20) and p["winst"] == pytest.approx(20) and p["marge_pct"] == pytest.approx(50)
-    assert rapport["totaal"]["omzet"] >= 40
+    assert p["verkocht"] == 18 and p["omzet"] == pytest.approx(36)
+    assert p["kostprijs"] == pytest.approx(18) and p["winst"] == pytest.approx(18) and p["marge_pct"] == pytest.approx(50)
+    # Dezelfde omzet als bij Marge (2.29.0): die haalde de telfouten er al af.
+    assert rapport["totaal"]["omzet"] == pytest.approx(bereken_marge(db, 13, VANDAAG)["totaal"]["omzet"])
 
 
 def test_meer_geteld_dan_verwacht_telt_niet_bij_de_eerste_telling(db, pils):
@@ -108,7 +111,7 @@ def test_per_maand_inkoop_verkocht_en_omzet(db, pils):
     maanden = {m["maand"]: m for m in bereken_inkoop_verkoop(db, 13, VANDAAG)["per_maand"]}
     assert maanden["2026-02"]["inkoop"] == pytest.approx(48) and maanden["2026-02"]["verkocht"] == pytest.approx(0)
     assert maanden["2026-03"]["inkoop"] == pytest.approx(-12)  # de retour
-    assert maanden["2026-03"]["verkocht"] == pytest.approx(20) and maanden["2026-03"]["omzet"] == pytest.approx(40)
+    assert maanden["2026-03"]["verkocht"] == pytest.approx(18) and maanden["2026-03"]["omzet"] == pytest.approx(36)
     assert maanden["2026-03"]["label"] == "mrt 2026"
 
 
@@ -117,8 +120,8 @@ def test_weken_voorraad_en_wat_blijft_liggen(db, pils):
     weken = 36 / 7  # van de eerste telling (20 feb) tot de laatste (28 mrt)
     assert rapport["verkoopweken"] == pytest.approx(weken)
     p = _regel(rapport, "Pils")
-    assert p["per_week"] == pytest.approx(20 / weken)
-    assert p["weken_voorraad"] == pytest.approx(33 / (20 / weken))  # ruim 8 weken
+    assert p["per_week"] == pytest.approx(18 / weken)
+    assert p["weken_voorraad"] == pytest.approx(33 / (18 / weken))  # ruim 9 weken
     assert "Pils" in [r["naam"] for r in rapport["lang_liggen"]]
 
 

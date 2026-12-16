@@ -43,7 +43,7 @@
             <tbody>
                 <tr>
                     <td><strong>Omzet</strong></td>
-                    {% for s in rapport.seizoenen %}<td style="text-align:right"><strong>€ {{ '%.2f'|format(s.omzet) }}</strong></td>{% endfor %}
+                    {% for s in rapport.seizoenen %}<td style="text-align:right"><strong>€ {{ komma(s.omzet) }}</strong></td>{% endfor %}
                 </tr>
                 <tr>
                     <td>Verschil met vorig seizoen</td>
@@ -53,7 +53,7 @@
                 </tr>
                 <tr>
                     <td>Omzet t/m {{ peil }}</td>
-                    {% for s in rapport.seizoenen %}<td style="text-align:right">€ {{ '%.2f'|format(s.tot_nu) }}</td>{% endfor %}
+                    {% for s in rapport.seizoenen %}<td style="text-align:right">€ {{ komma(s.tot_nu) }}</td>{% endfor %}
                 </tr>
                 <tr>
                     <td>Dit seizoen t.o.v. t/m {{ peil }}</td>
@@ -67,7 +67,7 @@
                 </tr>
                 <tr>
                     <td>Gemiddeld per verkoopdag</td>
-                    {% for s in rapport.seizoenen %}<td style="text-align:right">{{ '€ %.2f'|format(s.per_verkoopdag) if s.verkoopdagen else '–' }}</td>{% endfor %}
+                    {% for s in rapport.seizoenen %}<td style="text-align:right">{{ euros(s.per_verkoopdag) if s.verkoopdagen else '–' }}</td>{% endfor %}
                 </tr>
                 <tr>
                     <td>Thuiswedstrijden (volgens agenda)</td>
@@ -107,7 +107,7 @@
                     {% for s in rapport.seizoenen %}
                     <td style="text-align:right; white-space:nowrap">
                         {% if s.maanden[m] %}
-                        {% if m in s.handmatige_maanden %}<span title="Met de hand ingevuld (oude administratie)" style="font-style:italic">€ {{ '%.2f'|format(s.maanden[m]) }} *</span>{% else %}€ {{ '%.2f'|format(s.maanden[m]) }}{% endif %}
+                        {% if m in s.handmatige_maanden %}<span title="Met de hand ingevuld (oude administratie)" style="font-style:italic">€ {{ komma(s.maanden[m]) }} *</span>{% else %}€ {{ komma(s.maanden[m]) }}{% endif %}
                         <span style="display:block; height:4px; margin-top:2px; background:var(--accent, #1c2b4a); opacity:.55; width:{{ (s.maanden[m] / max_maand.waarde * 100)|round(0) if max_maand.waarde else 0 }}%; margin-left:auto"></span>
                         {% else %}<span class="tekst-zacht">–</span>{% endif %}
                     </td>
@@ -128,7 +128,7 @@
             <h3 style="margin:0 0 .3rem">{{ s.seizoen }}</h3>
             <ol style="margin:0; padding-left:1.2rem">
                 {% for p in s.top_producten %}
-                <li>{{ p.naam }} <span class="tekst-zacht">&mdash; € {{ '%.2f'|format(p.omzet) }} ({{ p.aantal }} stuks)</span></li>
+                <li>{{ p.naam }} <span class="tekst-zacht">&mdash; € {{ komma(p.omzet) }} ({{ p.aantal }} stuks)</span></li>
                 {% endfor %}
             </ol>
         </div>

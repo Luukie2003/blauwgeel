@@ -217,9 +217,12 @@ def verwachte_stand(db, nu=None):
     except Exception as fout:  # het bestellen mag nooit stuk gaan door de voorspelling
         print(f"[voorspelling] verwachte voorraad mislukt: {fout}")
         return {}
+    import sluitperiode
+
+    fasen = sluitperiode.bestelfasen(db, nu)
     uit = {}
     for p in db.execute(
-        "SELECT id, voorraad, min_voorraad FROM producten WHERE actief = 1 AND categorie != ?", (KEUKEN_CATEGORIE,)
+        "SELECT id, voorraad, min_voorraad, leverancier_id FROM producten WHERE actief = 1 AND categorie != ?", (KEUKEN_CATEGORIE,)
     ).fetchall():
         v = verkoop.get(p["id"])
         stand = verwachte_voorraad(v, p["voorraad"])
@@ -231,7 +234,8 @@ def verwachte_stand(db, nu=None):
             "laag": max(0, round(stand["laag"])),
             "hoog": max(0, round(stand["hoog"])),
             "geteld": bestelvoorstel.dag_tekst(v["sinds"]),
-            "onder_minimum": stand["verwacht"] < minimum <= p["voorraad"],
+            "onder_minimum": (stand["verwacht"] < minimum <= p["voorraad"]
+                              and sluitperiode.fase_van(fasen, p) in (None, sluitperiode.HERSTART)),
         }
     return uit
 

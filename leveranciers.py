@@ -6,7 +6,6 @@ een vaste besteldag staat op het overzicht 'Vandaag bestellen bij ...' zodra er 
 
 from helpers.producten import naar_besteleenheden
 from helpers.tijd import now_str
-from productkaart import KEUKEN_CATEGORIE
 
 DAGEN = ["ma", "di", "wo", "do", "vr", "za", "zo"]
 DAGEN_LANG = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
@@ -153,19 +152,25 @@ def filter_suggesties(suggesties, sleutel):
     return [p for p in suggesties if str(p["leverancier_id"]) == str(sleutel)]
 
 
-def vandaag_bestellen(db, vandaag):
-    """[(leverancier, aantal producten onder het minimum)] voor de leveranciers waar vandaag een besteldag is."""
+def vandaag_bestellen(db, vandaag, fasen=None):
+    """[(leverancier, aantal producten onder het minimum, fase)] voor de leveranciers waar vandaag een besteldag is. Rond
+    een winterstop (fasen: sluitperiode.bestelfasen) valt een leverancier weg waar nu niets besteld hoeft te worden; is het
+    de laatste keer vóór de stop (fase "voor"), dan staat hij er altijd bij."""
+    import sluitperiode
+    from helpers.producten import onder_minimum
+
+    laag = {}
     uitkomst = []
     for lev in alle_leveranciers(db, alleen_actief=True):
         if vandaag.weekday() not in besteldagen(lev):
             continue
-        aantal = db.execute(
-            """SELECT COUNT(*) FROM producten
-               WHERE leverancier_id = ? AND actief = 1 AND voorraad < min_voorraad AND categorie != ?
-                 AND id NOT IN (SELECT br.product_id FROM bestelregels br JOIN bestellingen b ON b.id = br.bestelling_id
-                                WHERE b.status = 'besteld')""",
-            (lev["id"], KEUKEN_CATEGORIE),
-        ).fetchone()[0]
-        if aantal:
-            uitkomst.append((lev, aantal))
+        fase = fasen["fasen"].get(lev["id"]) if fasen else None
+        if fase == sluitperiode.STIL:
+            continue
+        if not laag:
+            laag = {None: 0}
+            for p in onder_minimum(db):
+                laag[p["leverancier_id"]] = laag.get(p["leverancier_id"], 0) + 1
+        if laag.get(lev["id"]) or fase == sluitperiode.VOOR:
+            uitkomst.append((lev, laag.get(lev["id"], 0), fase))
     return uitkomst

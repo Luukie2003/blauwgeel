@@ -89,9 +89,12 @@ def register_routes(app):
                ORDER BY ka.id"""
         ).fetchall()
         prijzen_instellingen = _prijzen_instellingen(db)
+        uitgelicht = _uitgelicht_product(db, prijzen_instellingen)
         return render_template(
             "kiosk_prijzen_instellingen.html",
             producten=producten,
+            # Wat er nu op het prijzenscherm staat: die kun je hier op uitverkocht zetten (en weer te koop).
+            op_de_tv=[p for p in producten if p["toon_op_kiosk"] or (uitgelicht and p["id"] == uitgelicht["product_id"])],
             acties=acties,
             instellingen=_scherm_instellingen(db),
             prijzen_instellingen=prijzen_instellingen,
@@ -99,7 +102,7 @@ def register_routes(app):
                 _alle_kiosk_categorie_namen(db), _categorie_kolommen_indeling(db, prijzen_instellingen)
             ),
             alle_producten=_sjabloon_producten(db),
-            uitgelicht=_uitgelicht_product(db, prijzen_instellingen),
+            uitgelicht=uitgelicht,
         )
 
     @app.route("/kiosk/prijzen/wedstrijddag-welkom", methods=["POST"])
@@ -244,9 +247,10 @@ def register_routes(app):
 
     @app.route("/kiosk/prijzen/product/<int:product_id>/uitverkocht", methods=["POST"])
     def kiosk_product_uitverkocht_wisselen(product_id):
-        """Losse UITVERKOCHT-knop per product (PDA-weergave van de Kiosk-
-        pagina) -- puur een snelle markering voor het prijzenscherm, raakt
-        de echte voorraad of actief-status niet aan."""
+        """De knop per product bij Prijzenscherm > Uitverkocht op de tv, en
+        in de tablet-app -- puur een markering voor het prijzenscherm, raakt
+        de echte voorraad of actief-status niet aan. De site zet hem zelf ook
+        aan en uit (zie helpers.producten.werk_uitverkocht_bij)."""
         db = get_db()
         product = db.execute(
             "SELECT * FROM producten WHERE id = ?", (product_id,)
@@ -270,7 +274,7 @@ def register_routes(app):
             return jsonify(
                 {"ok": True, "kiosk_uitverkocht": nieuwe_status, "melding": melding}
             )
-        return redirect(url_for("kiosk_prijzen_instellingen"))
+        return redirect(url_for("kiosk_prijzen_instellingen", _anchor="uitverkocht"))
 
     @app.route("/kiosk/prijzen")
     def kiosk_prijzen_scherm():

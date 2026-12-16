@@ -8,7 +8,15 @@ import telfouten
 import verwisseld
 from database import get_db
 from helpers.tijd import vandaag_amsterdam
-from helpers import bereken_trend, bestel_suggesties, format_datum, now_str, verwerk_auto_inactief
+from helpers import (
+    bereken_trend,
+    bestel_suggesties,
+    format_datum,
+    now_str,
+    tv_melding,
+    verwerk_auto_inactief,
+    werk_uitverkocht_bij,
+)
 from pdf import periode_verkoop_pdf, verkoop_pdf
 from voorspelling import maak_prognose, omzet_per_week as omzet_per_week_berekend
 
@@ -28,10 +36,11 @@ def _later_geteld(db, telling):
 
 
 def _pas_voorraad_aan(db, product_id, verschil):
-    """Telt 'verschil' bij de voorraad op; geeft (oud, nieuw, gedeactiveerde naam of None) terug."""
+    """Telt 'verschil' bij de voorraad op; geeft (oud, nieuw, gedeactiveerde naam of None, melding over de tv of "")."""
     oud = db.execute("SELECT voorraad FROM producten WHERE id = ?", (product_id,)).fetchone()["voorraad"]
     db.execute("UPDATE producten SET voorraad = voorraad + ? WHERE id = ?", (verschil, product_id))
-    return oud, oud + verschil, verwerk_auto_inactief(db, product_id, oud + verschil)
+    tv = tv_melding([werk_uitverkocht_bij(db, product_id, oud, oud + verschil)])
+    return oud, oud + verschil, verwerk_auto_inactief(db, product_id, oud + verschil), tv
 
 
 def corrigeer_regel(db, regel, nieuw_geteld, opmerking, voorraad_aanpassen, naam=None, gebruiker_id=None):
@@ -71,10 +80,11 @@ def corrigeer_regel(db, regel, nieuw_geteld, opmerking, voorraad_aanpassen, naam
     )
     voorraad_tekst = ""
     if voorraad_mee and nieuw_geteld != regel["geteld_aantal"]:
-        oud, nieuw, gedeactiveerd = _pas_voorraad_aan(db, regel["product_id"], nieuw_geteld - regel["geteld_aantal"])
+        oud, nieuw, gedeactiveerd, tv = _pas_voorraad_aan(db, regel["product_id"], nieuw_geteld - regel["geteld_aantal"])
         voorraad_tekst = f" De voorraad is aangepast van {oud} naar {nieuw} {regel['eenheid']}."
         if gedeactiveerd:
             voorraad_tekst += f" '{gedeactiveerd}' staat nu op inactief (voorraad op 0)."
+        voorraad_tekst += f" {tv}" if tv else ""
 
     # De mutatie die destijds voor dit product bij deze telling is
     # aangemaakt moet meeveranderen, anders blijft de geschiedenis het
@@ -348,11 +358,12 @@ def register_routes(app):
             flash(f"De voorraad van '{regel['product_naam']}' klopt al met de telling.", "success")
             return terug
         huidig, verwacht = afwijking
-        oud, nieuw, gedeactiveerd = _pas_voorraad_aan(db, regel["product_id"], verwacht - huidig)
+        oud, nieuw, gedeactiveerd, tv = _pas_voorraad_aan(db, regel["product_id"], verwacht - huidig)
         db.commit()
         flash(
             f"Voorraad van '{regel['product_naam']}' aangepast van {oud} naar {nieuw} {regel['eenheid']}."
-            + (f" '{gedeactiveerd}' staat nu op inactief (voorraad op 0)." if gedeactiveerd else ""),
+            + (f" '{gedeactiveerd}' staat nu op inactief (voorraad op 0)." if gedeactiveerd else "")
+            + (f" {tv}" if tv else ""),
             "success",
         )
         return terug

@@ -355,7 +355,7 @@ def test_de_zwaarte_van_een_video(videomap):
 
     info = video_info(zwaar, 5)
     assert info["zwaar"] and info["mbit"] > VIDEO_ZWAAR_MBIT and round(info["mb"]) == 6
-    assert "6.0 MB voor 5 seconden" in zwaarte_melding(info, 5)
+    assert "6,0 MB voor 5 seconden" in zwaarte_melding(info, 5)
     assert not video_info(licht, 60)["zwaar"] and zwaarte_melding(video_info(licht, 60), 60) is None
     assert video_info(zwaar, None)["mbit"] is None and not video_info(zwaar, None)["zwaar"]  # lengte onbekend (webm)
     assert video_info("bestaat_niet.mp4", 5) is None and video_info(None, 5) is None
@@ -364,7 +364,7 @@ def test_de_zwaarte_van_een_video(videomap):
 def test_het_formulier_toont_grootte_en_zwaarte_van_de_huidige_video(ingelogde_client, db, videomap):
     _nieuw(ingelogde_client, video=(_mp4(5, extra=b"\0" * (6 * 1024 * 1024)), "zwaar.mp4"))
     tekst = ingelogde_client.get(f"/kiosk/sponsoren-leden/sponsoren/{_dia(db)['id']}/bewerken").data.decode()
-    assert "6.0 MB" in tekst and "Mbit/s" in tekst and "Zwaar: het scherm moet" in tekst
+    assert "6,0 MB" in tekst and "Mbit/s" in tekst and "Zwaar: het scherm moet" in tekst
 
 
 # ---------- De uploadlimiet ----------

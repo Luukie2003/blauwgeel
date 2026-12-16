@@ -30,7 +30,7 @@
                         <img src="{{ url_for('static', filename='product_afbeeldingen/' + (a.product_afbeelding|foto_klein)) }}" alt="" class="product-thumb">
                         {% endif %}
                     </td>
-                    <td>{{ a.product_naam }} <span class="tekst-zacht">&euro; {{ '%.2f'|format(a.product_verkoopprijs) }}</span></td>
+                    <td>{{ a.product_naam }} <span class="tekst-zacht">&euro; {{ komma(a.product_verkoopprijs) }}</span></td>
                     <td>{{ a.tekst or '—' }}</td>
                     <td>
                         {% if a.actief %}

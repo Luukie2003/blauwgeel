@@ -1,6 +1,6 @@
 {% extends basis_template %}
 {% block titel %}{{ product.naam }}{% endblock %}
-{% macro euro(bedrag) %}&euro; {{ '%.2f'|format(bedrag)|replace('.', ',') }}{% endmacro %}
+{% macro euro(bedrag) %}&euro; {{ komma(bedrag) }}{% endmacro %}
 {% macro getal(waarde) %}{{ ('%.1f'|format(waarde)).replace('.0', '').replace('.', ',') }}{% endmacro %}
 {% set beheerder = huidige_gebruiker_rol == 'beheerder' %}
 {% block inhoud %}

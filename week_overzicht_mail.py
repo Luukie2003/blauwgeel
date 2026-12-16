@@ -16,21 +16,21 @@ import mail
 import taakstatus
 from app import create_app
 from database import get_db
-from helpers import bereken_week_overzicht
+from helpers import bereken_week_overzicht, euros
 
 SITE_URL = "https://www.kantineblauwgeel.nl"
 
 
 def bouw_mailtekst(overzicht):
     regels_top = "\n".join(
-        f"  - {tv['product_naam']}: {tv['verkocht']} {tv['eenheid']} (€ {tv['omzet']:.2f})"
+        f"  - {tv['product_naam']}: {tv['verkocht']} {tv['eenheid']} ({euros(tv['omzet'])})"
         for tv in overzicht["top_verkopers"]
     ) or "  (geen verkoop deze week)"
 
     regels_minimum = "\n".join(
         f"  - {p['naam']}: {p['voorraad']} / {p['min_voorraad']} {p['eenheid']}"
         for p in overzicht["onder_minimum"]
-    ) or "  (niets onder het minimum)"
+    ) or (f"  ({overzicht['stop'][0]})" if overzicht.get("stop") else "  (niets onder het minimum)")
 
     regels_bestellingen = "\n".join(
         f"  - aangemaakt {b['aangemaakt_op']} door {b['besteld_door'] or 'onbekend'}"
@@ -64,7 +64,7 @@ def bouw_mailtekst(overzicht):
     return (
         f"Weekoverzicht {overzicht['week_van']:%d-%m-%Y} t/m {overzicht['week_tot']:%d-%m-%Y}\n\n"
         f"{waarschuwing}"
-        f"Omzet: € {overzicht['totale_omzet']:.2f}{verschil}\n\n"
+        f"Omzet: {euros(overzicht['totale_omzet'])}{verschil}\n\n"
         f"Top verkopers:\n{regels_top}\n\n"
         f"Onder minimumvoorraad:\n{regels_minimum}\n\n"
         f"Openstaande bestellingen:\n{regels_bestellingen}\n\n"

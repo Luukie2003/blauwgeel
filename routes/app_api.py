@@ -35,16 +35,18 @@ from helpers import (
     besteleenheid_naam,
     boek_mutatie,
     dagdeel_groet,
+    euros,
     heeft_sectie_toegang,
     naar_besteleenheden,
     now_str,
     regels_per_bestelling,
     stuur_tag_notificaties,
+    tv_melding,
 )
 from helpers.afbeeldingen import kleine_afbeelding
 from keukenbeheer import KEUKEN_NIET_BESTELLEN
 from productkaart import KEUKEN_CATEGORIE, TELLEN_VOORWAARDE, artikelcode_in_gebruik
-from routes.logboek import schrijf_logboek
+from routes.logboek import logboek_overslaan, schrijf_logboek, toestel
 from routes.tellen.looplijst import controle_regels, optellen
 from routes.tellen.looplijst_opslag import bewaar_stand, bewaarde_stand, stand_verlopen, wis_stand
 from routes.tellen.tellingen import _later_geteld, corrigeer_regel
@@ -159,6 +161,7 @@ def eenmalig(actie):
             "SELECT status, antwoord FROM app_verzoeken WHERE gebruiker_id = ? AND id = ?", (gebruiker_id, verzoek_id)
         ).fetchone()
         if eerder is not None:
+            logboek_overslaan()
             return Response(eerder["antwoord"], status=eerder["status"], mimetype="application/json")
     inhoud, status = actie(db)
     tekst = json.dumps(inhoud, ensure_ascii=False)
@@ -366,6 +369,8 @@ def register_routes(app):
                 waarschuwing = f"De voorraad staat nu op {geboekt['voorraad']}. Controleer de telling."
             elif geboekt["gedeactiveerd"]:
                 waarschuwing = f"'{p['naam']}' is automatisch op inactief gezet (voorraad op 0)."
+            # Ook als waarschuwing: zonder zou de app na inboeken vragen of hij weer te koop moet, en dat is dan al gebeurd.
+            waarschuwing = " ".join(filter(None, [waarschuwing, tv_melding([geboekt["tv"]])])) or None
             return {"melding": melding, "waarschuwing": waarschuwing, "voorraad": geboekt["voorraad"],
                     "product": _product(db, product_id)}, 200
 
@@ -827,13 +832,21 @@ def register_routes(app):
                    VALUES (?, 'verkoopprijs', ?, ?, ?, ?, ?)""",
                 (product_id, p["verkoopprijs"] or 0, prijs, now_str(), session.get("gebruiker_naam"), session.get("gebruiker_id")),
             )
-        wijzigingen = [f"minimum {p['min_voorraad']} → {minimum}",
-                       f"besteleenheid {p['besteleenheid'] or '-'} van {p['besteleenheid_factor']} → {naam or '-'} van {factor}"]
-        if productnaam != p["naam"]:
-            wijzigingen.insert(0, f"naam → {productnaam}")
-        if abs((p["verkoopprijs"] or 0) - prijs) > 0.001:
-            wijzigingen.insert(0, f"verkoopprijs € {p['verkoopprijs'] or 0:.2f} → € {prijs:.2f}")
-        schrijf_logboek(db, "api_app_product_instellingen", f"{p['naam']}: " + ", ".join(wijzigingen) + " (handterminal)")
+        # Voor het logboek alleen wat er echt anders is (2.29.0); dit scherm stuurt altijd alles mee.
+        oud_colli, nieuw_colli = (
+            f"{eenheid or '-'} van {aantal}" if (aantal or 1) > 1 else "per stuk"
+            for eenheid, aantal in ((p["besteleenheid"], p["besteleenheid_factor"]), (naam, factor)))
+        wijzigingen = [
+            f"{veld} {oud} → {nieuw}" for veld, oud, nieuw in (
+                ("verkoopprijs", euros(p["verkoopprijs"]), euros(prijs)),
+                ("naam", p["naam"], productnaam),
+                ("minimum", str(p["min_voorraad"]), str(minimum)),
+                ("besteleenheid", oud_colli, nieuw_colli),
+            ) if oud != nieuw]
+        if wijzigingen:
+            schrijf_logboek(db, "api_app_product_instellingen", f"{p['naam']}: " + ", ".join(wijzigingen) + f" ({toestel()})")
+        else:
+            logboek_overslaan()
         db.commit()
         return jsonify({"product": _product(db, product_id), "melding": "Opgeslagen."})
 
@@ -905,7 +918,7 @@ def register_routes(app):
                    VALUES (?, 'inkoopprijs', ?, ?, ?, ?, ?)""",
                 (product_id, p["inkoopprijs"] or 0, inkoopprijs, now_str(), session.get("gebruiker_naam"), session.get("gebruiker_id")),
             )
-            wijzigingen.append(f"inkoopprijs € {p['inkoopprijs'] or 0:.2f} → € {inkoopprijs:.2f}")
+            wijzigingen.append(f"inkoopprijs {euros(p['inkoopprijs'] or 0)} → {euros(inkoopprijs)}")
         for veld, oud, nieuw in (("categorie", p["categorie"], categorie), ("leverancier", p["leverancier_id"], leverancier_id),
                                  ("artikelnummer", p["artikelcode"] or None, artikelcode),
                                  ("bestelhoeveelheid", p["bestel_hoeveelheid"] or 0, bestel_hoeveelheid),
@@ -914,7 +927,9 @@ def register_routes(app):
             if oud != nieuw:
                 wijzigingen.append(f"{veld} {_leesbaar(oud)} → {_leesbaar(nieuw)}")
         if wijzigingen:
-            schrijf_logboek(db, "api_app_product_bewerken", f"{p['naam']}: " + ", ".join(wijzigingen) + " (app)")
+            schrijf_logboek(db, "api_app_product_bewerken", f"{p['naam']}: " + ", ".join(wijzigingen) + f" ({toestel()})")
+        else:
+            logboek_overslaan()
         db.commit()
         return jsonify({"product": _product(db, product_id), **stand(db.execute("SELECT * FROM producten WHERE id = ?", (product_id,)).fetchone()),
                         "melding": "Opgeslagen." if wijzigingen else "Er was niets veranderd."})
