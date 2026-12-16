@@ -6,6 +6,8 @@ glazen_per_fust en prijs_per_glas. /fusten blijft bestaan als omleiding."""
 
 from conftest import stel_csrf_token_in as _csrf
 
+from helpers import bereken_fust_verkopen
+
 
 def _bewerk_product(client, product, **overrides):
     data = {
@@ -98,3 +100,60 @@ def test_normaal_product_zonder_fust_instelling_telt_niet_mee(ingelogde_client, 
     resp = ingelogde_client.get("/voorraadoverzicht")
     assert resp.status_code == 200
     assert "Fusten" not in resp.data.decode()
+
+
+# ---------- Het lijstje met lege fusten rekent met de prijs van toen (2.29.1) ----------
+
+
+def _product_nu(db, pid):
+    return db.execute("SELECT * FROM producten WHERE id = ?", (pid,)).fetchone()
+
+
+def _telregel(db, datum, regels):
+    """regels: {product_id: (fusten leeg, bewaarde prijs per fust)}."""
+    telling = db.execute("INSERT INTO tellingen (datum, naam) VALUES (?, 'test')", (datum,)).lastrowid
+    for pid, (leeg, prijs) in regels.items():
+        db.execute(
+            """INSERT INTO telling_regels (telling_id, product_id, voorraad_voor, geteld_aantal, verkocht, verkoopprijs)
+               VALUES (?, ?, ?, 1, ?, ?)""", (telling, pid, 1 + leeg, leeg, prijs))
+    db.commit()
+
+
+def test_een_andere_glasprijs_verandert_oude_fusten_niet(ingelogde_client, db):
+    """Was: na een prijswijziging kregen ook de fusten van eerdere tellingen het nieuwe bedrag, terwijl de telling zelf het
+    oude hield."""
+    pid = db.execute("SELECT id FROM producten WHERE actief = 1 LIMIT 1").fetchone()["id"]
+    _bewerk_product(ingelogde_client, _product_nu(db, pid), glazen_per_fust="60", prijs_per_glas="2.00", voorraad="3")
+
+    def tel(aantal):
+        ingelogde_client.post("/tellen", data={"csrf_token": _csrf(ingelogde_client), f"geteld_{pid}": str(aantal)})
+
+    tel(2)  # een fust leeg, toen een glas nog € 2,00 kostte
+    _bewerk_product(ingelogde_client, _product_nu(db, pid), glazen_per_fust="60", prijs_per_glas="2.50")
+    assert [g["bedrag"] for g in bereken_fust_verkopen(db)["gebeurtenissen"]] == [120.0]
+    tel(1)  # en een voor € 2,50
+    uit = bereken_fust_verkopen(db)
+    assert [g["bedrag"] for g in uit["gebeurtenissen"]] == [150.0, 120.0]
+    assert (uit["totaal_fusten"], uit["totaal_glazen"], uit["totaal_bedrag"]) == (2, 120, 270.0)
+    # Precies wat er in de tellingen zelf staat.
+    assert db.execute("SELECT SUM(verkocht * verkoopprijs) FROM telling_regels WHERE product_id = ?", (pid,)).fetchone()[0] == 270.0
+
+    tekst = ingelogde_client.get("/voorraadoverzicht").get_data(as_text=True)
+    assert "€ 150,00" in tekst and "€ 120,00" in tekst and "€ 270,00" in tekst
+
+
+def test_een_telling_zonder_bewaarde_prijs_rekent_met_de_prijs_van_nu(db):
+    pid = db.execute("SELECT id FROM producten WHERE actief = 1 LIMIT 1").fetchone()["id"]
+    db.execute("UPDATE producten SET eenheid = 'Fust', glazen_per_fust = 60, prijs_per_glas = 2.5 WHERE id = ?", (pid,))
+    _telregel(db, "2026-09-01 12:00", {pid: (2, 0)})
+    assert [g["bedrag"] for g in bereken_fust_verkopen(db)["gebeurtenissen"]] == [300.0]
+
+
+def test_de_kop_noemt_sinds_wanneer_en_niet_het_aantal_regels(ingelogde_client, db):
+    """Twee soorten fust leeg in één telling zijn twee regels, maar geen twee tellingen."""
+    een, twee = [r["id"] for r in db.execute("SELECT id FROM producten WHERE actief = 1 ORDER BY id LIMIT 2").fetchall()]
+    db.execute("UPDATE producten SET eenheid = 'Fust', glazen_per_fust = 60, prijs_per_glas = 2 WHERE id IN (?, ?)", (een, twee))
+    _telregel(db, "2026-11-03 12:00", {een: (4, 120), twee: (1, 120)})
+    _telregel(db, "2026-11-24 12:00", {een: (3, 120)})
+    tekst = " ".join(ingelogde_client.get("/voorraadoverzicht").get_data(as_text=True).split())
+    assert "<strong>8</strong><span>fusten leeg sinds 3 nov 2026</span>" in tekst

@@ -183,12 +183,14 @@ def categorienamen_zonder_verkoopprijsplicht(db):
 def bereken_fust_verkopen(db, limiet=100):
     """Waarschijnlijke verkopen per fust, afgeleid uit de gewone
     voorraadtellingen: als een fust-product (glazen_per_fust > 0) minder
-    wordt geteld dan de vorige keer, telt dat als lege fust(en). Aantal
-    glazen en bedrag zijn een schatting op basis van glazen_per_fust en
-    prijs_per_glas -- er is geen registratie per getapt glas, dus 'wanneer'
-    is hier net zo precies als de tellingen zelf."""
+    wordt geteld dan de vorige keer, telt dat als lege fust(en). Het aantal
+    glazen is een schatting op basis van glazen_per_fust -- er is geen
+    registratie per getapt glas, dus 'wanneer' is hier net zo precies als de
+    tellingen zelf. Het bedrag is wat de telling zelf bewaarde: een andere
+    glasprijs verandert eerdere fusten niet (2.29.1)."""
     regels = db.execute(
         """SELECT t.datum, p.naam AS product_naam, tr.verkocht,
+                  COALESCE(tr.verkoopprijs, 0) AS prijs_per_fust,
                   p.glazen_per_fust, p.prijs_per_glas
            FROM telling_regels tr
            JOIN tellingen t ON t.id = tr.telling_id
@@ -206,7 +208,7 @@ def bereken_fust_verkopen(db, limiet=100):
     totaal_bedrag = 0.0
     for r in regels:
         glazen = r["verkocht"] * r["glazen_per_fust"]
-        bedrag = glazen * r["prijs_per_glas"]
+        bedrag = r["verkocht"] * r["prijs_per_fust"] or glazen * r["prijs_per_glas"]  # niets bewaard: de prijs van nu
         gebeurtenissen.append(
             {
                 "datum": r["datum"],

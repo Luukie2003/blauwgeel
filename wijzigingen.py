@@ -6,8 +6,16 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.29.0"
+HUIDIGE_VERSIE = "2.29.1"
 WIJZIGINGEN = [
+    {
+        "versie": "2.29.1",
+        "datum": "16 december 2026",
+        "punten": [
+            "Het lijstje met lege fusten onderaan het voorraadoverzicht rekent met de prijs die bij die telling gold. Verander je de prijs per glas, dan houden eerdere fusten hun eigen bedrag, net als in de telling zelf.",
+            "Boven dat lijstje staat nu sinds wanneer de fusten leeg zijn geteld.",
+        ],
+    },
     {
         "versie": "2.29.0",
         "datum": "16 december 2026",
@@ -1681,7 +1689,7 @@ MODULES_UITLEG = (
     "derde de versies met een kleine verbetering of fix."
 )
 MODULES = [
-    {"naam": "Voorraad & tellen", "versie": "1.20.2", "sinds": "0.1.0", "laatst": "2.29.0",
+    {"naam": "Voorraad & tellen", "versie": "1.20.3", "sinds": "0.1.0", "laatst": "2.29.1",
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
     {"naam": "Bestellen & prognose", "versie": "1.29.0", "sinds": "0.4.0", "laatst": "2.29.0",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},

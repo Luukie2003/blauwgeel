@@ -168,7 +168,7 @@
 <section class="cs-paneel">
     <div class="cs-paneel-kop">
         <h2>Fusten</h2>
-        <span class="cs-zacht">Een schatting uit de tellingen: een fust wordt per glas getapt, dus dit rekent met de glazen per fust.</span>
+        <span class="cs-zacht">Een schatting uit de tellingen: een leeg fust telt voor de glazen die eruit gaan, met de prijs die toen gold.</span>
     </div>
     <div class="tabel-wrap">
         <table>
@@ -189,7 +189,8 @@
         </table>
     </div>
     <div class="cs-scorebord in-paneel">
-        <div><strong>{{ fust_verkopen.totaal_fusten }}</strong><span>fusten leeg in de laatste {{ fust_verkopen.gebeurtenissen|length }} tellingen</span></div>
+        {% set eerste = fust_verkopen.gebeurtenissen[-1].datum if fust_verkopen.gebeurtenissen %}
+        <div><strong>{{ fust_verkopen.totaal_fusten }}</strong><span>fusten leeg{% if eerste %} sinds {{ eerste|dag_maand }} {{ eerste[:4] }}{% endif %}</span></div>
         <div><strong>{{ fust_verkopen.totaal_glazen }}</strong><span>glazen, waarschijnlijk</span></div>
         <div><strong>€ {{ komma(fust_verkopen.totaal_bedrag) }}</strong><span>omzet, waarschijnlijk</span></div>
     </div>
