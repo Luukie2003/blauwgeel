@@ -97,6 +97,20 @@ def test_weken_dat_de_kantine_dicht_was_tellen_niet_mee(db, seizoen):
     assert dan >= eerst * 0.9
 
 
+def test_een_week_met_een_feest_telt_niet_mee(db, seizoen):
+    """Wat een feest extra nodig heeft, bestel je apart (Feesten): anders wordt het minimum zo hoog als een feestweek."""
+    voor = minimums.overzicht(db)
+    maandag = NU.date() - timedelta(days=NU.weekday())
+    for weken_terug in (2, 5):
+        zaterdag = maandag - timedelta(weeks=weken_terug) + timedelta(days=5)
+        db.execute("INSERT INTO evenementen (datum, naam, soort, aangemaakt_op) VALUES (?, 'Feest', 'druk', 'x')", (zaterdag.isoformat(),))
+    db.commit()
+    na = minimums.overzicht(db)
+    assert na["weken"] == voor["weken"] - 2
+    eerst, dan = (_groepen(u)["laag"][seizoen["te_laag"]]["druk"] for u in (voor, na))
+    assert dan <= eerst * 1.1
+
+
 def test_afronden_en_wanneer_het_niet_klopt():
     assert [minimums.afgerond(n) for n in (0, 7, 19, 20, 21, 33, 91)] == [0, 7, 19, 20, 25, 35, 95]
     assert minimums._status(6, 9, 1) == "laag"

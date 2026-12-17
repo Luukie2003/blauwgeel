@@ -38,6 +38,7 @@
     <div><strong>{{ uitkomst.klopt|length }}</strong><span>kloppen</span></div>
 </div>
 <p class="cs-zacht">Het voorstel is genoeg voor een drukke week, gerekend over de laatste {{ uitkomst.weken }} weken dat de kantine open was.
+    Weken met een feest tellen niet mee: wat een feest extra nodig heeft, bestel je bij <a href="{{ url_for('feesten_overzicht') }}">Feesten</a>.
     Ligt er minder dan het minimum, dan komt het product op de bestellijst. Was op: hoe vaak het bij de laatste {{ tellingen }} tellingen op was.</p>
 
 {{ groep('laag', 'Te laag', 'Hiermee kun je in een drukke week uitverkocht raken.', uitkomst.laag, true) }}

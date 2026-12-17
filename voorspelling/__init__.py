@@ -573,7 +573,9 @@ def per_week(db, weken, nu=None, alleen_bewaard=False):
     {"weken": over hoeveel weken het gaat, "producten": {product_id: {"gewoon", "druk", "waarnemingen"}}}, of None zonder
     voorspelling. Het kijkt naar de laatste 'weken' weken dat de kantine open was: "gewoon" is wat er in de middelste week
     naar verwachting uitgaat, "druk" wat in een van de drukste weken (het 90%-punt) negen van de tien keer genoeg is. Met
-    de snelheden en marges van de prognose, dus een week waarin iets uitverkocht was telt niet als 'weinig verkocht'.
+    de snelheden en marges van de prognose, dus een week waarin iets uitverkocht was telt niet als 'weinig verkocht'. Een
+    week met een druk evenement telt niet mee: wat een feest extra nodig heeft, bestel je apart (feesten.bestelplan), en
+    anders wordt het minimum zo hoog als een feestweek.
     alleen_bewaard: None als het model nog niet klaarstaat, voor een pagina die er niet op mag wachten."""
     nu = nu or datetime.now()
     if alleen_bewaard:
@@ -591,8 +593,11 @@ def per_week(db, weken, nu=None, alleen_bewaard=False):
     def drukte_van(week, soort=None):
         return sum(dag_drukte(kalender[week + timedelta(days=i)], effecten, soort) for i in range(7))
 
+    def met_feest(week):
+        return any(kalender[week + timedelta(days=i)]["evenementen"] for i in range(7))
+
     alle = [eerste + timedelta(weeks=i) for i in range(WEKEN_TERUG_ZOEKEN)]
-    open_weken = [week for week in alle if week >= sinds and drukte_van(week) > 0][-weken:]
+    open_weken = [week for week in alle if week >= sinds and drukte_van(week) > 0 and not met_feest(week)][-weken:]
     if not open_weken:
         return None
     gewoon, druk = {}, {}

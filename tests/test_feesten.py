@@ -508,6 +508,18 @@ def test_na_het_feest(ingelogde_client, db, geteld):
     assert feesten.vind(db, feest["id"])["notitie"] == "Meer glazen\nEn een dj"
 
 
+def test_een_oud_feest_laat_de_dias_van_die_dag_zien(ingelogde_client, db):
+    """Een feest van voor 2.30.0 heeft geen eigen map: dan staan bij Dia's de mappen die die dag begonnen."""
+    dag = VANDAAG - timedelta(days=30)
+    map_id = db.execute("""INSERT INTO kiosk_dia_mappen (naam, actief, vanaf, tot, volgorde, aangemaakt_op)
+                           VALUES ('Oud feest', 0, ?, ?, 1, 'x')""", (f"{dag} 15:45", f"{dag + timedelta(days=1)} 02:00")).lastrowid
+    _dia(db, map_id, "Start", moment=f"{dag} 16:00")
+    oud, kaal = _feest(db, "Oud feest", dag), _feest(db, "Bingo", dag - timedelta(days=7))
+    tekst = ingelogde_client.get(f"/feesten/{oud['id']}").data.decode()
+    assert "Op de tv stonden" in tekst and f'#groep-{map_id}">Oud feest</a> (1 dia).' in tekst
+    assert "Er waren geen dia's." in ingelogde_client.get(f"/feesten/{kaal['id']}").data.decode()
+
+
 def test_alleen_voor_beheerders_en_alleen_drukke_evenementen(app, ingelogde_client, db):
     dag = VANDAAG + timedelta(days=4)
     feest = _feest(db, "Pubquiz", dag)

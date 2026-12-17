@@ -89,6 +89,13 @@
         </table></div>
         {% endif %}
         {% endif %}
+        {% if geweest and not map %}
+        {# Een feest van voor 2.30.0 heeft geen eigen map: dan de mappen die die dag begonnen (feesten.mappen_bij). #}
+        {% if mappen_vrij %}
+        <p class="cs-paneel-tekst">Op de tv stonden {% for u in mappen_vrij %}<a href="{{ url_for('kiosk_sponsoren_leden') }}#groep-{{ u.map.id }}">{{ u.map.naam }}</a> ({{ u.dias }} dia{{ "'s" if u.dias != 1 }}){{ ', ' if not loop.last else '.' }}{% endfor %}
+            Met <a href="{{ url_for('feest_nieuw', van=feest.id) }}">Nog een keer</a> neem je ze over.</p>
+        {% else %}<p class="cs-leeg">Er waren geen dia's.</p>{% endif %}
+        {% endif %}
         {% if not geweest and not dias %}
         {% if not map %}<p class="cs-paneel-tekst cs-zacht">De dia's van een feest staan in een eigen map, die alleen tijdens het feest draait.</p>{% endif %}
         <form method="post" action="{{ url_for('feest_dias', evenement_id=feest.id) }}" class="fe-toevoegen">

@@ -6,8 +6,16 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.30.0"
+HUIDIGE_VERSIE = "2.30.1"
 WIJZIGINGEN = [
+    {
+        "versie": "2.30.1",
+        "datum": "17 december 2026",
+        "punten": [
+            "Minimumvoorraad rekent een drukke week nu zonder de weken met een feest. Wat een feest extra nodig heeft, bestel je bij Feesten; daardoor stelt de pagina geen minimum meer voor dat zo hoog is als een feestweek.",
+            "Bij een feest van voor 2.30.0 staan bij Dia's nu de mappen die die dag op de tv stonden.",
+        ],
+    },
     {
         "versie": "2.30.0",
         "datum": "17 december 2026",
@@ -1706,7 +1714,7 @@ MODULES = [
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
     {"naam": "Bestellen & prognose", "versie": "1.29.1", "sinds": "0.4.0", "laatst": "2.30.0",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
-    {"naam": "Producten & prijzen", "versie": "1.19.0", "sinds": "0.1.0", "laatst": "2.30.0",
+    {"naam": "Producten & prijzen", "versie": "1.19.1", "sinds": "0.1.0", "laatst": "2.30.1",
      "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie), en de minimums naast de verkoop"},
     {"naam": "Geld (kassa & kluis)", "versie": "1.6.2", "sinds": "1.0.0", "laatst": "2.29.0",
      "inhoud": "Kassa tellen met vier-ogen-goedkeuring en kaartbetalingen, omzet en kassa naast elkaar, afdracht en toevoeging, kluis, geschiedenis"},
@@ -1734,7 +1742,7 @@ MODULES = [
      "inhoud": "Dashboard, 'Wat moet er nu?', agenda, prikbord, zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
-    {"naam": "Feesten", "versie": "0.1.0", "sinds": "2.30.0", "laatst": "2.30.0",
+    {"naam": "Feesten", "versie": "0.1.1", "sinds": "2.30.0", "laatst": "2.30.1",
      "inhoud": "Een feest klaarzetten met dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging"},
     {"naam": "Techniek & beveiliging", "versie": "1.10.4", "sinds": "1.1.0", "laatst": "2.29.0",
      "inhoud": "Geautomatiseerde tests, beveiligingsheaders, de noodstop, bereikbaarheidscontrole, systeemstatus, snelheid"},
