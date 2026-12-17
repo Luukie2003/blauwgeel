@@ -6,6 +6,10 @@ import calendar
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+# Wat voor zes uur 's ochtends begint of ophoudt, hoort nog bij de avond ervoor: de nachtdienst van een feest staat zo bij
+# het feest (feesten.py) en in de agenda bij die avond (activiteiten.py).
+NACHT_TOT = "06:00"
+
 
 def format_datum(value):
     if not value:

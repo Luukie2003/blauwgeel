@@ -69,6 +69,10 @@ de sessie-cookie zelf (`Sessie.kt`) en stuurt bij een POST het csrf_token mee in
   tabel `app_verzoeken`). Zware berekeningen (de verkoop per week, de prognose en bij het tellen wat er verwacht wordt) haalt een
   scherm pas op als het nodig is, apart van de rest. Bij het begin van een telling zet de app alle foto's van de looplijst
   op het toestel, met de voortgang in de kopbalk.
+- **Uitverkocht meteen** (sinds 3.3): een tik staat direct op het scherm en gaat op de achtergrond naar de site
+  (`Uitverkocht.kt`, `POST /api/app/uitverkocht`). Een paar tikken achter elkaar gaan in één keer mee. Zonder verbinding
+  blijven ze klaarstaan en probeert de app het vanzelf opnieuw, ook als het scherm dicht is; het startscherm zegt dan dat
+  het nog niet op de tv staat. Na een half uur vervalt een tik die niet is aangekomen.
 - **Scanner (DataWedge)**: de app maakt bij het starten zelf een DataWedge-profiel "Kantine Handterminal" aan (scans
   als broadcast, geen toetsaanslagen). Een scan opent het product, of het koppelen van een onbekende barcode. Een product
   opent als informatie (`alleenInfo`, de standaard): boeken staat onderaan en er staat niets klaar. Alleen via Boeken

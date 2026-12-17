@@ -18,6 +18,16 @@
     <div class="stat"><div class="getal">{{ uitkomst.in_orde|length }}</div><div class="label">Controles helemaal in orde</div></div>
 </div>
 
+{% if uitkomst.keuken_wacht %}
+<div class="cs-melding info">
+    <div class="cs-melding-tekst">
+        <strong>De keuken is nog niet opgezet</strong>
+        <p>De {{ uitkomst.keuken_wacht }} {{ 'keukenproducten doen' if uitkomst.keuken_wacht != 1 else 'keukenproduct doet' }} hier mee zodra er een begintelling is.</p>
+    </div>
+    <div class="cs-rechts"><a href="{{ url_for('keuken_opzetten_pagina') }}" class="btn btn-rand btn-klein">Keuken opzetten</a></div>
+</div>
+{% endif %}
+
 {% for c in uitkomst.controles %}
 <div class="kaart controle-{{ c.ernst }}">
     <h2 style="margin-bottom:0.2rem">

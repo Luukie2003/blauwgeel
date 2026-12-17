@@ -52,6 +52,12 @@ VOORBEELDEN = {
     "item_id": "SELECT id FROM verbruiksvoorwerpen ORDER BY id DESC LIMIT 1",
     "stemvraag_id": "SELECT id FROM stemvragen ORDER BY id DESC LIMIT 1",
     "taak_id": "SELECT id FROM taken ORDER BY id DESC LIMIT 1",
+    # Het eerste feest dat komt, en het laatste dat geweest is (feesten.py): de pagina verschilt.
+    "evenement_id": """SELECT id FROM (
+            SELECT * FROM (SELECT id FROM evenementen WHERE COALESCE(soort, 'druk') != 'rustig' AND datum >= DATE('now')
+                           ORDER BY datum LIMIT 1)
+            UNION SELECT * FROM (SELECT id FROM evenementen WHERE COALESCE(soort, 'druk') != 'rustig' AND datum < DATE('now')
+                                 ORDER BY datum DESC LIMIT 1))""",
 }
 # Waar dezelfde naam bij een ander soort pagina naar een andere tabel wijst (begin van de endpointnaam -> {naam: sql}).
 VOORBEELDEN_PER_SOORT = {

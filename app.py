@@ -573,6 +573,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
         dashboard,
         eigen_taken,
         facturen,
+        feesten,
         fouten,
         fusten,
         gebruik,
@@ -624,6 +625,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
     dashboard.register_routes(app)
     eigen_taken.register_routes(app)
     facturen.register_routes(app)
+    feesten.register_routes(app)
     fouten.register_routes(app)
     fusten.register_routes(app)
     gebruik.register_routes(app)

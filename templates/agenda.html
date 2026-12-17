@@ -73,7 +73,7 @@
             {% for e in d.evenementen %}
             <div class="agenda-item">
                 <span class="soort">{{ 'Activiteit' if e.soort == 'rustig' else 'Evenement' }}</span>
-                <span><strong>{{ e.naam }}</strong>{% if e.groep and e.groep|lower not in e.naam|lower %} <span class="tekst-zacht">({{ e.groep }})</span>{% endif %}</span>
+                <span>{% if e.soort == 'druk' and huidige_gebruiker_rol == 'beheerder' %}<a href="{{ url_for('feest_detail', evenement_id=e.id) }}"><strong>{{ e.naam }}</strong></a>{% else %}<strong>{{ e.naam }}</strong>{% endif %}{% if e.groep and e.groep|lower not in e.naam|lower %} <span class="tekst-zacht">({{ e.groep }})</span>{% endif %}</span>
                 <span class="badge {{ 'badge-neutraal' if e.soort == 'rustig' else 'badge-laag' }}">{{ 'rustig' if e.soort == 'rustig' else 'druk' }}</span>
             </div>
             {% endfor %}

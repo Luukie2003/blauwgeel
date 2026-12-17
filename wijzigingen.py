@@ -6,8 +6,21 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.29.1"
+HUIDIGE_VERSIE = "2.30.0"
 WIJZIGINGEN = [
+    {
+        "versie": "2.30.0",
+        "datum": "17 december 2026",
+        "punten": [
+            "Nieuw: Start > Feesten. Eén pagina per feest met de dia's, de acties op het prijzenscherm, de bardienst, de taken en de bestelling, en wat er nog moet gebeuren. Een feest van eerder zet je met één knop nog een keer klaar: alles gaat mee en de tijden schuiven naar het nieuwe begin.",
+            "De bestelling voor een feest rekent met wat er op het vorige feest verkocht is, met extra voor wat toen op was, min wat er dan nog ligt. Je zet hem in één keer op de bestellijst. Na het feest staat er hoe het ging, met plek voor een notitie voor de volgende keer.",
+            "Een actie op het prijzenscherm kan nu bij een feest horen. Hij komt dan alleen tijdens dat feest in beeld.",
+            "Nieuw: Producten > Minimumvoorraad. Elk minimum staat naast de verkoop in een gewone en een drukke week, met een voorstel voor wat te hoog of te laag is. Aanvinken en overnemen.",
+            "De standen op de tv hoef je niet meer over te typen: kopieer de tabel van voetbal.nl en plak hem bij Kantine-tv > Diashow, onder Standen bijwerken. Is het een nieuwe poule of zijn er andere teams, dan zie je eerst wat er verandert.",
+            "Uitverkocht zetten op de Zebra gaat meteen (app 3.3.0): de tik staat direct op het scherm en gaat op de achtergrond mee, ook als de wifi even wegvalt.",
+            "De keuken kun je opnieuw laten beginnen bij Keuken > Instellingen: de geschiedenis gaat weg en de producten blijven. Bij Keuken > Keuken opzetten vul je daarna per product de verpakking, de prijs en het minimum in.",
+        ],
+    },
     {
         "versie": "2.29.1",
         "datum": "16 december 2026",
@@ -1691,16 +1704,16 @@ MODULES_UITLEG = (
 MODULES = [
     {"naam": "Voorraad & tellen", "versie": "1.20.3", "sinds": "0.1.0", "laatst": "2.29.1",
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
-    {"naam": "Bestellen & prognose", "versie": "1.29.0", "sinds": "0.4.0", "laatst": "2.29.0",
+    {"naam": "Bestellen & prognose", "versie": "1.29.1", "sinds": "0.4.0", "laatst": "2.30.0",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
-    {"naam": "Producten & prijzen", "versie": "1.18.3", "sinds": "0.1.0", "laatst": "2.29.0",
-     "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie)"},
+    {"naam": "Producten & prijzen", "versie": "1.19.0", "sinds": "0.1.0", "laatst": "2.30.0",
+     "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie), en de minimums naast de verkoop"},
     {"naam": "Geld (kassa & kluis)", "versie": "1.6.2", "sinds": "1.0.0", "laatst": "2.29.0",
      "inhoud": "Kassa tellen met vier-ogen-goedkeuring en kaartbetalingen, omzet en kassa naast elkaar, afdracht en toevoeging, kluis, geschiedenis"},
-    {"naam": "Keuken", "versie": "1.7.1", "sinds": "1.6.0", "laatst": "2.29.0",
-     "inhoud": "Keukenvoorraad met een eigen, blinde telling (ook als looplijst met dozen scannen, en een begintelling), inboeken per verpakking (per merk, ook door te scannen), weggooien en bijstellen, prijzen, de boodschappenlijst bij een tekort, en de herinnering voor het frituurvet"},
-    {"naam": "Kantine-tv", "versie": "1.35.0", "sinds": "1.10.1", "laatst": "2.29.0",
-     "inhoud": "Prijzenscherm, dia's (in mappen, met momenten, de schijnwerper over alle tv's, effecten, griezelposters met tekeningen en feestdia's in de clubkleuren), de clubstijl, het Kerst-thema, sponsoren, standen, Man of the Match, seizoen in cijfers, video's en meldingen op het scherm, gekoppelde tv's die je op afstand beheert (ook vanaf de handterminal), zelfherstel en de timer op de tv, en het Halloween-thema"},
+    {"naam": "Keuken", "versie": "1.8.0", "sinds": "1.6.0", "laatst": "2.30.0",
+     "inhoud": "Keukenvoorraad met een eigen, blinde telling (ook als looplijst met dozen scannen, en een begintelling), inboeken per verpakking (per merk, ook door te scannen), weggooien en bijstellen, prijzen, de boodschappenlijst bij een tekort, en de herinnering voor het frituurvet, plus de keuken opzetten of opnieuw laten beginnen"},
+    {"naam": "Kantine-tv", "versie": "1.36.0", "sinds": "1.10.1", "laatst": "2.30.0",
+     "inhoud": "Prijzenscherm, dia's (in mappen, met momenten, de schijnwerper over alle tv's, effecten, griezelposters met tekeningen en feestdia's in de clubkleuren), de clubstijl, het Kerst-thema, sponsoren, standen, Man of the Match, seizoen in cijfers, video's en meldingen op het scherm, gekoppelde tv's die je op afstand beheert (ook vanaf de handterminal), zelfherstel en de timer op de tv, en het Halloween-thema, standen plakken vanaf voetbal.nl en acties die bij een feest horen"},
     {"naam": "Tablet-app", "versie": "1.1.0", "sinds": "", "laatst": "2.11.0",
      "inhoud": "Kantine Beheer op de tablet (3.3): de schermen van de handterminal-app zonder de looplijsten, met geld afdragen en storten, de verkoopdagen, het hele product bewerken en de rapporten (zoeken, boeken, voorraad en producten, factuur inboeken, bestellijst, boodschappen, prognose, tellingen bekijken, kassa en kluis, keuken, prikbord, agenda, Club van 20-aanmeldingen, kantine-tv), en de eigen tv-schermen: prijzenscherm, acties, bardiensten, uitgelicht en de wedstrijddag"},
     {"naam": "Club van 20", "versie": "1.11.6", "sinds": "1.16.0", "laatst": "1.38.0",
@@ -1711,16 +1724,18 @@ MODULES = [
      "inhoud": "Alle rapporten op één pagina, verkooprapport, weekoverzicht, omzet per seizoen en bardienst, seizoen in cijfers, inkoop en verkoop, merkanalyse, compacte uitdraai, omzettrend"},
     {"naam": "Handterminal", "versie": "1.7.0", "sinds": "1.5.0", "laatst": "2.24.0",
      "inhoud": "De weergave voor de handterminal op de site: boeken, inboeken, tellen en een startscherm met wat aandacht nodig heeft (staat sinds 2.4.0 tijdelijk uit; op de Zebra werkt de app)"},
-    {"naam": "Handterminal-app", "versie": "0.27.0", "sinds": "1.53.0", "laatst": "2.27.0",
+    {"naam": "Handterminal-app", "versie": "0.28.0", "sinds": "1.53.0", "laatst": "2.30.0",
      "inhoud": "De zelfstandige Android-app voor de Zebra: zoeken, productinformatie (ook door een schaplabel te scannen), boeken, tellen, factuur inboeken (ook een klaargezette bestelling), barcodes (aanpassen en de koppelronde), artikelen en nieuwe producten, prikbord, bestellijst (nalopen met vinkjes, klaarzetten met het besteloverzicht, verbruiksvoorwerpen melden), boodschappen, prognose, agenda, kassa en kluis, keuken (inboeken per verpakking, blind tellen, weggooien), Club van 20-aanmeldingen en taken, uitverkocht op de tv, de timer en de kantine-tv (tv's koppelen en beheren, specials, bardienst, momenten met de schijnwerper, mappen en dia's aan of uit, en het Halloween-thema), plus inloggen met je code, de scanner, verbindingsbewaking en het vergrendel-scherm bij een noodstop"},
     {"naam": "Accounts & rechten", "versie": "1.11.1", "sinds": "0.1.0", "laatst": "2.7.0",
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
     {"naam": "Back-ups & beheer", "versie": "1.11.0", "sinds": "0.2.0", "laatst": "2.29.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.15.1", "sinds": "0.2.0", "laatst": "2.29.0",
+    {"naam": "Overzicht & prikbord", "versie": "1.15.2", "sinds": "0.2.0", "laatst": "2.30.0",
      "inhoud": "Dashboard, 'Wat moet er nu?', agenda, prikbord, zoekbalk en de tips-pagina"},
-    {"naam": "Taken", "versie": "0.3.0", "sinds": "1.43.0", "laatst": "1.44.0",
-     "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan"},
+    {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
+     "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
+    {"naam": "Feesten", "versie": "0.1.0", "sinds": "2.30.0", "laatst": "2.30.0",
+     "inhoud": "Een feest klaarzetten met dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging"},
     {"naam": "Techniek & beveiliging", "versie": "1.10.4", "sinds": "1.1.0", "laatst": "2.29.0",
      "inhoud": "Geautomatiseerde tests, beveiligingsheaders, de noodstop, bereikbaarheidscontrole, systeemstatus, snelheid"},
 ]

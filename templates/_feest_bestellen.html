@@ -1,0 +1,46 @@
+{# Wat er voor een feest nodig is en wat je daarvoor bestelt (feesten.bestelplan). #}
+{% if not plan.beschikbaar %}
+<div class="cs-paneel"><p class="cs-leeg">Er zijn nog te weinig tellingen om uit te rekenen wat er nodig is.</p></div>
+{% elif plan.te_vroeg %}
+<section class="cs-paneel">
+    <p class="cs-paneel-tekst">Wat je moet bestellen staat hier vanaf <strong>{{ plan.vanaf.isoformat()|dag_lang }}</strong>: dan zegt de voorraad iets over wat er op het feest nog ligt. Dit is er ongeveer nodig.</p>
+    <div class="tabel-wrap"><table>
+        <thead><tr><th>Product</th>{% if plan.vorig %}<th class="cs-getal">Verkocht op {{ plan.voorbeeld.naam }}</th>{% endif %}<th class="cs-getal">Nodig</th></tr></thead>
+        <tbody>{% for g in plan.groepen %}
+            <tr class="cs-groep-rij"><td colspan="{{ 3 if plan.vorig else 2 }}">{{ g.leverancier or 'Zonder leverancier' }}{% if g.uiterlijk %} <span class="cs-aantal">bestel uiterlijk {{ g.uiterlijk }}</span>{% endif %}</td></tr>
+            {% for p in g.regels %}<tr><td>{{ p.naam }}</td>{% if plan.vorig %}<td class="cs-getal">{% if p.verkocht is not none %}{{ p.verkocht }}{% if p.was_op %} <span class="cs-tekort">was op</span>{% endif %}{% else %}<span class="cs-zacht">prognose</span>{% endif %}</td>{% endif %}<td class="cs-getal cs-nowrap"><strong>{{ p.nodig }}</strong><span class="cs-eenheid cs-verberg-smal">{{ p.eenheid }}</span></td></tr>{% endfor %}
+        {% endfor %}</tbody>
+    </table></div>
+</section>
+{% elif not plan.groepen %}
+<div class="cs-paneel"><p class="cs-leeg">Er ligt genoeg voor dit feest. Je hoeft niets extra's te bestellen.</p></div>
+{% else %}
+<form method="post" action="{{ url_for('feest_op_bestellijst', evenement_id=feest.id) }}" id="fe-bestelling">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <section class="cs-paneel">
+        <p class="cs-paneel-tekst cs-zacht">{% if plan.vorig %}Nodig is wat er op {{ plan.voorbeeld.naam }} verkocht is met een tiende erbij, en meer als het toen op was. {% endif %}Het gewone besteladvies is meegeteld, dus je bestelt niets dubbel.</p>
+        <div class="tabel-wrap"><table>
+            <thead><tr><th>Product</th>{% if plan.vorig %}<th class="cs-getal cs-verberg-smal">Vorige keer</th>{% endif %}<th class="cs-getal cs-verberg-smal">Nodig</th><th class="cs-getal cs-verberg-smal">Ligt er dan</th><th class="cs-getal">Bestellen</th></tr></thead>
+            <tbody>{% for g in plan.groepen %}
+                <tr class="cs-groep-rij"><td colspan="{{ 5 if plan.vorig else 4 }}">{{ g.leverancier or 'Zonder leverancier' }}
+                    {% if g.stand == 'moment' %}<span class="cs-aantal">bestel uiterlijk {{ g.uiterlijk }}</span>{% elif g.stand == 'te_laat' %}<span class="cs-tekort">komt niet meer op tijd binnen</span>{% endif %}</td></tr>
+                {% for p in g.regels %}
+                <tr>
+                    <td>{{ p.naam }}<div class="cs-zacht cs-alleen-smal">{% if p.verkocht is not none %}vorige keer {{ p.verkocht }}{{ ' en op' if p.was_op }}, {% endif %}nodig {{ p.nodig }}, dan ligt er {{ p.over }}</div></td>
+                    {% if plan.vorig %}<td class="cs-getal cs-verberg-smal">{% if p.verkocht is not none %}{{ p.verkocht }}{% if p.was_op %} <span class="cs-tekort">was op</span>{% endif %}{% else %}<span class="cs-zacht">prognose</span>{% endif %}</td>{% endif %}
+                    <td class="cs-getal cs-verberg-smal">{{ p.nodig }}</td>
+                    <td class="cs-getal cs-verberg-smal">{{ p.over }}{% if p.onderweg %} <span class="cs-zacht">met {{ p.onderweg }} onderweg</span>{% endif %}</td>
+                    <td class="cs-getal cs-nowrap"><input type="number" inputmode="numeric" min="0" max="999" class="cs-invoer-getal" name="aantal_{{ p.id }}" value="{{ p.bestellen }}" data-prijs="{{ p.prijs }}" aria-label="Aantal {{ p.besteleenheid }} {{ p.naam }}"><span class="cs-eenheid">{{ p.besteleenheid }}</span></td>
+                </tr>
+                {% endfor %}
+            {% endfor %}</tbody>
+        </table></div>
+        {% if plan.genoeg %}<p class="cs-paneel-tekst cs-zacht" style="border-top:1px solid var(--rand-licht)"><strong>Ligt er genoeg van:</strong> {% for p in plan.genoeg %}{{ p.naam }} ({{ p.nodig }} nodig, {{ p.over }} over){{ ', ' if not loop.last else '.' }}{% endfor %}</p>{% endif %}
+        {% if plan.toen %}<p class="cs-paneel-tekst cs-zacht"><strong>Toen verkocht, nu op inactief:</strong> {% for p in plan.toen %}{{ p.naam }} ({{ p.verkocht or p.nodig }}){{ ', ' if not loop.last else '.' }}{% endfor %} Zet ze aan bij Producten als je ze weer wilt verkopen.</p>{% endif %}
+    </section>
+    <div class="cs-verzendbalk" id="fe-balk">
+        <span><strong id="fe-aantal">{{ plan.aantal }}</strong> <span id="fe-woord">producten</span>, ongeveer &euro; <span id="fe-kosten">{{ komma(plan.kosten, 0) }}</span> inkoop</span>
+        <button type="submit" class="btn btn-geel">Zet op de bestellijst</button>
+    </div>
+</form>
+{% endif %}

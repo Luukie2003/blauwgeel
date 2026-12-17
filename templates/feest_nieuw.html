@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{# Een feest klaarzetten (2.30.0): naam, dag en tijden, en wat er van een eerder feest meegaat (feesten.maak). #}
+{% block titel %}{{ bestaand.naam ~ ' klaarzetten' if bestaand else 'Nieuw feest' }}{% endblock %}
+{% block venster_titel %}
+{% from '_iconen.html' import icoon %}
+<a href="{{ url_for('feest_detail', evenement_id=bestaand.id) if bestaand else url_for('feesten_overzicht') }}" class="cs-terug">{{ icoon('terug') }} {{ bestaand.naam if bestaand else 'Feesten' }}</a>
+<div class="cs-titel"><h1>{{ self.titel() }}</h1></div>
+{% endblock %}
+{% block inhoud %}
+{% set naam = ingevuld.get('naam') or (bestaand.naam if bestaand else '') %}
+{% set datum = ingevuld.get('datum') or (bestaand.datum if bestaand else '') %}
+{# Zonder eigen tijden staan die van het vorige feest er alvast. #}
+{% set begin = ingevuld.get('begin') or (bestaand.begin_tijd if bestaand else '') %}
+{% set einde = ingevuld.get('einde') or (bestaand.eind_tijd if bestaand else '') %}
+<form method="post" id="feest-formulier" style="max-width:760px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if bestaand %}<input type="hidden" name="voor" value="{{ bestaand.id }}">{% endif %}
+    <section class="cs-paneel">
+        <div class="cs-velden">
+            <div class="veld cs-heel"><label for="naam">Naam</label><input type="text" id="naam" name="naam" maxlength="80" required value="{{ naam }}" placeholder="Bijvoorbeeld: Carnaval" {{ 'autofocus' if not naam }}></div>
+            <div class="veld"><label for="datum">Dag</label><input type="date" id="datum" name="datum" min="{{ vandaag }}" required value="{{ datum }}"></div>
+            <div class="veld"><label for="begin">Begint om</label><input type="time" id="begin" name="begin" value="{{ begin or toen[0] or '' }}"{% if not begin %} data-van-toen{% endif %}></div>
+            <div class="veld"><label for="einde">Tot <span>(mag na middernacht)</span></label><input type="time" id="einde" name="einde" value="{{ einde or toen[1] or '' }}"{% if not einde %} data-van-toen{% endif %}></div>
+            {% if groepen and not bestaand %}
+            <div class="veld"><label for="groep">Voor wie <span>(hoeft niet)</span></label><input type="text" id="groep" name="groep" list="feest-groepen" maxlength="40" autocomplete="off" value="{{ ingevuld.get('groep') or '' }}" placeholder="Bijvoorbeeld: {{ groepen[0] }}">
+                <datalist id="feest-groepen">{% for g in groepen %}<option value="{{ g }}">{% endfor %}</datalist></div>
+            {% endif %}
+            {% if eerder %}
+            <div class="veld cs-heel"><label for="van">Lijkt op</label>
+                <select id="van" name="van">
+                    <option value="">Iets nieuws, zonder voorbeeld</option>
+                    {% for f in eerder %}<option value="{{ f.id }}" {{ 'selected' if voorbeeld and voorbeeld.id == f.id }}>{{ f.naam }}, {{ f.datum|dag_lang }}</option>{% endfor %}
+                </select></div>
+            {% endif %}
+        </div>
+    </section>
+
+    {% if voorbeeld %}
+    <section class="cs-paneel">
+        <div class="cs-paneel-kop"><h2>Dit gaat mee van {{ voorbeeld.naam }}</h2></div>
+        {% if voorbeeld.notitie %}<p class="cs-paneel-tekst"><strong>Genoteerd voor de volgende keer:</strong> <span class="fe-citaat">{{ voorbeeld.notitie }}</span></p>{% endif %}
+        <div class="cs-keuzes cs-in-paneel">
+            {% for u in mappen %}
+            <label class="cs-keuze"><input type="radio" name="dias" value="{{ u.map.id }}" {{ 'checked' if loop.first }}>
+                <span><strong>De dia's van &lsquo;{{ u.map.naam }}&rsquo;</strong> <span class="cs-maat">{{ u.dias }} dia{{ "'s" if u.dias != 1 }}</span>
+                    <small>{% if toen[0] %}Toen begon het om {{ toen[0] }} uur. {% endif %}Alle tijden schuiven mee met het begin dat je hierboven kiest.</small></span></label>
+            {% endfor %}
+            <label class="cs-keuze"><input type="radio" name="dias" value="leeg" {{ 'checked' if not mappen }}>
+                <span><strong>Een lege map voor de dia's</strong><small>Je maakt de dia's zelf. De map draait alleen tijdens het feest.</small></span></label>
+            <label class="cs-keuze"><input type="radio" name="dias" value="geen"><span><strong>Geen dia's</strong></span></label>
+            {% if acties %}
+            <label class="cs-keuze"><input type="checkbox" name="acties" value="1" checked>
+                <span><strong>{{ acties|length }} {{ 'actie' if acties|length == 1 else 'acties' }} op het prijzenscherm</strong><small>{{ acties|map(attribute='product_naam')|join(', ') }}. Alleen tijdens het feest.</small></span></label>
+            {% endif %}
+            {% if taken %}
+            <label class="cs-keuze"><input type="checkbox" name="taken" value="1" checked>
+                <span><strong>{{ taken|length }} {{ 'taak' if taken|length == 1 else 'taken' }}</strong><small>{{ taken|map(attribute='titel')|join(', ') }}. Voor dezelfde mensen, even lang van tevoren.</small></span></label>
+            {% endif %}
+        </div>
+        <p class="cs-paneel-tekst cs-zacht">Wat er besteld moet worden, rekent de pagina van het feest straks uit met de verkoop van toen.</p>
+    </section>
+    {% else %}
+    <section class="cs-paneel">
+        <div class="cs-keuzes cs-in-paneel">
+            <label class="cs-keuze"><input type="radio" name="dias" value="leeg" checked><span><strong>Maak meteen een map voor de dia's</strong><small>Die draait alleen tijdens het feest. Je vult hem op de volgende pagina.</small></span></label>
+            <label class="cs-keuze"><input type="radio" name="dias" value="geen"><span><strong>Geen dia's</strong></span></label>
+        </div>
+    </section>
+    {% endif %}
+    <div class="cs-knoppen"><button type="submit" class="btn btn-geel">Klaarzetten</button></div>
+</form>
+{% if eerder %}
+<script>
+// Een ander voorbeeld kiezen: de pagina opnieuw, met wat er al is ingevuld, zodat je ziet wat er dan meegaat.
+document.getElementById("van").addEventListener("change", function () {
+    const gegevens = new URLSearchParams();
+    ["voor", "van", "naam", "datum", "begin", "einde", "groep"].forEach(function (naam) {
+        const veld = document.querySelector('#feest-formulier [name="' + naam + '"]');
+        const vanToen = veld && "vanToen" in veld.dataset && veld.value === veld.defaultValue;  // van het vorige voorbeeld
+        if (veld && veld.value && !vanToen) gegevens.set(naam, veld.value);
+    });
+    location.replace(location.pathname + "?" + gegevens.toString());
+});
+</script>
+{% endif %}
+{% endblock %}

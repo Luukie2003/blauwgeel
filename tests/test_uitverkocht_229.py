@@ -214,7 +214,7 @@ def test_nergens_vergeten():
     for bestand in [*PROJECT.glob("*.py"), *PROJECT.glob("routes/**/*.py"), *PROJECT.glob("helpers/*.py")]:
         tekst = bestand.read_text(encoding="utf-8")
         plekken = len(wijzigt.findall(tekst))
-        if plekken and bestand.name not in ("keukenbeheer.py", "importeer_producten.py"):
+        if plekken and bestand.name not in ("keukenbeheer.py", "keuken_opzetten.py", "importeer_producten.py"):
             aangeroepen = len(re.findall(r"(?<!def )werk_uitverkocht_bij\(", tekst))
             assert aangeroepen >= plekken, f"{bestand.name}: {plekken} plekken, {aangeroepen} keer aangeroepen"
 

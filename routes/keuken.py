@@ -1,6 +1,10 @@
+from datetime import datetime
+
 from flask import flash, jsonify, redirect, render_template, request, session, url_for
 
+import backup
 import barcodes
+import keuken_opzetten
 from database import get_db
 from derving import DERVING_REDENEN
 from helpers import bereken_frituurvet_status, inkoop_per_stuk, kleine_afbeelding, now_str
@@ -8,6 +12,7 @@ from keukenbeheer import (
     KEUKEN_MUTATIES,
     boek_keuken_in,
     keuken_barcodes,
+    keuken_in_gebruik,
     keuken_producten,
     keuken_tellingen,
     keuken_verpakkingen,
@@ -19,7 +24,7 @@ from keukenbeheer import (
     zet_keuken_verpakking,
     zet_product_verpakking,
 )
-from routes.logboek import logboek_overslaan
+from routes.logboek import logboek_overslaan, schrijf_logboek
 from routes.producten import render_producten_pagina
 
 
@@ -72,7 +77,60 @@ def register_routes(app):
             frituurvet_interval_dagen=interval,
             frituurvet_status=bereken_frituurvet_status(db),
             vervangingen=vervangingen,
+            # Alleen een beheerder mag opnieuw beginnen; voor een ander hoeft het ook niet geteld te worden.
+            weg=keuken_opzetten.wat_gaat_weg(db) if session.get("gebruiker_rol") == "beheerder" else None,
         )
+
+    @app.route("/keuken/opnieuw-beginnen", methods=["POST"])
+    def keuken_opnieuw_beginnen():
+        """De geschiedenis van de keuken weg, de producten blijven (zie keuken_opzetten.py). Eerst een back-up: lukt die
+        niet, dan gebeurt er niets."""
+        db = get_db()
+        if not keuken_opzetten.wat_gaat_weg(db)["iets"]:
+            logboek_overslaan()
+            flash("Er is geen geschiedenis van de keuken om weg te halen.", "success")
+            return redirect(url_for("keuken_instellingen"))
+        naam = f"voorraad-voor-keuken-{datetime.now().strftime('%Y%m%d-%H%M%S')}.db"
+        try:
+            kopie = backup.maak_backup_met_naam(naam)
+        except Exception as fout:
+            print(f"[keuken] back-up voor het opnieuw beginnen mislukt: {fout}")
+            logboek_overslaan()
+            flash("De back-up vooraf is niet gelukt, dus er is niets weggehaald. Probeer het later opnieuw.", "error")
+            return redirect(url_for("keuken_instellingen"))
+        weg = keuken_opzetten.begin_opnieuw(db)
+        delen = [f"{weg['tellingen']} keukentellingen", f"{weg['boekingen']} boekingen", f"{weg['boodschappen']} boodschappen",
+                 f"{weg['oude_regels']} regels in oude tellingen"]
+        schrijf_logboek(db, "keuken_opnieuw_beginnen", ", ".join(delen) + (f"; back-up: {naam}" if kopie else ""))
+        flash("De geschiedenis van de keuken is weg. De producten staan er nog, met een voorraad van 0."
+              + (f" De stand van vlak hiervoor is bewaard als '{naam}' (Beheer, Back-ups)." if kopie else ""), "success")
+        return redirect(url_for("keuken_voorraad"))
+
+    @app.route("/keuken/opzetten", methods=["GET", "POST"])
+    def keuken_opzetten_pagina():
+        """De keuken opzetten: per product waarin je het koopt, wat dat kost en het minimum; daarna een begintelling."""
+        db = get_db()
+        if request.method == "POST":
+            waarden = {
+                p["id"]: {
+                    "verpakking": request.form.get(f"verpakking_{p['id']}", ""),
+                    "aantal": _getal(request.form.get(f"aantal_{p['id']}")),
+                    "inkoopprijs": _getal(request.form.get(f"inkoop_{p['id']}"), float),
+                    "minimum": _getal(request.form.get(f"minimum_{p['id']}")),
+                }
+                for p in keuken_producten(db)
+            }
+            aantal, fouten = keuken_opzetten.bewaar_opzet(db, waarden, session.get("gebruiker_naam"), session.get("gebruiker_id"))
+            if not aantal:
+                logboek_overslaan()
+            if fouten:
+                flash("Niet bewaard: " + " ".join(fouten), "error")
+            if aantal or not fouten:
+                flash(f"{aantal} {'product' if aantal == 1 else 'producten'} bijgewerkt." if aantal else "Er is niets veranderd.", "success")
+            return redirect(url_for("keuken_opzetten_pagina"))
+        producten = keuken_opzetten.opzet(db)
+        return render_template("keuken_opzetten.html", producten=producten, in_gebruik=keuken_in_gebruik(db),
+                               klaar=sum(1 for p in producten if p["klaar"]))
 
     # ---------- De keuken als eigen module: tellen, inboeken, prijzen (zie keukenbeheer.py) ----------
 

@@ -161,6 +161,10 @@ GEBRUIK_NIET_LOGGEN = {
     "prognose_resultaat",
     "prognose_terugblik_resultaat",
     "prognose_stop_resultaat",
+    "minimumvoorraad_resultaat",
+    "feesten_omzet",
+    "feest_bestellen",
+    "feest_resultaat",
     "agenda_omzet",
     "voorspelling_opwarmen",
     "opslag_meting",
@@ -192,9 +196,10 @@ GEBRUIK_NIET_LOGGEN = {
 KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
     "login", "noodstop_status", "dashboard", "help_pagina", "tips_pagina", "rapporten_overzicht", "zoeken", "zoeken_live",
     "agenda", "bijzonderheden", "eigen_taken_pagina", "account_voorkeuren", "wedstrijden_overzicht",
+    "feesten_overzicht", "feest_nieuw", "feest_detail",
     # Voorraad en producten
     "producten_lijst", "product_detail", "product_bewerken", "product_nieuw", "product_zoeken", "producten_prijzen",
-    "producten_bulk_bewerken", "voorraadoverzicht", "prijslijst_pagina", "boeken", "geschiedenis", "barcodes_overzicht",
+    "producten_bulk_bewerken", "producten_minimumvoorraad", "voorraadoverzicht", "prijslijst_pagina", "boeken", "geschiedenis", "barcodes_overzicht",
     "barcode_zoeken", "levering_inboeken", "tellen", "tellen_lopen", "tellen_lopen_controleren", "tellingen_overzicht",
     "telling_detail", "telling_regels", "verbruiksvoorwerpen_lijst", "gegevenscontrole",
     # Bestellen
@@ -206,7 +211,7 @@ KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
     "kluis_tellen", "kluis_geschiedenis", "kluis_telling_detail", "kluis_mutatie_nieuw",
     # Keuken
     "keuken_voorraad", "keuken_tellen", "keuken_tellen_lopen", "keuken_inboeken", "keuken_muteren", "keuken_prijzen",
-    "keuken_tellingen_overzicht", "keuken_instellingen",
+    "keuken_tellingen_overzicht", "keuken_instellingen", "keuken_opzetten_pagina",
     # Kantine-tv
     "kiosk_hub", "kiosk_tvs_beheer", "kiosk_tvs_status", "kiosk_diashow", "kiosk_dia_miniatuur", "kiosk_sponsoren_leden",
     "kiosk_sponsor_nieuw", "kiosk_sponsor_bewerken", "kiosk_sponsorlogos", "kiosk_prijzen_instellingen", "kiosk_acties",
@@ -254,6 +259,22 @@ BEHEERDER_ENDPOINTS = {
     "eigen_taken_pagina",
     "eigen_taak_nieuw",
     "eigen_taak_verwijderen",
+    # Feesten (2.30.0): dia's, acties, bardienst, taken en bestellen bij elkaar, met de omzet van eerdere feesten.
+    "feesten_overzicht",
+    "feesten_omzet",
+    "feest_nieuw",
+    "feest_detail",
+    "feest_wijzigen",
+    "feest_verwijderen",
+    "feest_bijwerken",
+    "feest_dias",
+    "feest_actie",
+    "feest_bardienst",
+    "feest_taken",
+    "feest_weg",
+    "feest_bestellen",
+    "feest_op_bestellijst",
+    "feest_resultaat",
     # Alle verkoopprijzen in één keer aanpassen.
     "producten_prijzen",
     "prijs_gepland_verwijderen",
@@ -276,6 +297,9 @@ BEHEERDER_ENDPOINTS = {
     # Verkoopprijzen van de keuken (de keuken zelf tellen en inboeken mag iedereen met de keukensectie).
     "keuken_prijzen",
     "api_app_keuken_prijzen",
+    # De keuken opzetten (inkoopprijzen en minimums), of de geschiedenis ervan weghalen en opnieuw beginnen.
+    "keuken_opzetten_pagina",
+    "keuken_opnieuw_beginnen",
     "leverancier_nieuw",
     "leverancier_bewerken",
     "leverancier_verwijderen",
@@ -309,6 +333,7 @@ BEHEERDER_ENDPOINTS = {
     "producten_gearchiveerd",
     "product_terugzetten",
     "producten_minimumvoorraad",
+    "minimumvoorraad_resultaat",
     "producten_besteleenheid",
     "producten_bulk_bewerken",
     "instellingen_pagina",
@@ -388,6 +413,7 @@ SECTIE_ENDPOINTS = {
         # in de sectie Kantine-tv). Wie aan de bar staat, ziet als eerste dat iets op is.
         "api_app_prijzenscherm",
         "api_app_product_uitverkocht",
+        "api_app_uitverkocht",
         # Barcodes aanpassen en de koppelronde (routes/app_api_barcodes.py), net als artikel_bewerken op de site.
         "api_app_artikel",
         "api_app_artikel_verwijderen",
@@ -638,6 +664,7 @@ SECTIE_ENDPOINTS = {
         "kiosk_stand_team_verwijderen",
         "kiosk_stand_team_eigen_wisselen",
         "kiosk_stand_volgorde_opslaan",
+        "kiosk_stand_plakken",
         "kiosk_club_logo_opslaan",
         "kiosk_stand_poule_nieuw",
         "kiosk_stand_poule_verwijderen",

@@ -23,11 +23,12 @@ def register_routes(app):
         db = get_db()
         acties = db.execute(
             """SELECT ka.*, p.naam AS product_naam, p.afbeelding AS product_afbeelding,
-                      p.verkoopprijs AS product_verkoopprijs
+                      p.verkoopprijs AS product_verkoopprijs, e.naam AS feest
                FROM kiosk_acties ka JOIN producten p ON p.id = ka.product_id
+               LEFT JOIN evenementen e ON e.id = ka.evenement_id
                ORDER BY ka.id"""
         ).fetchall()
-        return render_template("kiosk_acties.html", acties=acties)
+        return render_template("kiosk_acties.html", acties=acties, nu=now_str())
 
     @app.route("/api/tablet/acties")
     def api_tablet_acties():

@@ -31,9 +31,14 @@
                         {% endif %}
                     </td>
                     <td>{{ a.product_naam }} <span class="tekst-zacht">&euro; {{ komma(a.product_verkoopprijs) }}</span></td>
-                    <td>{{ a.tekst or '—' }}</td>
+                    <td>{{ a.tekst or '—' }}
+                        {% if a.feest %}<div class="tekst-zacht">Alleen tijdens {% if huidige_gebruiker_rol == 'beheerder' %}<a href="{{ url_for('feest_detail', evenement_id=a.evenement_id) }}#acties">{{ a.feest }}</a>{% else %}{{ a.feest }}{% endif %}, {{ a.vanaf|dag_lang }} vanaf {{ a.vanaf[11:] }}</div>{% endif %}</td>
                     <td>
-                        {% if a.actief %}
+                        {% if a.tot and a.tot <= nu %}
+                        <span class="badge badge-neutraal">Voorbij</span>
+                        {% elif a.actief and a.vanaf and a.vanaf > nu %}
+                        <span class="badge badge-neutraal">Staat klaar</span>
+                        {% elif a.actief %}
                         <span class="badge badge-ok">Aan</span>
                         {% else %}
                         <span class="badge badge-neutraal">Uit</span>

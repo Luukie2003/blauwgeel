@@ -904,6 +904,20 @@ def register_routes(app):
             melding = f"{product['naam']} is weer te koop op de tv."
         return jsonify({**_prijzenscherm(db), "melding": melding, "uitverkocht_op_scherm": uitverkocht})
 
+    @app.route("/api/app/uitverkocht", methods=["POST"])
+    def api_app_uitverkocht():
+        """{producten: {id: true/false}}: een of meer producten tegelijk op uitverkocht (of weer te koop). Sinds de app 3.3.0:
+        die laat een tik meteen zien en stuurt wat er is aangetikt op de achtergrond, in één verzoek (zie Uitverkocht.kt)."""
+        keuzes = _data().get("producten")
+        if not isinstance(keuzes, dict):
+            return _fout("Kies welke producten uitverkocht zijn.")
+        db = get_db()
+        for product_id, uitverkocht in keuzes.items():
+            if str(product_id).isdecimal():
+                db.execute("UPDATE producten SET kiosk_uitverkocht = ? WHERE id = ?", (1 if uitverkocht else 0, int(product_id)))
+        db.commit()
+        return jsonify(_prijzenscherm(db))
+
     # ------------------------------------------------------------ timer op de tv's
 
     def _timers(db):

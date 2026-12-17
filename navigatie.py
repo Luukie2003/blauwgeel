@@ -44,6 +44,13 @@ NAV_ITEMS = [
         "label": "Agenda",
     },
     {
+        # Een feest in één keer klaarzetten, en achteraf hoe het ging (2.30.0, zie feesten.py).
+        "groep": "Start",
+        "endpoints": ["feesten_overzicht", "feest_nieuw", "feest_detail"],
+        "url_endpoint": "feesten_overzicht",
+        "label": "Feesten",
+    },
+    {
         "groep": "Start",
         "endpoints": ["bijzonderheden"],
         "url_endpoint": "bijzonderheden",
@@ -177,6 +184,12 @@ NAV_ITEMS = [
     },
     {
         "groep": "Producten",
+        "endpoints": ["producten_minimumvoorraad"],
+        "url_endpoint": "producten_minimumvoorraad",
+        "label": "Minimumvoorraad",
+    },
+    {
+        "groep": "Producten",
         "endpoints": ["gegevenscontrole"],
         "url_endpoint": "gegevenscontrole",
         "label": "Gegevenscontrole",
@@ -244,7 +257,7 @@ NAV_ITEMS = [
     },
     {
         "groep": "Keuken",
-        "endpoints": ["keuken_voorraad"],
+        "endpoints": ["keuken_voorraad", "keuken_opzetten_pagina"],
         "url_endpoint": "keuken_voorraad",
         "label": "Producten",
     },
@@ -305,6 +318,7 @@ NAV_ITEMS = [
         "groep": "Kantine-tv",
         "endpoints": [
             "kiosk_diashow",
+            "kiosk_stand_plakken",
             "kiosk_scherm_instellingen",
             "kiosk_sjabloon_nieuw",
             "kiosk_sjabloon_bewerken",
@@ -585,6 +599,7 @@ NAV_ITEM_ALLEEN_BEHEERDER = {
     "derving_rapport",
     "niet_lopers_rapport",
     "eigen_taken_pagina",
+    "feesten_overzicht",
     "producten_prijzen",
     "bardienstrapport",
     # De kluis is gevoeliger dan de kassalade (minder mutaties, groter bedrag).

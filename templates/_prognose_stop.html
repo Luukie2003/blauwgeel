@@ -53,7 +53,7 @@
 <section class="cs-paneel">
     <div class="cs-paneel-kop"><h2>Bestellen voor de herstart</h2><span class="cs-aantal">{{ plan.herstart|length }}</span></div>
     {% if plan.herstart %}
-    <p class="cs-paneel-tekst cs-zacht">Voor de eerste twee weken open en het minimum, met wat er dan nog ligt. {{ momenten(plan.bestel_herstart) }}</p>
+    <p class="cs-paneel-tekst cs-zacht">Voor de eerste twee weken open en het minimum, met wat er dan nog ligt. {{ momenten(plan.bestel_herstart) }}{% if huidige_gebruiker_rol == 'beheerder' %} Kijk vooraf of de <a href="{{ url_for('producten_minimumvoorraad') }}">minimums</a> nog kloppen: een te hoog minimum bestel je hier mee.{% endif %}</p>
     <div class="tabel-wrap"><table>
         <thead><tr><th>Product</th><th class="cs-getal">Blijft liggen</th><th class="cs-getal cs-verberg-smal">Verwacht na de stop</th><th class="cs-getal cs-verberg-smal">Minimum</th><th class="cs-getal">Bestellen</th></tr></thead>
         <tbody>{% for p in plan.herstart %}<tr><td>{{ p.naam }}</td><td class="cs-getal">{{ p.over }}</td><td class="cs-getal cs-verberg-smal">{{ p.na }}</td><td class="cs-getal cs-verberg-smal">{{ p.minimum }}</td><td class="cs-getal cs-nowrap"><strong>{{ p.herstart }}</strong> {{ p.colli }}</td></tr>{% endfor %}</tbody>

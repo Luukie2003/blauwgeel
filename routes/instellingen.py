@@ -10,7 +10,7 @@ import backup as backup_module
 from database import get_db
 
 BACKUP_BESTANDSNAAM = re.compile(
-    r"^voorraad-(\d{4}-\d{2}-\d{2}|voor-herstel-\d{8}-\d{6})\.db$"
+    r"^voorraad-(\d{4}-\d{2}-\d{2}|voor-(?:herstel|keuken)-\d{8}-\d{6})\.db$"
 )
 
 

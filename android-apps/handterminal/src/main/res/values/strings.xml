@@ -948,6 +948,9 @@
     <string name="uitverkocht_leeg">Er staan nog geen producten op het prijzenscherm. Dat stel je op de site in, bij Kantine-tv.</string>
     <string name="tik_weer_te_koop">Tik om het weer te koop te zetten</string>
     <string name="uitverkocht_kort">Uitverkocht</string>
+    <string name="uitverkocht_onderweg">Gaat naar de tv…</string>
+    <string name="uitverkocht_wacht">Nog niet op de tv: geen verbinding. De app probeert het vanzelf opnieuw.</string>
+    <string name="letop_uitverkocht_wacht">Uitverkocht staat nog niet op de tv</string>
     <string name="te_koop">Te koop</string>
     <string name="uitverkocht_op_tv">Op de tv: uitverkocht</string>
     <string name="te_koop_op_tv">Op de tv: te koop</string>

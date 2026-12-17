@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{# De pagina van één feest (2.30.0, feesten.py): hoe elk onderdeel ervoor staat, en alles om het klaar te zetten. Bestellen en
+   "Zo ging het" rekenen met het voorspelmodel en komen na het laden. #}
+{% block titel %}{{ feest.naam }}{% endblock %}
+{% block venster_titel %}
+{% from '_iconen.html' import icoon %}
+<a href="{{ url_for('feesten_overzicht') }}" class="cs-terug">{{ icoon('terug') }} Feesten</a>
+<div class="cs-titel">
+    <h1>{{ self.titel() }}</h1>
+    <span class="cs-titel-tekst">{{ feest.datum|dag_lang }}{% if feest.begin_tijd %}, {{ feest.begin_tijd }}{% if feest.eind_tijd %} tot {{ feest.eind_tijd }}{% endif %} uur{% endif %}</span>
+    <div class="cs-rechts">
+        {% if geweest %}<a href="{{ url_for('feest_nieuw', van=feest.id) }}" class="btn btn-geel">Nog een keer</a>{% endif %}
+        <a href="#wijzigen" class="btn btn-rand">Wijzigen</a>
+    </div>
+</div>
+{% endblock %}
+{% block inhoud %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro weg(soort, nummer, vraag) %}
+<form method="post" action="{{ url_for('feest_weg', evenement_id=feest.id) }}" class="fe-weg" data-vraag="{{ vraag }}" onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag);">
+    {{ token() }}<input type="hidden" name="soort" value="{{ soort }}"><input type="hidden" name="nummer" value="{{ nummer }}">
+    <button type="submit" class="cs-tekstknop">Weghalen</button></form>
+{% endmacro %}
+{% macro nodig(onderdeel, aan) %}
+<form method="post" action="{{ url_for('feest_bijwerken', evenement_id=feest.id) }}" class="fe-weg">
+    {{ token() }}<input type="hidden" name="onderdeel" value="{{ onderdeel }}"><input type="hidden" name="nodig" value="{{ 1 if aan else 0 }}">
+    <button type="submit" class="cs-tekstknop">{{ 'Toch wel nodig' if aan else 'Niet nodig' }}</button></form>
+{% endmacro %}
+{% macro overgeslagen(onderdeel, naam) %}
+<section class="cs-paneel" id="{{ onderdeel }}">
+    <div class="cs-paneel-kop" style="border-bottom:0"><h2>{{ naam }}</h2><span class="cs-aantal">niet nodig voor dit feest</span><div class="cs-rechts">{{ nodig(onderdeel, true) }}</div></div>
+</section>
+{% endmacro %}
+{% macro dag_tijd(moment) %}{{ moment.strftime('%Y-%m-%d')|dag_maand }} {{ moment.strftime('%H:%M') }}{% endmacro %}
+
+{% if not geweest %}
+<div class="cs-scorebord fe-bord">
+    <div><strong>{{ dagen if dagen else 'Nu' }}</strong><span>{{ 'vandaag is het zover' if dagen == 0 else 'dag te gaan' if dagen == 1 else 'dagen te gaan' }}</span></div>
+    {% for o in onderdelen %}
+    <a href="#{{ o.sleutel }}" class="cs-scorebord-vak fe-{{ o.stand }}"><strong>{{ o.groot }}</strong><span class="fe-stip fe-{{ o.stand }}">{{ o.tekst }}</span></a>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if voorbeeld and voorbeeld.notitie and not geweest %}
+<div class="cs-melding info">
+    <div class="cs-melding-tekst"><strong>Genoteerd na {{ voorbeeld.naam }}</strong><p class="fe-citaat">{{ voorbeeld.notitie }}</p></div>
+</div>
+{% endif %}
+{% if not geweest and not voorbeeld and eerder and not map and not taken and not acties %}
+<div class="cs-melding info">
+    <div class="cs-melding-tekst"><strong>Al eens zoiets gedaan?</strong><p>Neem de dia's, de acties en de taken van een eerder feest in één keer over.</p></div>
+    <div class="cs-rechts"><a href="{{ url_for('feest_nieuw', voor=feest.id, van=eerder[0].id) }}" class="btn btn-rand">Overnemen</a></div>
+</div>
+{% endif %}
+
+{% if geweest or dagen == 0 %}
+<div id="resultaat" data-lazy-bron="{{ url_for('feest_resultaat', evenement_id=feest.id) }}"
+     data-lazy-fout="Het resultaat kon niet worden berekend. Ververs de pagina om het opnieuw te proberen.">
+    <div class="cs-paneel"><p class="cs-leeg" data-lazy-status>Wat er verkocht is, wordt berekend&hellip;</p></div>
+</div>
+<section class="cs-paneel" id="notitie">
+    <div class="cs-paneel-kop"><h2>Voor de volgende keer</h2></div>
+    <form method="post" action="{{ url_for('feest_bijwerken', evenement_id=feest.id) }}">
+        {{ token() }}
+        <div class="cs-paneel-tekst"><textarea name="notitie" class="fe-notitie" maxlength="2000" aria-label="Notitie voor de volgende keer" placeholder="Wat ging er goed, wat was te weinig of te veel?">{{ feest.notitie or '' }}</textarea></div>
+        <div class="cs-paneel-voet"><button type="submit" class="btn btn-rand">Notitie opslaan</button><span class="cs-zacht">Deze staat bovenaan als je dit feest nog een keer klaarzet.</span></div>
+    </form>
+</section>
+{% endif %}
+
+<div class="cs-raster gelijk">
+<div class="cs-kolom">
+    {% if 'dias' in niet_nodig %}{{ overgeslagen('dias', "Dia's") }}{% else %}
+    <section class="cs-paneel" id="dias">
+        <div class="cs-paneel-kop"><h2>Dia's</h2>{% if dias %}<span class="cs-aantal">{{ dias|length }}</span>{% endif %}
+            <div class="cs-rechts">{% if map and not geweest %}<a href="{{ url_for('kiosk_sponsor_nieuw', map=map.id) }}" class="btn btn-rand btn-klein">Nieuwe dia</a>{% elif not geweest %}{{ nodig('dias', false) }}{% endif %}</div></div>
+        {% if map %}
+        <p class="cs-paneel-tekst cs-zacht">{% if map_status == 'uit' %}<strong class="cs-rood">De map staat uit.</strong> Zet hem aan bij <a href="{{ url_for('kiosk_sponsoren_leden') }}#mappen">Dia's</a>.{% elif map.vanaf or map.tot %}Op de tv van {{ map.vanaf[:10]|dag_maand if map.vanaf else '' }} {{ map.vanaf[11:] if map.vanaf else 'nu' }} tot {{ map.tot[:10]|dag_maand if map.tot else '' }} {{ map.tot[11:] if map.tot else 'je hem uitzet' }}.{% else %}Deze map heeft geen begin en einde: de dia's draaien nu al.{% endif %}
+            Map: <a href="{{ url_for('kiosk_sponsoren_leden') }}#groep-{{ map.id }}">{{ map.naam }}</a>.</p>
+        {% if dias %}
+        <div class="tabel-wrap"><table>
+            <tbody>{% for r in dias %}{% set d = r.dia %}
+                <tr class="{{ 'fe-uit' if not d.actief }}"><td class="fe-klok">{% if d.moment %}{{ d.moment[11:16] }}{% else %}<span class="cs-zacht">steeds</span>{% endif %}</td>
+                    <td>{{ d.titel or '(zonder titel)' }}{% if not d.actief %} <span class="cs-zacht">uit</span>{% endif %}
+                        {% if r.let_op %}<div class="cs-zacht">Kijk na: er staat {{ r.let_op }} in de tekst</div>{% endif %}</td>
+                    <td class="fe-knoppen"><a href="{{ url_for('kiosk_moment_voorbeeld', dia_id=d.id) }}" target="_blank" rel="noopener">Bekijk</a> &nbsp; <a href="{{ url_for('kiosk_sponsor_bewerken', sponsor_id=d.id) }}">Bewerken</a></td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+        {% endif %}
+        {% if not geweest and not dias %}
+        {% if not map %}<p class="cs-paneel-tekst cs-zacht">De dia's van een feest staan in een eigen map, die alleen tijdens het feest draait.</p>{% endif %}
+        <form method="post" action="{{ url_for('feest_dias', evenement_id=feest.id) }}" class="fe-toevoegen">
+            {{ token() }}
+            <div class="veld"><label for="dia-keuze">{{ "Deze map is nog leeg. Dia's overnemen van" if map else "Waar komen de dia's vandaan?" }}</label>
+                <select id="dia-keuze" name="keuze">
+                    {% if not map %}<option value="leeg">Een nieuwe map, ik maak ze zelf</option>{% endif %}
+                    {% if mappen_vrij %}<optgroup label="Staat al klaar voor die dag">{% for u in mappen_vrij %}<option value="map:{{ u.map.id }}">{{ u.map.naam }} ({{ u.dias }})</option>{% endfor %}</optgroup>{% endif %}
+                    {% if mappen_kopie %}<optgroup label="Overnemen van">{% for u in mappen_kopie %}<option value="kopie:{{ u.map.id }}">{{ u.map.naam }} ({{ u.dias }} dia{{ "'s" if u.dias != 1 }})</option>{% endfor %}</optgroup>{% endif %}
+                </select></div>
+            <button type="submit" class="btn btn-rand">Kiezen</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="cs-paneel" id="acties">
+        <div class="cs-paneel-kop"><h2>Acties op het prijzenscherm</h2>{% if acties %}<span class="cs-aantal">{{ acties|length }}</span>{% endif %}</div>
+        {% if acties %}
+        <div class="tabel-wrap"><table>
+            <tbody>{% for a in acties %}
+                <tr class="{{ 'fe-uit' if not a.actief }}"><td>{{ a.product_naam }} <span class="cs-zacht cs-nowrap">{{ euros(a.verkoopprijs) }}</span>{% if a.tekst %}<div>{{ a.tekst }}</div>{% endif %}
+                    {% if not a.actief %}<div class="cs-zacht">Staat uit</div>{% elif not a.product_actief %}<div class="cs-rood">Dit product staat op inactief</div>{% endif %}</td>
+                    <td class="fe-knoppen">{% if not geweest %}{{ weg('actie', a.id, "De actie met " ~ a.product_naam ~ " weghalen?") }}{% endif %}</td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% elif geweest %}<p class="cs-leeg">Er waren geen acties.</p>{% endif %}
+        {% if not geweest %}
+        <form method="post" action="{{ url_for('feest_actie', evenement_id=feest.id) }}" class="fe-toevoegen">
+            {{ token() }}
+            <p class="cs-zacht">Een actie komt af en toe groot over het prijzenscherm, alleen van {{ dag_tijd(venster[0]) }} tot {{ dag_tijd(venster[1]) }}.</p>
+            <div class="veld"><label for="actie-product">Product</label>
+                <select id="actie-product" name="product_id" required><option value="">Kies een product</option>
+                    {% for groep in actie_producten|groupby('categorie') %}<optgroup label="{{ groep.grouper }}">{% for p in groep.list %}<option value="{{ p.id }}">{{ p.naam }}</option>{% endfor %}</optgroup>{% endfor %}
+                </select></div>
+            <div class="veld"><label for="actie-tekst">Tekst</label><input type="text" id="actie-tekst" name="tekst" maxlength="120" placeholder="Bijvoorbeeld: 4 shotjes voor € 8,-"></div>
+            <button type="submit" class="btn btn-rand">Toevoegen</button>
+        </form>
+        {% endif %}
+    </section>
+</div>
+
+<div class="cs-kolom">
+    {% if 'bardienst' in niet_nodig %}{{ overgeslagen('bardienst', 'Bardienst') }}{% else %}
+    <section class="cs-paneel" id="bardienst">
+        <div class="cs-paneel-kop"><h2>Bardienst</h2>{% if bardiensten %}<span class="cs-aantal">{{ bardiensten|length }}</span>{% endif %}
+            <div class="cs-rechts">{% if not bardiensten and not geweest %}{{ nodig('bardienst', false) }}{% endif %}</div></div>
+        {% if bardiensten %}
+        <div class="tabel-wrap"><table>
+            <tbody>{% for b in bardiensten %}
+                <tr><td class="fe-klok">{{ b.start_tijd }}&ndash;{{ b.eind_tijd }}</td><td>{{ b.namen }}</td>
+                    <td class="fe-knoppen">{% if not geweest %}<a href="{{ url_for('kiosk_bardienst_bewerken', bardienst_id=b.id) }}">Bewerken</a> &nbsp; {{ weg('dienst', b.id, "De bardienst van " ~ b.namen ~ " weghalen?") }}{% endif %}</td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% elif geweest %}<p class="cs-leeg">Er stond geen bardienst op de planning.</p>{% endif %}
+        {% if not geweest %}
+        <form method="post" action="{{ url_for('feest_bardienst', evenement_id=feest.id) }}" class="fe-toevoegen">
+            {{ token() }}
+            <p class="cs-zacht">{% if diensten_voorstel %}De tijden van {{ voorbeeld.naam }} staan er al. Vul in wie het doet; een regel zonder namen telt niet mee.{% else %}Staat tijdens de dienst op het prijzenscherm. Een dienst mag na middernacht eindigen.{% endif %}</p>
+            <div class="fe-regels">
+                {# Onder het voorstel een lege regel; zonder voorstel begint die waar de laatste dienst ophoudt. #}
+                {% set vanaf = bardiensten[-1].eind_tijd if bardiensten else feest.begin_tijd %}
+                {% set rest = not diensten_voorstel and vanaf != feest.eind_tijd %}
+                {% for d in diensten_voorstel + [{'start': vanaf or '' if rest else '', 'eind': feest.eind_tijd or '' if rest else '', 'wie': ''}] %}
+                <div class="fe-dienst"><input type="time" name="start" value="{{ d.start }}" aria-label="Begin van dienst {{ loop.index }}"><input type="time" name="eind" value="{{ d.eind }}" aria-label="Einde van dienst {{ loop.index }}"><input type="text" name="namen" maxlength="120" aria-label="Wie heeft dienst {{ loop.index }}" placeholder="{{ 'Vorige keer: ' ~ d.wie if d.wie else 'Wie' }}"></div>
+                {% endfor %}
+            </div>
+            <button type="submit" class="btn btn-rand">Toevoegen</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if 'taken' in niet_nodig %}{{ overgeslagen('taken', 'Taken') }}{% else %}
+    <section class="cs-paneel" id="taken">
+        <div class="cs-paneel-kop"><h2>Taken</h2>{% if taken %}<span class="cs-aantal">{{ taken|selectattr('afgerond_op')|list|length }} van {{ taken|length }} klaar</span>{% endif %}
+            <div class="cs-rechts">{% if not taken and not geweest %}{{ nodig('taken', false) }}{% endif %}</div></div>
+        {% if taken %}
+        <div class="tabel-wrap"><table>
+            <tbody>{% for t in taken %}
+                <tr class="{{ 'fe-uit' if t.afgerond_op }}"><td>{{ t.titel }}<div class="cs-zacht">{{ t.mensen|map(attribute='naam')|join(', ') or 'niemand meer' }}</div></td>
+                    <td class="cs-nowrap">{% if t.afgerond_op %}<span class="badge badge-ok">klaar</span>{% elif t.te_laat %}<span class="badge badge-laag">te laat, {{ t.deadline|dag_maand }}</span>{% elif t.deadline %}<span class="cs-zacht">uiterlijk {{ t.deadline|dag_maand }}</span>{% endif %}</td>
+                    <td class="fe-knoppen">{% if not t.afgerond_op %}{{ weg('taak', t.id, "De taak '" ~ t.titel ~ "' weghalen?") }}{% endif %}</td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+        {% elif geweest %}<p class="cs-leeg">Er waren geen taken.</p>{% endif %}
+        {% if not geweest %}
+        {% macro wie(nummer) %}<select name="wie_{{ nummer }}" aria-label="Wie doet het">{% for m in mensen %}<option value="{{ m.id }}" {{ 'selected' if m.id == session.gebruiker_id }}>{{ m.naam }}</option>{% endfor %}</select>{% endmacro %}
+        <form method="post" action="{{ url_for('feest_taken', evenement_id=feest.id) }}" class="fe-toevoegen" id="taken-formulier">
+            {{ token() }}
+            <div class="fe-regels">
+                {% for v in taken_voorstel %}
+                <div class="fe-taak"><label class="cs-vink"><input type="checkbox" name="kies" value="{{ loop.index0 }}"> {{ v.titel }}</label><input type="hidden" name="titel_{{ loop.index0 }}" value="{{ v.titel }}">
+                    <input type="date" name="datum_{{ loop.index0 }}" value="{{ v.deadline.isoformat() }}" min="{{ vandaag }}" aria-label="Uiterlijk">{{ wie(loop.index0) }}</div>
+                {% endfor %}
+                <div class="fe-taak"><input type="text" name="titel_eigen" maxlength="120" placeholder="Zelf een taak toevoegen" aria-label="Eigen taak">
+                    <input type="date" name="datum_eigen" min="{{ vandaag }}" max="{{ '' }}" aria-label="Uiterlijk">{{ wie('eigen') }}</div>
+            </div>
+            <button type="submit" class="btn btn-rand">Taken klaarzetten</button>
+            {% if taken_voorstel|length > 1 %}<button type="button" class="cs-tekstknop" id="taken-alles">Alles aanvinken</button>{% endif %}
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
+</div>
+
+{% if not geweest %}
+{% if 'bestellen' in niet_nodig %}{{ overgeslagen('bestellen', 'Bestellen') }}{% else %}
+<section class="cs-paneel" id="bestellen">
+    <div class="cs-paneel-kop"><h2>Bestellen</h2>{% if feest.besteld_op %}<span class="cs-aantal">op de bestellijst gezet op {{ feest.besteld_op[:10]|dag_maand }}</span>{% endif %}
+        <div class="cs-rechts">{% if feest.besteld_op %}<a href="{{ url_for('bestellijst') }}" class="btn btn-rand btn-klein">Naar de bestellijst</a>{% else %}{{ nodig('bestellen', false) }}{% endif %}</div></div>
+    <form method="post" action="{{ url_for('feest_bijwerken', evenement_id=feest.id) }}" class="fe-toevoegen" style="border-top:0" id="bestellen-keuzes">
+        {{ token() }}
+        <div class="veld"><label for="voorbeeld">Rekent met de verkoop van</label>
+            <select id="voorbeeld" name="voorbeeld" onchange="this.form.submit()">
+                <option value="">Geen eerder feest, alleen de prognose</option>
+                {% for f in eerder %}<option value="{{ f.id }}" {{ 'selected' if voorbeeld and voorbeeld.id == f.id }}>{{ f.naam }}, {{ f.datum|dag_lang }}</option>{% endfor %}
+            </select></div>
+        <div class="veld"><label for="drukte">Hoe druk wordt het{{ ' vergeleken met toen' if voorbeeld }}?</label>
+            <select id="drukte" name="drukte" onchange="this.form.submit()">{% for waarde, label in drukte.items() %}<option value="{{ waarde }}" {{ 'selected' if feest.drukte == waarde }}>{{ label if voorbeeld or waarde != 100 else 'Zoals verwacht' }}{{ ' (' ~ ('+' if waarde > 100 else '−') ~ ((waarde - 100)|abs) ~ '%)' if waarde != 100 }}</option>{% endfor %}</select></div>
+        <noscript><button type="submit" class="btn btn-rand">Opnieuw rekenen</button></noscript>
+    </form>
+</section>
+<div data-lazy-bron="{{ url_for('feest_bestellen', evenement_id=feest.id) }}"
+     data-lazy-fout="De bestelling kon niet worden berekend. Ververs de pagina om het opnieuw te proberen.">
+    <div class="cs-paneel"><p class="cs-leeg" data-lazy-status>Wat er nodig is, wordt berekend&hellip;</p></div>
+</div>
+{% endif %}
+{% endif %}
+
+<details class="cs-paneel fe-uitklap" id="wijzigen">
+    <summary class="cs-paneel-kop"><h2>Wijzigen of weghalen</h2></summary>
+    <form method="post" action="{{ url_for('feest_wijzigen', evenement_id=feest.id) }}">
+        {{ token() }}
+        <div class="cs-velden">
+            <div class="veld cs-heel"><label for="naam">Naam</label><input type="text" id="naam" name="naam" maxlength="80" required value="{{ feest.naam }}"></div>
+            <div class="veld"><label for="datum">Dag</label><input type="date" id="datum" name="datum" required value="{{ feest.datum }}"></div>
+            <div class="veld"><label for="begin">Begint om</label><input type="time" id="begin" name="begin" value="{{ feest.begin_tijd or '' }}"></div>
+            <div class="veld"><label for="einde">Tot</label><input type="time" id="einde" name="einde" value="{{ feest.eind_tijd or '' }}"></div>
+            <label class="cs-vink cs-heel" style="margin-bottom:0.9rem"><input type="checkbox" name="schuif_mee" value="1" checked> Dia's, acties en open taken schuiven mee</label>
+        </div>
+        <div class="cs-paneel-voet"><button type="submit" class="btn btn-geel">Opslaan</button></div>
+    </form>
+    <form method="post" action="{{ url_for('feest_verwijderen', evenement_id=feest.id) }}" class="cs-paneel-voet"
+          data-vraag="{{ feest.naam }} weghalen? De acties en de open taken gaan ook weg, en het telt niet meer mee in de prognose. De dia's blijven bewaard." onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag);">
+        {{ token() }}<button type="submit" class="btn btn-gevaar">Feest weghalen</button>
+        <span class="cs-zacht">De dia's blijven bewaard, in een map die uit staat.</span>
+    </form>
+</details>
+<script>
+// "Wijzigen" bovenaan opent het blok onderaan; bij Bestellen telt de balk mee met wat je invult.
+(function () {
+    const wijzigen = document.getElementById("wijzigen");
+    function open() { if (location.hash === "#wijzigen") { wijzigen.open = true; wijzigen.scrollIntoView(); } }
+    window.addEventListener("hashchange", open);
+    document.addEventListener("lazy-klaar", open);  // het bestelplan erboven maakt de pagina langer
+    open();
+    const alles = document.getElementById("taken-alles");
+    if (alles) alles.addEventListener("click", function () {
+        document.querySelectorAll('#taken-formulier input[name="kies"]').forEach(function (v) { v.checked = true; });
+    });
+    function tel() {
+        const balk = document.getElementById("fe-balk");
+        if (!balk) return;
+        let aantal = 0, kosten = 0;
+        document.querySelectorAll("#fe-bestelling input[data-prijs]").forEach(function (veld) {
+            const colli = parseInt(veld.value, 10) || 0;
+            if (colli > 0) aantal += 1;
+            kosten += colli * parseFloat(veld.dataset.prijs);
+        });
+        document.getElementById("fe-aantal").textContent = aantal;
+        document.getElementById("fe-woord").textContent = aantal === 1 ? "product" : "producten";
+        document.getElementById("fe-kosten").textContent = Math.round(kosten).toLocaleString("nl-NL");
+    }
+    document.addEventListener("input", function (e) { if (e.target.matches("#fe-bestelling input")) tel(); });
+    document.addEventListener("lazy-klaar", tel);
+})();
+</script>
+{% endblock %}

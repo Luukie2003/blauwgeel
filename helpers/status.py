@@ -235,17 +235,32 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
                     detail += f", voor de herstart op {datum_lang(fasen['periode']['eerste_open'])}"
             taken.append(_taak(f"Vandaag bestellen bij {lev['naam']}", detail,
                                "prognose_stop" if fase == sluitperiode.VOOR else "bestellijst", urgent=True))
-        # Evenementen in de komende 7 dagen (zie Prognose > Evenementen).
+        # Evenementen in de komende 7 dagen (zie Prognose > Evenementen), en voor een beheerder twee weken vooruit wat er
+        # nog moet gebeuren voor een feest dat bij Start > Feesten is klaargezet (2.30.0).
+        import feesten
+
         vandaag = vandaag_amsterdam()
         for e in db.execute(
-            """SELECT datum, naam, COALESCE(soort, 'druk') AS soort, groep FROM evenementen
-               WHERE datum >= ? AND datum <= ? ORDER BY datum, id LIMIT 5""",
-            (vandaag.isoformat(), (vandaag + timedelta(days=7)).isoformat()),
+            "SELECT * FROM evenementen WHERE datum >= ? AND datum <= ? ORDER BY datum, id LIMIT 5",
+            (vandaag.isoformat(), (vandaag + timedelta(days=feesten.BESTEL_DAGEN)).isoformat()),
         ).fetchall():
             dag = date.fromisoformat(e["datum"])
             wanneer = "vandaag" if dag == vandaag else "morgen" if dag == vandaag + timedelta(days=1) else (
                 f"{_WEEKDAGEN[dag.weekday()]} {dag.day}-{dag.month}"
             )
+            if rol == "beheerder" and e["soort"] != "rustig":
+                klaargezet = feesten.is_klaargezet(db, e)
+                open_ = feesten.nog_te_doen(db, e) if klaargezet else None
+                if open_ or (dag - vandaag).days <= 7:
+                    taken.append(_taak(
+                        f"{e['naam']} {wanneer}",
+                        f"Nog te doen: {open_}" if open_ else "Alles staat klaar" if klaargezet
+                        else "Zet de dia's, de bardienst en de bestelling klaar",
+                        "feest_detail", urgent=bool(open_) and (dag - vandaag).days <= 2, evenement_id=e["id"],
+                    ))
+                continue
+            if (dag - vandaag).days > 7:
+                continue
             taken.append(
                 _taak(
                     f"{e['naam']} {wanneer}",

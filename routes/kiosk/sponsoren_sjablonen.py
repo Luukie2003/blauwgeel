@@ -167,6 +167,13 @@ def _moment_context(db, sponsor):
     }
 
 
+def _ruim_video_op(db, video, dia_id):
+    """Verwijdert een video die deze dia niet meer gebruikt, behalve als een andere dia hem ook heeft: een feest dat je nog
+    een keer klaarzet, neemt de dia's met dezelfde bestanden over (feesten.kopieer_dias)."""
+    if video and not db.execute("SELECT 1 FROM kiosk_sponsoren WHERE video = ? AND id != ?", (video, dia_id)).fetchone():
+        verwijder_video(video)
+
+
 def _datum_of_none(tekst):
     """'2026-12-01' -> '2026-12-01'; een lege of ongeldige datum -> None (dan geldt er geen grens)."""
     try:
@@ -459,10 +466,10 @@ def register_routes(app):
                     request.files.get("video"), verkleinen=bool(request.form.get("video_verkleinen")), meldingen=video_meldingen
                 )
                 if nieuwe_video:
-                    verwijder_video(video)
+                    _ruim_video_op(db, video, sponsor_id)
                     video, video_duur = nieuwe_video, nieuwe_duur
                 elif request.form.get("video_verwijderen"):
-                    verwijder_video(video)
+                    _ruim_video_op(db, video, sponsor_id)
                     video = video_duur = None
 
             db.execute(
@@ -540,7 +547,7 @@ def register_routes(app):
         db.execute("DELETE FROM kiosk_sponsoren WHERE id = ?", (sponsor_id,))
         db.commit()
         if rij:
-            verwijder_video(rij["video"])  # zonder dia is het bestand alleen nog schijfruimte
+            _ruim_video_op(db, rij["video"], sponsor_id)  # zonder dia is het bestand alleen nog schijfruimte
         flash("Dia verwijderd.", "success")
         return redirect(url_for("kiosk_sponsoren_leden") + "#dias-tabel")
 

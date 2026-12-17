@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{# Start > Feesten (2.30.0, feesten.py): wat eraan komt en hoe ver het is, en wat geweest is met de omzet van die dag. #}
+{% block titel %}Feesten{% endblock %}
+{% block venster_titel %}
+{% from '_iconen.html' import icoon %}
+<div class="cs-titel">
+    <h1>{{ self.titel() }}</h1>
+    <span class="cs-titel-tekst">Dia's, bardienst, taken en bestellen bij elkaar</span>
+    <div class="cs-rechts"><a href="{{ url_for('feest_nieuw') }}" class="btn btn-geel">{{ icoon('plus') }}Nieuw feest</a></div>
+</div>
+{% endblock %}
+{% block inhoud %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>Komt eraan</h2>{% if komend %}<span class="cs-aantal">{{ komend|length }}</span>{% endif %}</div>
+    {% if komend %}
+    <ul class="fe-lijst">
+        {% for k in komend %}
+        <li><a class="fe-rij" href="{{ url_for('feest_detail', evenement_id=k.feest.id) }}">
+            <span class="fe-dag"><b>{{ k.datum.day }}</b><small>{{ (k.feest.datum|dag_maand).split(' ')[1] }}</small></span>
+            <span class="fe-wat"><strong>{{ k.feest.naam }}</strong>
+                <small>{{ (k.feest.datum|dag_lang).split(' ')[0] }}{% if k.feest.begin_tijd %} {{ k.feest.begin_tijd }}{% if k.feest.eind_tijd %} tot {{ k.feest.eind_tijd }}{% endif %}{% endif %},
+                    {{ 'vandaag' if k.dagen == 0 else 'morgen' if k.dagen == 1 else 'nog ' ~ k.dagen ~ ' dagen' }}</small></span>
+            <span class="fe-standen">{% for o in k.onderdelen %}<span class="fe-stip fe-{{ o.stand }}">{{ o.naam }}: {{ o.kort }}</span>{% endfor %}</span>
+        </a></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="cs-leeg">Er staat nog geen feest gepland. Zet er een klaar met <a href="{{ url_for('feest_nieuw') }}">Nieuw feest</a>{% if geweest %}, of doe er hieronder een nog een keer{% endif %}.</p>
+    {% endif %}
+</section>
+
+{% if geweest %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>Geweest</h2><span class="cs-aantal">{{ geweest|length }}</span></div>
+    <div class="tabel-wrap"><table>
+        <thead><tr><th>Feest</th><th class="cs-verberg-smal">Dag</th><th class="cs-getal">Omzet die dag</th><th></th></tr></thead>
+        <tbody>
+            {% for g in geweest %}
+            <tr>
+                <td><a href="{{ url_for('feest_detail', evenement_id=g.feest.id) }}" class="cs-stil"><strong>{{ g.feest.naam }}</strong></a>
+                    <div class="cs-zacht cs-alleen-smal">{{ g.feest.datum|dag_lang }}</div></td>
+                <td class="cs-verberg-smal">{{ g.feest.datum|dag_lang }}</td>
+                <td class="cs-getal cs-nowrap" data-feest-omzet="{{ g.feest.id }}"><span class="cs-zacht">&hellip;</span></td>
+                <td class="fe-knoppen"><a href="{{ url_for('feest_nieuw', van=g.feest.id) }}" class="btn btn-rand btn-klein">Nog een keer</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table></div>
+</section>
+<div data-lazy-bron="{{ url_for('feesten_omzet') }}" hidden></div>
+<script>
+// De omzet komt na het laden (het voorspelmodel verdeelt de verkoop over de dagen): het script zet de bedragen in de tabel.
+document.addEventListener("lazy-klaar", function () {
+    const bron = document.getElementById("feesten-omzet");
+    const omzet = bron ? JSON.parse(bron.dataset.omzet) : {};
+    document.querySelectorAll("[data-feest-omzet]").forEach(function (cel) {
+        const bedrag = omzet[cel.dataset.feestOmzet];
+        cel.textContent = bedrag ? "€ " + bedrag : "nog niet geteld";
+        if (!bedrag) cel.classList.add("cs-zacht");
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -71,4 +71,39 @@
     <p class="leeg">Nog geen vervanging geregistreerd.</p>
     {% endif %}
 </div>
+
+{% if weg %}
+{# Opnieuw beginnen (2.30.0, zie keuken_opzetten.py): de geschiedenis weg, de producten blijven. #}
+<section class="cs-paneel" id="opnieuw">
+    <div class="cs-paneel-kop">
+        <h2>Keuken opnieuw beginnen</h2>
+        <div class="cs-rechts"><a href="{{ url_for('keuken_opzetten_pagina') }}" class="btn btn-rand btn-klein">Keuken opzetten</a></div>
+    </div>
+    {% if weg.iets %}
+    <div class="cs-paneel-tekst">
+        <p style="margin-top:0">Haalt de geschiedenis van de keuken weg, zodat je met een schone lei begint. Dit gaat weg:</p>
+        <ul class="tips-lijst" style="margin:0 0 0.8rem 1.1rem">
+            {% if weg.tellingen %}<li>{{ weg.tellingen }} {{ 'keukentelling' if weg.tellingen == 1 else 'keukentellingen' }}, met de omzet ervan</li>{% endif %}
+            {% if weg.boekingen %}<li>{{ weg.boekingen }} {{ 'boeking' if weg.boekingen == 1 else 'boekingen' }} van keukenproducten (ingeboekt, weggegooid of gecorrigeerd)</li>{% endif %}
+            {% if weg.voorraad %}<li>de voorraad gaat naar 0: {% for p in weg.voorraad %}{{ p.voorraad }} {{ p.eenheid|lower }} {{ p.naam }}{{ ', ' if not loop.last }}{% endfor %}</li>{% endif %}
+            {% if weg.boodschappen %}<li>{{ weg.boodschappen }} {{ 'boodschap' if weg.boodschappen == 1 else 'boodschappen' }} van de keuken</li>{% endif %}
+            {% if weg.oude_regels %}<li>{{ weg.oude_regels }} {{ 'regel' if weg.oude_regels == 1 else 'regels' }} met keukenproducten in {{ weg.oude_tellingen }} oude {{ 'telling' if weg.oude_tellingen == 1 else 'tellingen' }} van de kantine; daar is niets van verkocht, dus aan de omzet verandert niets</li>{% endif %}
+        </ul>
+        <p>Dit blijft: {{ weg.producten }} producten met hun prijzen, foto's, barcodes en plek op de tv, de facturen en het frituurvet.
+            {% if weg.blijft_regels %}Ook {{ weg.blijft_regels }} {{ 'regel' if weg.blijft_regels == 1 else 'regels' }} met verkoop in oude tellingen van de kantine blijven staan, anders klopt de omzet van toen niet meer.{% endif %}</p>
+    </div>
+    <div class="cs-paneel-voet">
+        <form method="post" action="{{ url_for('keuken_opnieuw_beginnen') }}" style="margin:0"
+              data-vraag="De geschiedenis van de keuken weghalen? De producten blijven staan. Dit kun je niet terugdraaien; er wordt vooraf wel een back-up gemaakt."
+              onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-gevaar">Geschiedenis weghalen</button>
+        </form>
+        <span class="cs-zacht">Er wordt eerst een back-up gemaakt.</span>
+    </div>
+    {% else %}
+    <p class="cs-leeg">Er is geen geschiedenis van de keuken meer: geen tellingen, boekingen of voorraad.</p>
+    {% endif %}
+</section>
+{% endif %}
 {% endblock %}

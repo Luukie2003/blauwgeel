@@ -48,10 +48,18 @@ def _tvs(db):
     }
 
 
+def _actie_tekst(a):
+    """De tekst van een actie; bij een feest (feesten.py) ook wanneer hij op het scherm komt."""
+    tijdens = f"alleen tijdens {a['feest']} op {int(a['vanaf'][8:10])}-{int(a['vanaf'][5:7])}" if a["feest"] and a["vanaf"] else None
+    return ", ".join(x for x in (a["tekst"], tijdens) if x) or None
+
+
 def _specials(db):
+    # Een actie van een feest dat geweest is, hoeft hier niet meer.
     acties = db.execute(
-        """SELECT ka.id, ka.tekst, ka.actief, p.naam AS product_naam FROM kiosk_acties ka
-           JOIN producten p ON p.id = ka.product_id ORDER BY ka.id"""
+        """SELECT ka.id, ka.tekst, ka.actief, ka.vanaf, p.naam AS product_naam, e.naam AS feest FROM kiosk_acties ka
+           JOIN producten p ON p.id = ka.product_id LEFT JOIN evenementen e ON e.id = ka.evenement_id
+           WHERE COALESCE(ka.tot, '9999') > ? ORDER BY ka.id""", (now_str(),)
     ).fetchall()
     uitgelicht = _uitgelicht_product(db)
     titel = db.execute("SELECT uitgelicht_titel FROM kiosk_prijzen_instellingen WHERE id = 1").fetchone()
@@ -59,7 +67,7 @@ def _specials(db):
         "uitgelicht": uitgelicht and {"product_id": uitgelicht["product_id"], "naam": uitgelicht["naam"],
                                       "titel": uitgelicht["titel"], "uitverkocht": bool(uitgelicht["kiosk_uitverkocht"])},
         "uitgelicht_titel": (titel["uitgelicht_titel"] if titel else None) or "Snack van de week",
-        "acties": [{"id": a["id"], "product": a["product_naam"], "tekst": a["tekst"] or None, "actief": bool(a["actief"])}
+        "acties": [{"id": a["id"], "product": a["product_naam"], "tekst": _actie_tekst(a), "actief": bool(a["actief"])}
                    for a in acties],
     }
 

@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from flask import flash, redirect, render_template, request, session, url_for
 
 import bestelvoorstel
+import feesten
 import seizoen_in_cijfers
 import sluitperiode
 from database import get_db
@@ -101,16 +102,13 @@ def groep_voor(db, naam, ingevuld):
 
 
 def _evenementen(db):
-    """De evenementen vanaf acht weken geleden: [{id, datum (date), naam, geweest}]."""
+    """De evenementen vanaf acht weken geleden: [{id, datum (date), naam, soort, groep, geweest, feest (er is al iets voor
+    klaargezet bij Start > Feesten)}]."""
     grens = (date.today() - timedelta(days=UITZONDERINGEN_TERUG_DAGEN)).isoformat()
     return [
-        {"id": r["id"], "datum": date.fromisoformat(r["datum"]), "naam": r["naam"], "soort": r["soort"],
-         "groep": r["groep"], "geweest": r["datum"] < date.today().isoformat()}
-        for r in db.execute(
-            """SELECT id, datum, naam, COALESCE(soort, 'druk') AS soort, groep FROM evenementen
-               WHERE datum >= ? ORDER BY datum, id""",
-            (grens,),
-        ).fetchall()
+        {"id": r["id"], "datum": date.fromisoformat(r["datum"]), "naam": r["naam"], "soort": r["soort"] or "druk",
+         "groep": r["groep"], "geweest": r["datum"] < date.today().isoformat(), "feest": feesten.is_klaargezet(db, r)}
+        for r in db.execute("SELECT * FROM evenementen WHERE datum >= ? ORDER BY datum, id", (grens,)).fetchall()
     ]
 
 
@@ -299,7 +297,9 @@ def register_routes(app):
         flash(
             f"{naam} op {_WEEKDAG[datum.weekday()]} {datum.day}-{datum.month}-{datum.year} telt mee in de prognose"
             + (" als rustige dag" if soort == "rustig" else "")
-            + (f", bij {groep}." if groep else "."),
+            + (f", bij {groep}." if groep else ".")
+            + (" De dia's, de bardienst en de bestelling zet je klaar bij Start, Feesten."
+               if soort == "druk" and datum >= date.today() and session.get("gebruiker_rol") == "beheerder" else ""),
             "success",
         )
         # Vanuit 'Was er iets bijzonders?' (2.28.0) terug naar het overzicht of naar Prognose en verkoop.
@@ -309,9 +309,12 @@ def register_routes(app):
     @app.route("/prognose/evenement/<int:evenement_id>/verwijderen", methods=["POST"])
     def prognose_evenement_verwijderen(evenement_id):
         db = get_db()
-        db.execute("DELETE FROM evenementen WHERE id = ?", (evenement_id,))
-        db.commit()
-        flash("Evenement verwijderd.", "success")
+        evenement = feesten.vind(db, evenement_id)
+        if evenement is not None and feesten.is_klaargezet(db, evenement):
+            flash(f"{evenement['naam']} staat klaar bij Start, Feesten. Haal het daar weg.", "error")
+        else:
+            feesten.verwijder(db, evenement_id)
+            flash("Evenement verwijderd.", "success")
         return redirect(url_for("prognose_pagina") + "#evenementen")
 
     @app.route("/prognose/terugblik")

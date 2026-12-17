@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{# Wat er verandert als je de geplakte stand overneemt (2.30.0, standen_plakken.py). Alleen te zien als er iets na te kijken
+   valt: teams die erbij komen of eraf gaan, een oude stand, of een poule die de site niet herkent. #}
+{% block titel %}Stand overnemen · Kantine-tv{% endblock %}
+{% block inhoud %}
+<div class="kt">
+{% include '_kt_kop.html' %}
+<form method="post" action="{{ url_for('kiosk_stand_plakken') }}" id="stand-overnemen">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <textarea name="tekst" hidden>{{ tekst }}</textarea>
+    {% for d in delen %}
+    {% set nummer = loop.index0 %}
+    <section class="kt-kaart stand-voorstel{{ ' stand-voorstel--uit' if d.overslaan }}">
+        <div class="kt-kaart-kop">
+            <div>
+                <h2>{{ d.titel or 'Nieuwe poule' }}</h2>
+                <p>{{ d.teams|length }} teams{% if d.nieuw and d.poule %}, {{ d.nieuw }} nieuw{% endif %}{% if d.weg %}, {{ d.weg|length }} eraf{% endif %}{% if d.direct %}. Dit zijn dezelfde teams als nu{% endif %}.</p>
+            </div>
+        </div>
+        <div class="stand-keuze">
+            <label>Poule
+                <select name="poule_{{ nummer }}">
+                    {% for p in poules %}<option value="{{ p.sleutel }}" {{ 'selected' if d.poule and d.poule.sleutel == p.sleutel and not d.overslaan }}>{{ p.titel }}</option>{% endfor %}
+                    <option value="nieuw" {{ 'selected' if not d.poule and not d.overslaan }}>Nieuwe poule</option>
+                    <option value="overslaan" {{ 'selected' if d.overslaan }}>Deze stand niet overnemen</option>
+                </select>
+            </label>
+            {% if not d.poule and not d.overslaan %}
+            <label>Titel op de tv <input type="text" name="titel_{{ nummer }}" value="{{ d.titel }}" placeholder="Zaterdag 4" maxlength="60"></label>
+            {% endif %}
+        </div>
+        {% if not d.overslaan %}
+        {% if not d.poule %}<p class="kt-uitleg">De site herkent deze teams niet. Kies de poule waar deze stand bij hoort, of maak er een nieuwe van.</p>{% endif %}
+        {% if d.waarschuwing %}<p class="stand-let-op">{{ d.waarschuwing }}</p>{% endif %}
+        <div class="tabel-wrap"><table>
+            <thead><tr><th>#</th><th>Team</th><th class="rechts">G</th><th class="rechts">W</th><th class="rechts">GL</th><th class="rechts">V</th><th class="rechts">P</th></tr></thead>
+            <tbody>
+            {% for t in d.teams %}
+                <tr{% if t.eigen %} class="stand-eigen"{% endif %}>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ t.toon }}
+                        {% if not t.team and d.poule %}<span class="kt-pil kt-pil--aan">nieuw</span>{% endif %}
+                        {% if t.team and t.toon != t.naam %}<span class="tekst-zacht">(voetbal.nl: {{ t.naam }})</span>{% endif %}
+                        {% if t.was and t.was != loop.index %}<span class="tekst-zacht">was {{ t.was }}e</span>{% endif %}</td>
+                    <td class="rechts">{{ t.gespeeld }}</td><td class="rechts">{{ t.gewonnen }}</td><td class="rechts">{{ t.gelijk }}</td>
+                    <td class="rechts">{{ t.verloren }}</td><td class="rechts"><strong>{{ t.punten }}</strong></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% if d.weg %}<p class="stand-let-op">Gaan van de tv af: {% for t in d.weg %}{{ t.naam }}{{ ', ' if not loop.last else '.' }}{% endfor %}</p>{% endif %}
+        {% endif %}
+    </section>
+    {% endfor %}
+    <div class="stand-knoppen">
+        <button type="submit" name="actie" value="overnemen" class="kt-knop kt-knop--primair">Overnemen</button>
+        <button type="submit" name="actie" value="bekijk" class="kt-knop" id="stand-bekijk" hidden>Opnieuw bekijken</button>
+        <a href="{{ url_for('kiosk_diashow') }}#standen-teams" class="kt-knop">Niet overnemen</a>
+    </div>
+</form>
+</div>
+<style>
+    .stand-keuze { display: flex; flex-wrap: wrap; gap: 0.8rem 1.2rem; margin-bottom: 0.8rem; }
+    .stand-keuze label { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+    .stand-voorstel .rechts { text-align: right; font-variant-numeric: tabular-nums; }
+    .stand-eigen td { background: rgba(252, 212, 47, 0.18); font-weight: 700; }
+    .stand-let-op { margin: 0.7rem 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: #fdf1e3; color: #7a4308; }
+    .stand-voorstel--uit h2 { text-decoration: line-through; opacity: 0.6; }
+    .stand-knoppen { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+</style>
+<script>
+// Een andere poule gekozen: meteen laten zien wat er dan verandert.
+document.querySelectorAll(".stand-keuze select").forEach(function (keuze) {
+    keuze.addEventListener("change", function () {
+        document.getElementById("stand-overnemen").requestSubmit(document.getElementById("stand-bekijk"));
+    });
+});
+</script>
+{% endblock %}

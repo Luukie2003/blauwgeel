@@ -29,10 +29,11 @@ import java.util.Locale
  * keuken, Geld, Club), voor zover je er rechten voor hebt. Alles in de app zelf; de kantine-tv in KantineTvActivity.
  * Toont meteen het vorige antwoord van de site (bewaard op het toestel) en ververst op de achtergrond, ook de
  * productlijst. */
-class StartActivity : BasisActivity() {
+class StartActivity : BasisActivity(), Uitverkocht.Luisteraar {
 
     private lateinit var b: ActivityStartBinding
     override val isStartscherm = true
+    private var uitverkochtWacht = false  // zo staat het er nu: er hangt nog een 'uitverkocht' door een storing
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,13 +87,31 @@ class StartActivity : BasisActivity() {
 
     override fun onResume() {
         super.onResume()
+        Uitverkocht.luister(this)
         if (Sessie.isIngelogd(this)) {
+            Uitverkocht.probeer(this)
             laad()
             bezig { Catalogus.ververs(this) }
         }
     }
 
-    override fun weerVerbonden() = laad()
+    override fun onPause() {
+        Uitverkocht.stopLuisteren(this)
+        super.onPause()
+    }
+
+    /** Een tik uit een ander scherm is alsnog aangekomen (de lijst opnieuw ophalen), of blijft juist hangen (dat erbij zetten). */
+    override fun uitverkochtGewijzigd(antwoord: JSONObject?) {
+        if (antwoord != null) laad()
+        else if (uitverkochtWacht != Uitverkocht.wacht) inst.startCache?.let { toon(JSONObject(it)) }
+    }
+
+    override fun uitverkochtMislukt(fout: Api.Fout) = toonFout(fout)
+
+    override fun weerVerbonden() {
+        Uitverkocht.probeer(this)
+        laad()
+    }
 
     /** Een scan in het menu: alleen de informatie van het product, boeken staat onderaan. */
     override fun bijScan(code: String) = openScan(code, alleenInfo = true)
@@ -262,6 +281,10 @@ class StartActivity : BasisActivity() {
             letOp(resources.getQuantityString(R.plurals.bestellingen_inboeken, bestellingen, bestellingen), getString(R.string.scan_de_levering), R.color.amber) {
                 startActivity(Intent(this, FacturenActivity::class.java))
             }
+        }
+        uitverkochtWacht = Uitverkocht.wacht
+        if (voorraad && uitverkochtWacht) {
+            letOp(getString(R.string.letop_uitverkocht_wacht), getString(R.string.uitverkocht_wacht), R.color.rood) { UitverkochtActivity.open(this) }
         }
         val uitverkocht = start.optJSONArray("uitverkocht_op_tv")?.let { l -> (0 until l.length()).map { l.optString(it) } }.orEmpty()
         if (voorraad && uitverkocht.isNotEmpty()) {

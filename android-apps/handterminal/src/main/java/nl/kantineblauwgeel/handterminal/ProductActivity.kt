@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
  * Standaard ([alleenInfo]) is het een informatiescherm: boeken staat onderaan, er staat nog niets klaar, en nog een
  * keer scannen telt pas op als je erin of eruit hebt gekozen. Alleen via Boeken (en na het koppelen van een gescande
  * barcode) staat boeken bovenaan, met het gescande aantal al ingevuld. */
-class ProductActivity : BasisActivity() {
+class ProductActivity : BasisActivity(), Uitverkocht.Luisteraar {
 
     private lateinit var b: ActivityProductBinding
     private var productId = 0
@@ -96,10 +96,14 @@ class ProductActivity : BasisActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (Sessie.isIngelogd(this)) laadDetail()
+        Uitverkocht.luister(this)
+        if (Sessie.isIngelogd(this)) weerVerbonden()
     }
 
-    override fun weerVerbonden() = laadDetail()
+    override fun weerVerbonden() {
+        Uitverkocht.probeer(this)
+        laadDetail()
+    }
 
     private fun balkSub(p: Catalogus.Product) = listOf(p.categorie, p.eenheid).filter { it.isNotEmpty() }.joinToString(" · ")
 
@@ -807,35 +811,48 @@ class ProductActivity : BasisActivity() {
     override fun onPause() {
         // Weg van het scherm terwijl er nog een tik wacht: nu versturen.
         aantalNieuw?.let { verstuurAantal(it) }
+        Uitverkocht.stopLuisteren(this)
         super.onPause()
     }
 
-    /** Op de tv: staat het product op het prijzenscherm, dan zet je het hier in één tik op uitverkocht (of weer te koop). */
+    /** Op de tv: staat het product op het prijzenscherm, dan zet je het hier in één tik op uitverkocht (of weer te koop).
+     * De tik staat er meteen en gaat op de achtergrond naar de site (zie Uitverkocht). */
     private fun toonTv(i: JSONObject) {
         val blok = b.tvBlok
         blok.removeAllViews()
         blok.isVisible = i.optBoolean("op_prijzenscherm")
         if (!blok.isVisible) return
-        val uit = i.optBoolean("uitverkocht_op_scherm")
+        val onderweg = Uitverkocht.onderweg(productId)
+        val uit = onderweg ?: i.optBoolean("uitverkocht_op_scherm")
         val kaart = Lijst.kaart(blok, if (uit) R.drawable.rand_links_rood else R.drawable.kaart)
         Lijst.regel(
             kaart,
             getString(if (uit) R.string.uitverkocht_op_tv else R.string.te_koop_op_tv),
-            getString(if (uit) R.string.tik_weer_te_koop else R.string.tik_uitverkocht),
+            getString(when {
+                onderweg != null && Uitverkocht.wacht -> R.string.uitverkocht_wacht
+                onderweg != null -> R.string.uitverkocht_onderweg
+                uit -> R.string.tik_weer_te_koop
+                else -> R.string.tik_uitverkocht
+            }),
         ) { zetUitverkocht(!uit) }
     }
 
     private fun zetUitverkocht(uitverkocht: Boolean) {
-        bezig {
-            val antwoord = Api.post(this, "/api/app/producten/$productId/uitverkocht", JSONObject().put("uitverkocht", uitverkocht), herhaalbaar = true)
-            tril(60)
-            melding(antwoord.optString("melding"))
-            info?.let {
-                it.put("uitverkocht_op_scherm", antwoord.optBoolean("uitverkocht_op_scherm"))
-                toonTv(it)
+        tril(60)
+        Uitverkocht.zet(this, productId, uitverkocht)
+    }
+
+    override fun uitverkochtGewijzigd(antwoord: JSONObject?) {
+        val i = info ?: return
+        antwoord?.optJSONArray("groepen")?.objecten()?.forEach { groep ->
+            groep.optJSONArray("producten")?.objecten()?.find { it.optInt("id") == productId }?.let {
+                i.put("uitverkocht_op_scherm", it.optBoolean("uitverkocht"))
             }
         }
+        toonTv(i)
     }
+
+    override fun uitverkochtMislukt(fout: Api.Fout) = toonFout(fout)
 
     /** "Op de bestellijst", net als de knop op de productpagina van de site. */
     /** "Op de bestellijst": het product bij "Voorgesteld om te bestellen" zetten (1 colli of het advies), zie

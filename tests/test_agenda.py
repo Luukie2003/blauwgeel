@@ -32,6 +32,20 @@ def test_de_agenda_zet_alles_per_dag_bij_elkaar(db):
     assert zondag["open"] and zondag["evenementen"][0]["groep"] == "UC"  # een evenement maakt de dag open
 
 
+def test_een_dienst_na_middernacht_staat_bij_de_avond_ervoor(db):
+    """Zoals de nachtdienst van een feest: niet op de zondag waarop de kantine dicht is."""
+    for datum, start, eind, wie in (("2026-10-24", "20:00", "00:30", "Bram"), ("2026-10-25", "00:30", "02:00", "Kees"),
+                                    ("2026-10-24", "01:00", "03:00", "Van vrijdag"), ("2026-10-31", "00:15", "01:00", "Na de laatste dag")):
+        db.execute("INSERT INTO kiosk_bardiensten (datum, start_tijd, eind_tijd, namen, aangemaakt_op) VALUES (?, ?, ?, ?, 'x')", (datum, start, eind, wie))
+    db.commit()
+
+    dagen = _dagen(bouw_agenda(db, date(2026, 10, 24), 7))  # zaterdag 24 t/m vrijdag 30 oktober
+
+    assert [b["namen"] for b in dagen["2026-10-24"]["bardiensten"]] == ["Van vrijdag", "Bram", "Kees"]  # de eerste dag houdt de zijne
+    assert "2026-10-25" not in dagen or not dagen["2026-10-25"]["bardiensten"]
+    assert [b["namen"] for b in dagen["2026-10-30"]["bardiensten"]] == ["Na de laatste dag"]
+
+
 def test_de_agendapagina_voor_iedereen(client, db):
     from helpers.tijd import vandaag_amsterdam
 
@@ -59,11 +73,13 @@ def test_de_omzet_per_dag_komt_apart(ingelogde_client, db, monkeypatch):
 
 
 def test_de_melding_op_het_overzicht_wijst_naar_de_agenda(ingelogde_client, db):
+    """Een rustige activiteit naar de agenda; een druk evenement voor een beheerder naar de pagina van het feest (2.30.0)."""
     from helpers.tijd import vandaag_amsterdam
 
-    db.execute("INSERT INTO evenementen (datum, naam, soort, aangemaakt_op) VALUES (?, 'Jeugdtoernooi', 'druk', 'x')",
-               ((vandaag_amsterdam() + timedelta(days=2)).isoformat(),))
+    dag = (vandaag_amsterdam() + timedelta(days=2)).isoformat()
+    db.execute("INSERT INTO evenementen (datum, naam, soort, aangemaakt_op) VALUES (?, 'Lunch JO17', 'rustig', 'x')", (dag,))
+    feest = db.execute("INSERT INTO evenementen (datum, naam, soort, aangemaakt_op) VALUES (?, 'Jeugdtoernooi', 'druk', 'x')", (dag,)).lastrowid
     db.commit()
     tekst = ingelogde_client.get("/").data.decode()
-    blok = tekst[tekst.index("Jeugdtoernooi") - 300: tekst.index("Jeugdtoernooi")]
-    assert 'href="/agenda"' in blok
+    assert 'href="/agenda"' in tekst[tekst.index("Lunch JO17") - 300: tekst.index("Lunch JO17")]
+    assert f'href="/feesten/{feest}"' in tekst[tekst.index("Jeugdtoernooi") - 300: tekst.index("Jeugdtoernooi")]

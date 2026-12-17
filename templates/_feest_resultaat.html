@@ -1,0 +1,26 @@
+{# Hoe een feest ging (feesten.resultaat), naast het feest waar het op leek en een gewone dag. #}
+{% macro euro(x) %}&euro; {{ komma(x, 0) }}{% endmacro %}
+{% macro verschil(nu, toen) %}{% set p = ((nu / toen - 1) * 100)|round|int %}{{ '+' if p > 0 else '−' if p < 0 else '' }}{{ p|abs }}%{% endmacro %}
+{% if uitkomst is none %}
+{% if not nog_bezig %}<div class="cs-paneel"><p class="cs-leeg">Er is na dit feest nog niet geteld. Zodra dat gebeurd is, staat hier wat er verkocht is.</p></div>{% endif %}
+{% else %}
+{% set toen = {} %}{% if vorig %}{% for p in vorig.producten %}{% set _ = toen.update({p.id: p.aantal}) %}{% endfor %}{% endif %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>Zo ging het</h2><span class="cs-aantal">geteld op {{ uitkomst.telling.datum|dag_lang }}</span></div>
+    <div class="cs-scorebord in-paneel" style="border-top:0">
+        <div><strong>{{ euro(uitkomst.omzet) }}</strong><span>omzet die dag</span></div>
+        {% if vorig and vorig.omzet > 0 %}<div><strong>{{ verschil(uitkomst.omzet, vorig.omzet) }}</strong><span>tegenover {{ voorbeeld.naam }} ({{ euro(vorig.omzet) }})</span></div>{% endif %}
+        {% if uitkomst.gewoon %}<div><strong>{{ euro(uitkomst.gewoon) }}</strong><span>op een gewone {{ (feest.datum|dag_lang).split(' ')[0] }}</span></div>{% endif %}
+        <div><strong class="{{ 'cs-rood' if uitkomst.op }}">{{ uitkomst.op|length }}</strong><span>{{ 'product' if uitkomst.op|length == 1 else 'producten' }} op bij de telling erna</span></div>
+    </div>
+    {% if uitkomst.producten %}
+    <div class="tabel-wrap"><table>
+        <thead><tr><th>Meest verkocht</th><th class="cs-getal">Verkocht</th>{% if vorig %}<th class="cs-getal cs-verberg-smal">{{ voorbeeld.naam }}</th>{% endif %}<th class="cs-getal">Omzet</th></tr></thead>
+        <tbody>{% for p in uitkomst.producten[:top] %}
+            <tr><td>{{ p.naam }}{% if p.id in uitkomst.op %} <span class="cs-tekort">op</span>{% endif %}</td><td class="cs-getal cs-nowrap">{{ p.aantal|round|int }}<span class="cs-eenheid cs-verberg-smal">{{ p.eenheid }}</span></td>{% if vorig %}<td class="cs-getal cs-verberg-smal">{{ toen[p.id]|round|int if p.id in toen else '' }}</td>{% endif %}<td class="cs-getal cs-nowrap">{{ euro(p.omzet) }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <p class="cs-paneel-tekst cs-zacht" style="border-top:1px solid var(--rand-licht)">{% if uitkomst.van %}Uit de tellingen van {{ uitkomst.van|dag_lang }} en {{ uitkomst.telling.datum|dag_lang }}. {% endif %}Lagen daar meer dagen tussen, of waren er ook wedstrijden, dan is de verdeling over de dagen een schatting.</p>
+</section>
+{% endif %}

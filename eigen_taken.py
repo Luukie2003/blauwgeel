@@ -75,7 +75,7 @@ TAAK_SOORTEN = {
     "minimumvoorraad": {
         "label": "Minimumvoorraad en besteleenheid nalopen",
         "endpoint": "producten_bulk_bewerken",
-        "afronden_op": {"producten_bulk_bewerken"},
+        "afronden_op": {"producten_bulk_bewerken", "producten_minimumvoorraad"},
     },
     "voorraad_tellen": {
         "label": "Voorraad tellen",

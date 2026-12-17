@@ -1,7 +1,7 @@
 """Gegevens voor het prijzenscherm: categorieën en kolommen, acties, bardienst, uitgelicht product en de versie-hash."""
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from helpers import bepaal_tegenstander, vandaag_amsterdam
 from sponsoren import bouw_sponsor_dias
@@ -102,12 +102,14 @@ def _acties_actief(db):
     voor de korte, opvallende pop-up die af en toe over het
     prijzenscherm heen verschijnt (zie kiosk_prijzen_scherm.html).
     Gebruikt bewust de foto/prijs van het product zelf, geen losse
-    afbeelding per actie."""
+    afbeelding per actie. Een actie van een feest (feesten.py) heeft een begin
+    en een einde en doet alleen daartussen mee."""
+    nu = datetime.now().strftime("%Y-%m-%d %H:%M")
     return db.execute(
         """SELECT ka.id, ka.tekst, p.naam AS product_naam, p.verkoopprijs, p.afbeelding
            FROM kiosk_acties ka JOIN producten p ON p.id = ka.product_id
-           WHERE ka.actief = 1
-           ORDER BY ka.id"""
+           WHERE ka.actief = 1 AND COALESCE(ka.vanaf, '') <= ? AND COALESCE(ka.tot, '9999') > ?
+           ORDER BY ka.id""", (nu, nu)
     ).fetchall()
 
 

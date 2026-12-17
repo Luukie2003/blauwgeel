@@ -565,6 +565,56 @@ def verwacht_tussen(db, van, tot, nu=None):
     return uit
 
 
+WEKEN_TERUG_ZOEKEN = 45  # zo ver terug zoekt per_week naar weken dat de kantine open was (een zomer- en een winterstop)
+
+
+def per_week(db, weken, nu=None, alleen_bewaard=False):
+    """Wat er van elk product in een gewone en in een drukke week verkocht wordt, voor de minimumvoorraad (minimums.py):
+    {"weken": over hoeveel weken het gaat, "producten": {product_id: {"gewoon", "druk", "waarnemingen"}}}, of None zonder
+    voorspelling. Het kijkt naar de laatste 'weken' weken dat de kantine open was: "gewoon" is wat er in de middelste week
+    naar verwachting uitgaat, "druk" wat in een van de drukste weken (het 90%-punt) negen van de tien keer genoeg is. Met
+    de snelheden en marges van de prognose, dus een week waarin iets uitverkocht was telt niet als 'weinig verkocht'.
+    alleen_bewaard: None als het model nog niet klaarstaat, voor een pagina die er niet op mag wachten."""
+    nu = nu or datetime.now()
+    if alleen_bewaard:
+        fit = _bewaard_model(db, nu)
+    else:
+        fit = _bewaard(db, "prognose-fit", nu, (), lambda: _prognose_fit(db, nu), model_vingerafdruk, tijdvak="altijd")
+    if fit is None or not fit["beschikbaar"]:
+        return None
+    effecten, soorten = fit["effecten"], fit.get("soorten", {})
+    maandag = nu.date() - timedelta(days=nu.date().weekday())  # de lopende week telt nog niet mee
+    eerste = maandag - timedelta(weeks=WEKEN_TERUG_ZOEKEN)
+    sinds = fit["model"]["eerste_datum"].date() - timedelta(days=6)  # van eerder is er geen telling
+    kalender = lees_kalender(db, eerste, maandag)
+
+    def drukte_van(week, soort=None):
+        return sum(dag_drukte(kalender[week + timedelta(days=i)], effecten, soort) for i in range(7))
+
+    alle = [eerste + timedelta(weeks=i) for i in range(WEKEN_TERUG_ZOEKEN)]
+    open_weken = [week for week in alle if week >= sinds and drukte_van(week) > 0][-weken:]
+    if not open_weken:
+        return None
+    gewoon, druk = {}, {}
+    for soort in set(soorten.values()):
+        per = sorted(drukte_van(week, soort) for week in open_weken)
+        gewoon[soort], druk[soort] = per[len(per) // 2], per[math.ceil(0.9 * len(per)) - 1]
+    producten = {}
+    for pid, snel in fit["snelheid"].items():
+        soort = soorten.get(pid) or ""
+        mu = snel * druk.get(soort, 0.0)
+        if mu <= 0:
+            continue
+        rel = 1.0 / max(snel * fit["gewicht_blootstelling"][pid], 1e-9) + fit["overspreiding"] / max(fit["gewicht_som"][pid], 1.0)
+        var = mu + (mu ** 2) * (fit["overspreiding"] + rel + 0.03 ** 2)
+        producten[pid] = {
+            "gewoon": snel * gewoon[soort],
+            "druk": kwantiel(mu, var, DEKKING_SERVICENIVEAU),
+            "waarnemingen": len(fit["rijen_per_product"][pid]),
+        }
+    return {"weken": len(open_weken), "producten": producten}
+
+
 def verwachte_verkoop_sinds_telling(db, nu=None, alleen_bewaard=False):
     """Per product: hoeveel er volgens het model verkocht is sinds de laatste
     telling van dat product, met een ruime marge. De geregistreerde voorraad

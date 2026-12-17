@@ -2,15 +2,26 @@
    uitslagen van het weekend, met slepen op volgorde. #}
 <div class="kaart" id="standen-teams">
     <h2 style="margin-top:0">Standen bijwerken</h2>
-    <p class="tekst-zacht" style="margin-top:-0.4rem">
-        Sleep de teams in de juiste volgorde (1e plaats bovenaan), pas de naam aan waar nodig en vul
-        W/GL/V bij -- Gespeeld en Punten volgen daar vanzelf uit. Het eigen team staat in het geel. Klik
-        het logo aan om er 1 te uploaden/vervangen (geldt meteen voor elk team van die club, in elke poule).
+    <form method="post" action="{{ url_for('kiosk_stand_plakken') }}" class="stand-plakken">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="stand-tekst">Stand van voetbal.nl plakken</label>
+        <p class="tekst-zacht" id="stand-uitleg">
+            Open de poule op voetbal.nl, selecteer de hele tabel met de muis, kopieer en plak hem hier. De site ziet zelf welke
+            poule het is en zet de plaatsen en W, GL en V goed. Meer poules na elkaar in dit vak mag.
+        </p>
+        <textarea id="stand-tekst" name="tekst" rows="4" required aria-describedby="stand-uitleg" spellcheck="false"></textarea>
+        <button type="submit" class="kt-knop kt-knop--primair">Stand overnemen</button>
+    </form>
+    <p class="tekst-zacht">
+        Met de hand kan ook: sleep de teams in de juiste volgorde (1e plaats bovenaan), pas de naam aan waar nodig en vul
+        W/GL/V bij. Gespeeld en Punten volgen daar vanzelf uit. Het eigen team staat in het geel. Klik
+        het logo aan om er een te uploaden of te vervangen (geldt meteen voor elk team van die club, in elke poule).
     </p>
     {% for poule in stand_poules %}
     <div class="stand-poule">
         <div class="stand-poule-kop">
             <input type="text" class="stand-poule-titel-veld" value="{{ poule.titel }}" title="Titel van deze poule aanpassen">
+            {% if poule.bijgewerkt_op %}<span class="tekst-zacht stand-bijgewerkt">bijgewerkt {{ poule.bijgewerkt_op|datum_kort }}</span>{% endif %}
             <form method="post" action="{{ url_for('kiosk_stand_poule_verwijderen', poule=poule.sleutel) }}"
                   data-vraag="Poule '{{ poule.titel }}' en alle teams daarin verwijderen?" onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag);">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -135,6 +146,11 @@
 </div>
 
 <style>
+    .stand-plakken { display: grid; gap: 0.5rem; justify-items: start; padding-bottom: 1.1rem; margin-bottom: 1.1rem; border-bottom: 1px solid #e3e6ee; }
+    .stand-plakken label { font-weight: 700; }
+    .stand-plakken p { margin: 0; }
+    .stand-plakken textarea { width: 100%; font: inherit; resize: vertical; }
+    .stand-bijgewerkt { font-size: 0.82rem; white-space: nowrap; }
     .stand-poule + .stand-poule { margin-top: 1.5rem; }
     .stand-poule-kop { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
     .stand-poule-kop form { margin: 0; }

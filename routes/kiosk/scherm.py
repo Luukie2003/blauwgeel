@@ -7,6 +7,7 @@ from flask import flash, jsonify, redirect, render_template, request, url_for
 import kiosk_timers
 import kiosk_webpagina
 import seizoen_in_cijfers
+import standen_plakken
 from club_van_20 import welkom_wachtrij
 from database import get_db
 from helpers import (
@@ -15,6 +16,7 @@ from helpers import (
     club_van_team_naam,
     is_ajax_verzoek,
     motm_resultaat_klopt,
+    now_str,
     sla_club_logo_op,
 )
 from routes.kiosk.dia_gegevens import (
@@ -23,6 +25,7 @@ from routes.kiosk.dia_gegevens import (
     _bouw_slides,
     _motm_teams,
     _stand_poule_sleutels,
+    _stand_poules,
     _unieke_poule_sleutel,
     avond_tijd,
 )
@@ -264,11 +267,68 @@ def register_routes(app):
                 "UPDATE kiosk_stand_teams SET naam = ?, club = ? WHERE id = ? AND poule = ?",
                 (naam, club_van_team_naam(naam), team_id, poule),
             )
+        if statistieken:
+            db.execute("UPDATE kiosk_stand_poules SET bijgewerkt_op = ? WHERE sleutel = ?", (now_str(), poule))
         db.commit()
         if is_ajax_verzoek():
             return jsonify({"ok": True})
         flash("Stand opgeslagen.", "success")
         return redirect(url_for("kiosk_diashow"))
+
+    @app.route("/kiosk/scherm/standen/plakken", methods=["POST"])
+    def kiosk_stand_plakken():
+        """Een of meer standen die van voetbal.nl gekopieerd zijn (2.30.0, zie standen_plakken.py). Dezelfde teams met een
+        nieuwere stand: meteen bewaard. Anders eerst laten zien wat er verandert, en pas bewaren met actie=overnemen."""
+        db = get_db()
+        # Bovenaan de pagina, waar de melding staat: met #standen-teams zie je op een telefoon niet of het gelukt is.
+        terug = redirect(url_for("kiosk_diashow"))
+        tekst = request.form.get("tekst", "")
+        try:
+            tabellen = standen_plakken.lees(tekst)
+        except standen_plakken.StandFout as fout:
+            flash(str(fout), "error")
+            return terug
+        actie = request.form.get("actie", "")
+        sleutels, keuzes, overslaan = _stand_poule_sleutels(db), {}, set()
+        for i in range(len(tabellen)):
+            keuze = request.form.get(f"poule_{i}")
+            if keuze in sleutels:
+                keuzes[i] = keuze
+            elif keuze == "nieuw":
+                keuzes[i] = ""
+            elif keuze == "overslaan":
+                overslaan.add(i)
+                keuzes[i] = ""
+        delen = standen_plakken.voorstel(db, tabellen, keuzes)
+        for i, deel in enumerate(delen):
+            deel["overslaan"] = i in overslaan
+            if deel["poule"] is None:
+                deel["titel"] = request.form.get(f"titel_{i}", "").strip()
+        fout = None
+        gekozen = [d["poule"]["sleutel"] for d in delen if d["poule"] is not None and not d["overslaan"]]
+        if len(gekozen) != len(set(gekozen)):
+            fout = "Je koos twee keer dezelfde poule. Kies voor elke stand een andere."
+        elif actie == "overnemen" and any(d["poule"] is None and not d["titel"] and not d["overslaan"] for d in delen):
+            fout = "Geef de nieuwe poule een titel, zoals Zaterdag 4."
+        if fout or (actie != "overnemen" and not all(d["direct"] for d in delen)):
+            if fout:
+                flash(fout, "error")
+            return render_template("kiosk_standen_plakken.html", delen=delen, tekst=tekst, poules=_stand_poules(db))
+        klaar = []
+        for deel in delen:
+            if deel["overslaan"]:
+                continue
+            if deel["poule"] is None:
+                sleutel = _unieke_poule_sleutel(db, deel["titel"])
+                db.execute("INSERT INTO kiosk_stand_poules (sleutel, titel, volgorde) SELECT ?, ?, COALESCE(MAX(volgorde), -1) + 1 "
+                           "FROM kiosk_stand_poules", (sleutel, deel["titel"]))
+            else:
+                sleutel = deel["poule"]["sleutel"]
+            standen_plakken.bewaar(db, sleutel, deel, now_str())
+            klaar.append(standen_plakken.uitslag(deel))
+        db.commit()
+        flash(f"Bijgewerkt: {', '.join(klaar)}." if klaar else "Er is niets veranderd.", "success")
+        return terug
 
     @app.route("/kiosk/scherm/standen/club-logo", methods=["POST"])
     def kiosk_club_logo_opslaan():

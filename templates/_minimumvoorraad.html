@@ -1,0 +1,83 @@
+{# Het berekende deel van Minimumvoorraad (minimums.overzicht). #}
+{% macro week(x) %}{{ komma(x, 1) if x < 10 else komma(x, 0) }}{% endmacro %}
+{% macro groep(sleutel, titel, uitleg, regels, aan) %}
+{% if regels %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>{{ titel }}</h2><span class="cs-aantal">{{ regels|length }}</span></div>
+    <p class="cs-paneel-tekst cs-zacht">{{ uitleg }}</p>
+    <div class="tabel-wrap"><table>
+        <thead><tr>
+            <th class="cs-vinkkolom"><input type="checkbox" data-groep="{{ sleutel }}" aria-label="Alles bij {{ titel|lower }} aan of uit" {{ 'checked' if aan }}></th>
+            <th>Product</th><th class="cs-getal cs-verberg-smal">Gewone week</th><th class="cs-getal cs-verberg-smal">Drukke week</th>
+            <th class="cs-getal cs-verberg-smal">Was op</th><th class="cs-getal">Nu</th><th class="cs-getal">Nieuw</th>
+        </tr></thead>
+        <tbody data-groep="{{ sleutel }}">
+            {% for p in regels %}
+            <tr>
+                <td class="cs-vinkkolom"><input type="checkbox" name="kies" value="{{ p.id }}" aria-label="{{ p.naam }} overnemen" {{ 'checked' if aan }}></td>
+                <td><a href="{{ url_for('product_detail', product_id=p.id) }}" class="cs-stil">{{ p.naam }}</a>
+                    <div class="cs-zacht cs-alleen-smal">{{ week(p.gewoon) }} per week, druk {{ p.druk }}{% if p.op %}, {{ p.op }}&times; op{% endif %}</div></td>
+                <td class="cs-getal cs-verberg-smal">{{ week(p.gewoon) }}</td>
+                <td class="cs-getal cs-verberg-smal">{{ p.druk }}</td>
+                <td class="cs-getal cs-verberg-smal">{% if p.op %}<span class="{{ 'cs-tekort' if p.op > 1 }}">{{ p.op }}&times;</span>{% else %}<span class="cs-zacht">&mdash;</span>{% endif %}</td>
+                <td class="cs-getal">{{ p.nu or '' }}{% if not p.nu %}<span class="cs-zacht">geen</span>{% endif %}</td>
+                <td class="cs-getal cs-nowrap"><input type="number" inputmode="numeric" min="0" max="9999" class="mv-nieuw cs-invoer-getal" name="nieuw_{{ p.id }}" value="{{ p.voorstel }}" aria-label="Nieuw minimum van {{ p.naam }}"><span class="cs-eenheid cs-verberg-smal">{{ p.eenheid }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% endif %}
+{% endmacro %}
+{% if uitkomst is none %}
+<div class="cs-paneel"><p class="cs-leeg">Er zijn nog te weinig tellingen om iets over de verkoop per week te zeggen.</p></div>
+{% else %}
+<div class="cs-scorebord">
+    <div><strong class="{{ 'cs-rood' if uitkomst.laag }}">{{ uitkomst.laag|length }}</strong><span>te laag voor een drukke week</span></div>
+    <div><strong>{{ uitkomst.hoog|length }}</strong><span>veel hoger dan nodig</span></div>
+    <div><strong>{{ uitkomst.klopt|length }}</strong><span>kloppen</span></div>
+</div>
+<p class="cs-zacht">Het voorstel is genoeg voor een drukke week, gerekend over de laatste {{ uitkomst.weken }} weken dat de kantine open was.
+    Ligt er minder dan het minimum, dan komt het product op de bestellijst. Was op: hoe vaak het bij de laatste {{ tellingen }} tellingen op was.</p>
+
+{{ groep('laag', 'Te laag', 'Hiermee kun je in een drukke week uitverkocht raken.', uitkomst.laag, true) }}
+{{ groep('hoog', 'Te hoog', 'Hier ligt voor weken. Na een stop komen deze op de bestellijst terwijl er genoeg ligt.', uitkomst.hoog, true) }}
+{{ groep('geen', 'Zonder minimum', 'Deze komen alleen door de prognose op de bestellijst. Vink aan waar je wel een minimum wilt.', uitkomst.geen, false) }}
+
+{% if uitkomst.nooit %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>Ligt er nooit</h2><span class="cs-aantal">{{ uitkomst.nooit|length }}</span></div>
+    <p class="cs-paneel-tekst cs-zacht">Al minstens {{ uitkomst.nooit|map(attribute='geteld')|min }} tellingen op 0. Op inactief staan ze niet meer in de telling. Terugzetten kan altijd bij Producten.</p>
+    <div class="cs-paneel-tekst cs-vinkjes">
+        {% for p in uitkomst.nooit %}<label class="cs-vinkje"><input type="checkbox" name="inactief" value="{{ p.id }}"> {{ p.naam }} op inactief</label>{% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if uitkomst.klopt or uitkomst.weinig %}
+<section class="cs-paneel">
+    {% if uitkomst.klopt %}
+    <details class="mv-rest"><summary><strong>Klopt</strong> <span class="cs-aantal">{{ uitkomst.klopt|length }}</span></summary>
+        <p class="cs-zacht">{% for p in uitkomst.klopt %}{{ p.naam }} ({{ p.nu }}, drukke week {{ p.druk }}){{ ', ' if not loop.last else '.' }}{% endfor %}</p></details>
+    {% endif %}
+    {% if uitkomst.weinig %}
+    <details class="mv-rest"><summary><strong>Nog te weinig geteld of verkocht</strong> <span class="cs-aantal">{{ uitkomst.weinig|length }}</span></summary>
+        <p class="cs-zacht">{% for p in uitkomst.weinig %}{{ p.naam }}{% if p.nu %} ({{ p.nu }}){% endif %}{{ ', ' if not loop.last else '.' }}{% endfor %}</p></details>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if uitkomst.laag or uitkomst.hoog or uitkomst.geen or uitkomst.nooit %}
+<div class="cs-verzendbalk" id="mv-balk">
+    <span><strong id="mv-aantal">{{ uitkomst.laag|length + uitkomst.hoog|length }}</strong> <span id="mv-woord">minimums overnemen</span> <span id="mv-inactief"></span></span>
+    <button type="submit" class="btn btn-geel" id="mv-knop">Overnemen</button>
+</div>
+{% endif %}
+{% endif %}
+<style>
+    .mv-rest { padding: 0.75rem 1.1rem; }
+    .mv-rest + .mv-rest { border-top: 1px solid var(--rand-licht); }
+    .mv-rest summary { cursor: pointer; }
+    .mv-rest p { margin: 0.5rem 0 0; }
+    .cs-verzendbalk .cs-zacht, #mv-inactief { color: inherit; }
+</style>

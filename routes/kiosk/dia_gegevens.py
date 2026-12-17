@@ -408,7 +408,8 @@ def _stand_team_weergave(positie, team, club_logos):
     """Bouwt 1 team-rij voor de standen-dia (zie kiosk_scherm.html) --
     Gespeeld en Punten worden hier berekend uit W/GL/V (3-1-0-systeem,
     zelfde als voetbal.nl) i.p.v. los opgeslagen, zodat ze nooit uit de
-    pas kunnen gaan lopen met de ingevulde W/GL/V."""
+    pas kunnen gaan lopen met de ingevulde W/GL/V. Punten in mindering
+    komen mee met een geplakte stand (zie standen_plakken.py)."""
     gewonnen, gelijk, verloren = team["gewonnen"], team["gelijk"], team["verloren"]
     return {
         "positie": positie,
@@ -419,5 +420,5 @@ def _stand_team_weergave(positie, team, club_logos):
         "gelijk": gelijk,
         "verloren": verloren,
         "gespeeld": gewonnen + gelijk + verloren,
-        "punten": gewonnen * 3 + gelijk,
+        "punten": gewonnen * 3 + gelijk - team["mindering"],
     }

@@ -1,0 +1,73 @@
+{% extends basis_template %}
+{# De keuken opzetten (2.30.0, zie keuken_opzetten.py): per product waarin je het koopt, wat dat kost en het minimum. Daarna
+   een begintelling, en dan telt de keuken mee. #}
+{% block titel %}Keuken opzetten{% endblock %}
+{% macro bedrag(x) %}{{ '%.2f'|format(x)|replace('.', ',') }}{% endmacro %}
+{% block venster_titel %}
+<div class="cs-titel">
+    <h1>Keuken opzetten</h1>
+    {% if producten %}<span class="cs-titel-tekst">{{ klaar }} van de {{ producten|length }} producten klaar</span>{% endif %}
+</div>
+{% endblock %}
+{% block inhoud %}
+{% include '_keuken_subnav.html' %}
+{% if producten %}
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <section class="cs-paneel">
+        <div class="cs-paneel-kop"><h2>1. Waarin koop je het?</h2></div>
+        <p class="cs-paneel-tekst cs-zacht">Vul per product in hoeveel er in een zak of doos zit en wat die kost. Het minimum mag leeg
+            blijven; vul je het in, dan komt het product vanzelf op de boodschappenlijst als er minder ligt. Heeft een product al een
+            barcode, dan komt de verpakking daarvandaan.</p>
+        {% for p in producten %}
+        <div class="ko-product">
+            <div class="ko-naam">
+                <strong>{{ p.naam }}</strong>
+                {% if p.klaar %}<span class="cs-punt cs-groen">klaar</span>{% endif %}
+            </div>
+            <div class="ko-velden">
+                {% if p.merken %}
+                <p class="ko-merken">{% for v in p.merken %}{{ v.naam }}: {{ v.aantal }} {{ p.eenheid }}{% if v.per_stuk %} (&euro; {{ bedrag(v.per_stuk * v.aantal) }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>
+                {% else %}
+                <label>Verpakking
+                    <input type="text" name="verpakking_{{ p.id }}" value="{{ p.verpakking if p.aantal }}" list="ko-verpakkingen" placeholder="Zak of doos" maxlength="30" autocomplete="off"></label>
+                <label>Hoeveel erin ({{ p.eenheid }})
+                    <input type="number" inputmode="numeric" min="2" name="aantal_{{ p.id }}" value="{{ p.aantal or '' }}"></label>
+                {% endif %}
+                {% if not p.prijs_per_merk %}
+                <label>Prijs per verpakking
+                    <input type="text" inputmode="decimal" name="inkoop_{{ p.id }}" value="{{ bedrag(p.inkoopprijs) if p.inkoopprijs }}" placeholder="0,00"></label>
+                {% endif %}
+                <label>Minimum ({{ p.eenheid }})
+                    <input type="number" inputmode="numeric" min="0" name="minimum_{{ p.id }}" value="{{ p.minimum or '' }}"></label>
+            </div>
+        </div>
+        {% endfor %}
+        <datalist id="ko-verpakkingen"><option value="Zak"></option><option value="Doos"></option><option value="Pak"></option><option value="Tray"></option></datalist>
+        <div class="cs-paneel-voet"><button type="submit" class="btn btn-geel">Opslaan</button></div>
+    </section>
+</form>
+
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>2. Begintelling</h2>{% if in_gebruik %}<span class="cs-punt cs-groen">gedaan</span>{% endif %}</div>
+    <p class="cs-paneel-tekst">{% if in_gebruik %}De keuken is in gebruik: wat er bij een telling minder ligt, telt als verkocht.
+        {% else %}Tel &eacute;&eacute;n keer wat er nu ligt. Vanaf dan weet de site wat er in de keuken verkocht wordt en wanneer er iets op raakt.{% endif %}</p>
+    <div class="cs-paneel-voet">
+        <a href="{{ url_for('keuken_tellen_lopen') }}" class="btn {{ 'btn-rand' if in_gebruik else 'btn-geel' }}">{{ 'Keuken tellen' if in_gebruik else 'Begintelling doen' }}</a>
+        {% if not in_gebruik %}<span class="cs-zacht">Het kan ook met de handterminal: Keuken, Tellen.</span>{% endif %}
+    </div>
+</section>
+{% else %}
+<div class="cs-paneel"><p class="cs-leeg">Er zijn nog geen actieve producten in de categorie Keuken.</p></div>
+{% endif %}
+<style>
+    .ko-product { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 0.5rem 1.2rem; align-items: center; padding: 0.7rem 1.1rem; border-top: 1px solid var(--rand-licht); }
+    .ko-naam { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
+    .ko-velden { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem 0.9rem; align-items: end; }
+    .ko-velden label { display: grid; gap: 0.2rem; font-size: 0.84rem; font-weight: 600; min-width: 0; }
+    .ko-velden input { width: 100%; }
+    .ko-merken { grid-column: span 2; margin: 0; align-self: center; color: var(--tekst-zacht); font-size: 0.9rem; }
+    @media (max-width: 900px) { .ko-product { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 600px) { .ko-velden { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ko-product { padding: 0.8rem 0.9rem; } }
+</style>
+{% endblock %}

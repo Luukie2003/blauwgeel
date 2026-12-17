@@ -97,6 +97,22 @@ KOLOM_MIGRATIES = [
     ("evenementen", "soort", "TEXT NOT NULL DEFAULT 'druk'"),
     # Voor wie het evenement is (bijv. 'UC'): 'UC Lunch' en 'UC Activiteit' leren dan samen een eigen bijstelling.
     ("evenementen", "groep", "TEXT"),
+    # Feesten (2.30.0, zie feesten.py): een druk evenement met alles erbij. De tijden ('20:00'; een einde vóór het begin is
+    # na middernacht), de map met dia's, het feest waar het op lijkt, hoe druk het wordt (in % van dat feest), de notities
+    # voor de volgende keer, wat dit feest niet nodig heeft ('dias,taken') en wanneer er besteld is.
+    ("evenementen", "begin_tijd", "TEXT"),
+    ("evenementen", "eind_tijd", "TEXT"),
+    ("evenementen", "map_id", "INTEGER"),
+    ("evenementen", "voorbeeld_id", "INTEGER"),
+    ("evenementen", "drukte", "INTEGER NOT NULL DEFAULT 100"),
+    ("evenementen", "notitie", "TEXT"),
+    ("evenementen", "niet_nodig", "TEXT NOT NULL DEFAULT ''"),
+    ("evenementen", "besteld_op", "TEXT"),
+    ("taken", "evenement_id", "INTEGER"),
+    # Een actie die bij een feest hoort, staat alleen tussen deze tijden op het prijzenscherm; zonder tijden altijd.
+    ("kiosk_acties", "evenement_id", "INTEGER"),
+    ("kiosk_acties", "vanaf", "TEXT"),
+    ("kiosk_acties", "tot", "TEXT"),
     # Verkoopdagen (1.46.1): weekdagen waarop de kantine alleen open is als er een thuiswedstrijd is (bijv. zaterdag).
     ("instellingen", "verkoopdagen_wedstrijd", "TEXT NOT NULL DEFAULT ''"),
     # De noodstop (zie noodstop.py): de hele site en de schermen afsluiten. Alleen de eigenaar (gebruikers.eigenaar)
@@ -255,6 +271,11 @@ KOLOM_MIGRATIES = [
     ("kiosk_stand_teams", "gewonnen", "INTEGER NOT NULL DEFAULT 0"),
     ("kiosk_stand_teams", "gelijk", "INTEGER NOT NULL DEFAULT 0"),
     ("kiosk_stand_teams", "verloren", "INTEGER NOT NULL DEFAULT 0"),
+    # Een stand plakken (2.30.0, zie standen_plakken.py): punten in mindering, de naam waaronder het team op voetbal.nl staat
+    # (de naam op de tv mag korter zijn) en wanneer een poule voor het laatst is bijgewerkt.
+    ("kiosk_stand_teams", "mindering", "INTEGER NOT NULL DEFAULT 0"),
+    ("kiosk_stand_teams", "bron_naam", "TEXT"),
+    ("kiosk_stand_poules", "bijgewerkt_op", "TEXT"),
     # Man of the Match-dia (zie kiosk_motm hierboven in schema.sql) -- zelfde
     # aan/uit + volgorde + duur-opzet als de andere blokken hierboven.
     ("kiosk_scherm_instellingen", "toon_motm", "INTEGER NOT NULL DEFAULT 1"),

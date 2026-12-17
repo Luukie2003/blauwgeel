@@ -69,10 +69,15 @@
     <div style="display:flex; align-items:center; justify-content:space-between; gap:0.8rem; flex-wrap:wrap; padding:0.45rem 0; border-top:1px solid var(--rand-licht)">
         <div{% if e.geweest %} class="tekst-zacht"{% endif %}><strong>{{ e.datum.day }}-{{ e.datum.month }}-{{ e.datum.year }}</strong> {{ e.naam }}{% if e.groep %} <span class="tekst-zacht">&middot; {{ e.groep }}</span>{% endif %}
             <span class="badge {{ 'badge-neutraal' if e.soort == 'rustig' else 'badge-laag' }}">{{ 'rustig' if e.soort == 'rustig' else 'druk' }}</span>{% if e.geweest %} (geweest){% endif %}</div>
+        <div style="display:flex; gap:0.5rem">
+        {% if e.soort == 'druk' and huidige_gebruiker_rol == 'beheerder' %}<a href="{{ url_for('feest_detail', evenement_id=e.id) }}" class="btn btn-rand btn-klein">{{ 'Zo ging het' if e.geweest else 'Naar het feest' if e.feest else 'Klaarzetten' }}</a>{% endif %}
+        {% if not e.feest %}
         <form method="post" action="{{ url_for('prognose_evenement_verwijderen', evenement_id=e.id) }}" style="margin:0">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-rand btn-klein">Verwijderen</button>
         </form>
+        {% endif %}
+        </div>
     </div>
     {% endfor %}
     <form method="post" action="{{ url_for('prognose_evenement_toevoegen') }}" style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:flex-end; margin-top:0.6rem">

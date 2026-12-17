@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{# Kloppen de minimums nog (2.30.0, minimums.py)? De pagina staat meteen klaar; het voorstel rekent met het voorspelmodel en
+   komt na het laden (minimumvoorraad_resultaat). #}
+{% block titel %}Minimumvoorraad{% endblock %}
+{% block venster_titel %}
+<div class="cs-titel">
+    <h1>{{ self.titel() }}</h1>
+    <span class="cs-titel-tekst">Past het minimum bij wat er verkocht wordt?</span>
+    <div class="cs-rechts"><a href="{{ url_for('producten_bulk_bewerken') }}" class="btn btn-rand">Alle producten met de hand</a></div>
+</div>
+{% endblock %}
+{% block inhoud %}
+<form method="post" id="mv-formulier">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div data-lazy-bron="{{ url_for('minimumvoorraad_resultaat') }}"
+         data-lazy-fout="Het voorstel kon niet worden berekend. Ververs de pagina om het opnieuw te proberen.">
+        <div class="cs-paneel"><p class="cs-leeg" data-lazy-status>Het voorstel wordt berekend&hellip;</p></div>
+    </div>
+</form>
+<script>
+// De vinkjes: per groep in een keer aan of uit, en onderaan hoeveel je overneemt. Typ je een ander getal, dan staat dat
+// product vanzelf aangevinkt. Het blok komt pas na het laden, dus alles luistert op het formulier.
+(function () {
+    const formulier = document.getElementById("mv-formulier");
+    function tel() {
+        const balk = document.getElementById("mv-balk");
+        if (!balk) return;
+        const gekozen = formulier.querySelectorAll("input[name=kies]:checked").length;
+        const inactief = formulier.querySelectorAll("input[name=inactief]:checked").length;
+        document.getElementById("mv-aantal").textContent = gekozen;
+        document.getElementById("mv-woord").textContent = gekozen === 1 ? "minimum overnemen" : "minimums overnemen";
+        document.getElementById("mv-inactief").textContent = inactief ? "en " + inactief + " op inactief" : "";
+        document.getElementById("mv-knop").disabled = !gekozen && !inactief;
+        formulier.querySelectorAll("input[data-groep]").forEach(function (alles) {
+            const vinkjes = Array.from(formulier.querySelectorAll('tbody[data-groep="' + alles.dataset.groep + '"] input[name=kies]'));
+            alles.checked = vinkjes.length > 0 && vinkjes.every(function (v) { return v.checked; });
+        });
+    }
+    formulier.addEventListener("input", function (e) {
+        if (e.target.matches(".mv-nieuw")) e.target.closest("tr").querySelector("input[name=kies]").checked = e.target.value !== "";
+        tel();
+    });
+    formulier.addEventListener("change", function (e) {
+        if (e.target.matches("input[data-groep]")) {
+            formulier.querySelectorAll('tbody[data-groep="' + e.target.dataset.groep + '"] input[name=kies]').forEach(function (v) { v.checked = e.target.checked; });
+        }
+        tel();
+    });
+    document.addEventListener("lazy-klaar", tel);
+})();
+</script>
+{% endblock %}

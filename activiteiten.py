@@ -5,10 +5,11 @@ teamagenda's), de evenementen (Prognose > Evenementen), de bardiensten (Kantine-
 het weer. De verwachte omzet per dag komt uit het voorspelmodel en haalt de pagina apart op (zie routes/activiteiten.py),
 want dat rekent op de server soms enkele seconden."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import weer
 from helpers.omzet import TRAININGSDAG
+from helpers.tijd import NACHT_TOT
 from voorspelling.basis import dag_is_open, lees_verkoopdagen, lees_wedstrijddagen
 
 DAG_NAMEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
@@ -50,14 +51,22 @@ def bouw_agenda(db, vandaag, dagen=STANDAARD_DAGEN):
         (van_iso, tot_iso),
     ).fetchall())
     evenementen = _per_datum(db.execute(
-        """SELECT datum, naam, COALESCE(soort, 'druk') AS soort, groep FROM evenementen
+        """SELECT id, datum, naam, COALESCE(soort, 'druk') AS soort, groep FROM evenementen
            WHERE datum >= ? AND datum <= ? ORDER BY datum, id""",
         (van_iso, tot_iso),
     ).fetchall())
-    bardiensten = _per_datum(db.execute(
+    # Een dienst die na middernacht begint, staat bij de avond ervoor (zoals de nachtdienst van een feest), en niet op
+    # een dag dat de kantine dicht is. Alleen op de eerste dag blijft hij staan: de avond ervoor staat er niet meer bij.
+    bardiensten = {}
+    for b in db.execute(
         "SELECT datum, start_tijd, eind_tijd, namen FROM kiosk_bardiensten WHERE datum >= ? AND datum <= ? ORDER BY datum, start_tijd",
-        (van_iso, tot_iso),
-    ).fetchall())
+        (van_iso, (tot + timedelta(days=1)).isoformat()),
+    ).fetchall():
+        dag = b["datum"]
+        if b["start_tijd"] and b["start_tijd"] < NACHT_TOT and dag > van_iso:
+            dag = (date.fromisoformat(dag) - timedelta(days=1)).isoformat()
+        if dag <= tot_iso:
+            bardiensten.setdefault(dag, []).append(b)
     weer_per_dag = {
         w["datum"]: w
         for w in db.execute("SELECT * FROM weer_voorspelling WHERE datum >= ? AND datum <= ?", (van_iso, tot_iso)).fetchall()

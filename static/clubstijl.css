@@ -660,3 +660,59 @@ main.cs-ingang-inhoud { display: flex; flex-direction: column; align-items: cent
 .cs-soortdag .badge { white-space: normal; }
 .cs-dagwaarde th { white-space: normal; }
 .cs-melding.cs-melding-info { border-left-color: var(--geel); }
+
+/* ---------- Feesten (2.30.0, templates/feest*.html) ---------- */
+/* Hoe een onderdeel ervoor staat, als stip voor de tekst: nog te doen (rood), bezig, klaar of niet nodig. */
+.fe-stip::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 0.45rem; border-radius: 50%; background: var(--rood); }
+.fe-stip.fe-klaar::before { background: var(--groen); }
+.fe-stip.fe-bezig::before { background: #e0a020; }
+.fe-stip.fe-niet::before { background: #c9c3b4; }
+.fe-bord .fe-niet strong { color: #b5ae9d; }
+/* De feesten die eraan komen: de dag als op een affiche, wat het is, en hoe elk onderdeel ervoor staat. */
+.fe-lijst { list-style: none; margin: 0; padding: 0; }
+.fe-lijst li + li { border-top: 1px solid var(--rand-licht); }
+.fe-rij { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: 0.35rem 1.1rem; align-items: center; padding: 0.9rem 1.1rem 0.9rem 0.8rem; border-left: 4px solid transparent; color: inherit; }
+.fe-rij:hover, .fe-rij:focus-visible { background: #fbf8ee; border-left-color: var(--geel); text-decoration: none; }
+.fe-dag { text-align: center; }
+.fe-dag b { display: block; font: 700 2.2rem/0.95 var(--cs-koppen); color: var(--blauw-donker); font-variant-numeric: tabular-nums; }
+.fe-dag small { color: var(--tekst-zacht); font-size: 0.78rem; font-weight: 600; }
+.fe-wat strong { display: block; font: 600 1.4rem/1.1 var(--cs-koppen); }
+.fe-wat small { color: var(--tekst-zacht); font-size: 0.88rem; }
+.fe-standen { display: grid; grid-template-columns: repeat(2, max-content); gap: 0.15rem 1.4rem; font-size: 0.88rem; color: var(--tekst-zacht); }
+/* Een regel met velden onder een lijst: iets toevoegen zonder naar een andere pagina te gaan. */
+.fe-toevoegen { display: flex; flex-wrap: wrap; gap: 0.6rem 0.8rem; align-items: flex-end; margin: 0; padding: 0.85rem 1.1rem 1rem; border-top: 1px solid var(--rand-licht); }
+.fe-toevoegen .veld { margin: 0; flex: 1 1 10rem; min-width: 0; }
+.fe-toevoegen .veld.smal { flex: 0 0 7.2rem; }
+.fe-toevoegen .btn { flex: none; }
+.fe-toevoegen > p { flex: 1 0 100%; margin: 0; }
+.fe-regels { display: grid; gap: 0.45rem; flex: 1 0 100%; }
+.fe-dienst { display: grid; grid-template-columns: 6.6rem 6.6rem minmax(0, 1fr); gap: 0.5rem; }
+.fe-taak { display: grid; grid-template-columns: minmax(0, 1fr) 8.7rem 7.4rem; gap: 0.5rem; align-items: center; }
+.fe-taak .cs-vink { min-width: 0; }
+.fe-taak input[type=date], .fe-taak select { padding-top: 0.3rem; padding-bottom: 0.3rem; font-size: 0.88rem; }
+.fe-weg { margin: 0; }
+td.fe-knoppen { white-space: nowrap; text-align: right; }
+td.fe-knoppen form { display: inline; }
+.fe-klok { font: 700 1.15rem/1 var(--cs-koppen); color: var(--blauw-donker); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fe-klok .cs-zacht { font: 400 0.85rem/1 var(--cs-letter); }
+tr.fe-uit td { color: var(--tekst-zacht); }
+tr.fe-uit .fe-klok { color: inherit; }
+details.fe-uitklap > summary { cursor: pointer; list-style: none; }
+details.fe-uitklap > summary::-webkit-details-marker { display: none; }
+details.fe-uitklap > summary::after { content: ""; width: 0.5rem; height: 0.5rem; margin: 0 0.3rem 0.2rem auto; border: solid var(--tekst-zacht); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details.fe-uitklap[open] > summary::after { margin-bottom: -0.2rem; transform: rotate(225deg); }
+details.fe-uitklap:not([open]) > summary { border-bottom: 0; }
+.fe-notitie { width: 100%; min-height: 5.5rem; resize: vertical; }
+.fe-citaat { white-space: pre-line; }
+@media (max-width: 720px) {
+    .fe-bord > :first-child { grid-column: 1 / -1; }
+    .fe-bord > :nth-child(even) { border-left: 0; border-top: 1px solid var(--rand-licht); }
+    .fe-bord > :nth-child(odd):not(:first-child) { border-left: 1px solid var(--rand-licht); }
+    .fe-rij { grid-template-columns: 3rem minmax(0, 1fr); padding: 0.8rem 0.9rem 0.85rem 0.6rem; }
+    .fe-standen { grid-column: 2; grid-template-columns: minmax(0, 1fr); }
+    .fe-toevoegen { padding: 0.8rem 0.9rem 0.9rem; }
+    .fe-dienst { grid-template-columns: 1fr 1fr; padding-bottom: 0.35rem; }
+    .fe-dienst > :last-child { grid-column: 1 / -1; }
+    .fe-taak { grid-template-columns: 1fr 1fr; padding-bottom: 0.5rem; border-bottom: 1px solid var(--rand-licht); }
+    .fe-taak > :first-child { grid-column: 1 / -1; }
+}

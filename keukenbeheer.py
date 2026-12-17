@@ -36,6 +36,12 @@ def keuken_producten(db, alleen_actief=True):
     ).fetchall()
 
 
+def keuken_in_gebruik(db):
+    """Of de keuken met de voorraad werkt: er is minstens één keukentelling (de begintelling). Tot die tijd zeggen de
+    voorraad, de inkoop en het minimum van de keukenproducten nog niets (zie keuken_opzetten.py)."""
+    return db.execute("SELECT 1 FROM keuken_tellingen LIMIT 1").fetchone() is not None
+
+
 def keuken_barcodes(db):
     """{barcode: {"product_id", "artikel_id", "aantal", "omschrijving"}} van alle artikelen van keukenproducten, voor
     het scannen bij het tellen en inboeken. "aantal" is in de eenheid van het product: een zak AH frikandellen van 20 is

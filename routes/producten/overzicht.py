@@ -5,8 +5,9 @@ from flask import flash, jsonify, redirect, render_template, request, url_for
 from database import get_db
 from helpers import categorienamen_zonder_verkoopprijsplicht, is_ajax_verzoek
 from helpers.producten import inkoop_per_stuk, omzet_per_eenheid
+from keukenbeheer import keuken_in_gebruik
 from marge import lees_doelmarge
-from productkaart import NIET_GEARCHIVEERD
+from productkaart import KEUKEN_CATEGORIE, NIET_GEARCHIVEERD
 
 
 def _met_kerncijfers(db, producten, niet_verplicht):
@@ -92,6 +93,8 @@ def render_producten_pagina(categorie_vergrendeld=None):
         subcategorieen=subcategorieen,
         niet_verplicht_categorieen=niet_verplicht,
         categorie_vergrendeld=categorie_vergrendeld,
+        # Zolang de keuken nog niet is opgezet zeggen de kerncijfers (onder het minimum, zonder inkoopprijs) niets.
+        keuken_wacht=categorie_vergrendeld == KEUKEN_CATEGORIE and not keuken_in_gebruik(db),
         met_geschiedenis=producten_met_geschiedenis(db),
         aantal_inactief=sum(1 for p in producten if not p["actief"]),
         aantal_gearchiveerd=db.execute(
@@ -204,10 +207,6 @@ def register_routes(app):
             f"SELECT * FROM producten WHERE {NIET_GEARCHIVEERD} ORDER BY actief DESC, categorie, naam"
         ).fetchall()
         return render_template("producten_bulk_bewerken.html", producten=producten)
-
-    @app.route("/producten/minimumvoorraad")
-    def producten_minimumvoorraad():
-        return redirect(url_for("producten_bulk_bewerken"))
 
     @app.route("/producten/besteleenheid")
     def producten_besteleenheid():

@@ -102,11 +102,11 @@ def test_inactief_staat_ook_onderaan_bij_bulk_bewerken(ingelogde_client, db):
     _zet_actief(ingelogde_client, db, ander["id"], actief=True)
 
 
-def test_minimumvoorraad_en_besteleenheid_urls_verwijzen_door_naar_bulk_bewerken(ingelogde_client):
-    for url in ("/producten/minimumvoorraad", "/producten/besteleenheid"):
-        resp = ingelogde_client.get(url)
-        assert resp.status_code == 302
-        assert resp.headers["Location"].endswith("/producten/bulk-bewerken")
+def test_de_oude_url_van_besteleenheid_verwijst_door_naar_bulk_bewerken(ingelogde_client):
+    """/producten/minimumvoorraad verwees hier ook heen, maar is sinds 2.30.0 een eigen pagina (zie test_minimums.py)."""
+    resp = ingelogde_client.get("/producten/besteleenheid")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/producten/bulk-bewerken")
 
 
 def test_bulk_bewerken_slaat_minimumvoorraad_en_besteleenheid_tegelijk_op(ingelogde_client, db):
