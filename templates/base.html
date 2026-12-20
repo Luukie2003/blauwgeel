@@ -137,12 +137,15 @@
     <script>
     // Het voorspelmodel alvast laten rekenen (zie voorspelling_opwarmen): na een nieuwe telling rekent het dan hier op
     // de achtergrond, en hoeft niemand bij de bestellijst, de prognose of een product te wachten. Staat het al klaar,
-    // dan kost het bijna niets. Hooguit eens per 10 minuten per tabblad, en pas als de pagina zelf klaar is.
+    // dan kost het bijna niets. Hooguit eens per 10 minuten per tabblad, behalve na een nieuwe telling (het teken is dan
+    // anders), en pas als de pagina zelf klaar is.
     window.addEventListener('load', function () {
+        var teken = {{ voorspelling_teken()|tojson }};
         try {
             var laatste = parseInt(sessionStorage.getItem('voorspelling-opgewarmd') || '0', 10);
-            if (Date.now() - laatste < 600000) return;
+            if (sessionStorage.getItem('voorspelling-teken') === teken && Date.now() - laatste < 600000) return;
             sessionStorage.setItem('voorspelling-opgewarmd', String(Date.now()));
+            sessionStorage.setItem('voorspelling-teken', teken);
         } catch (e) { /* zonder opslag in de browser gewoon elke keer */ }
         setTimeout(function () {
             fetch('{{ url_for("voorspelling_opwarmen") }}', { credentials: 'same-origin' }).catch(function () {});

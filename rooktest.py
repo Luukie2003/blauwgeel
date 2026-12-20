@@ -23,6 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent
 OVERSLAAN = {"logout", "uitloggen", "weergave_wisselen", "uitrollen_endpoint", "status_pagina", "service_worker", "favicon_ico", "static"}
 OVERSLAAN_DELEN = ("pdf", "csv", "download", "export", "uitlog", "xlsx", "zip")
 MAX_FOUTEN = 10
+CACHE_MAP = "voorspelling_cache"  # de bewaarde uitkomsten van het voorspelmodel, naast de database (zie voorspelling)
 
 # Pagina's met een nummer in het adres (een product, een telling, ...) opent de rooktest met echte nummers uit de
 # database: per soort een of een paar voorbeelden. Een nummer dat niet bestaat geeft hooguit een doorverwijzing.
@@ -114,8 +115,10 @@ def te_openen_met_nummer(app, db):
 
 
 def _kopieer(bron, map_):
-    """Een volledige, consistente kopie van de database (ook als de site er net in schrijft)."""
-    doel = Path(map_) / "rooktest.db"
+    """Een volledige, consistente kopie van de database (ook als de site er net in schrijft). Met dezelfde naam als de
+    echte database, zodat wat het voorspelmodel op de kopie bewaart, ook voor de echte geldt (zie
+    voorspelling._vorige_pad)."""
+    doel = Path(map_) / Path(bron).name
     with sqlite3.connect(f"file:{bron}?mode=ro", uri=True) as van, sqlite3.connect(doel) as naar:
         van.backup(naar)
     return doel
@@ -129,6 +132,13 @@ def draai(bron_db):
             kopie = _kopieer(bron_db, map_)
         except sqlite3.Error as fout:  # geen database om mee te testen: dat zegt niets over de nieuwe code
             return {"afgerond": False, "paginas": 0, "doorverwezen": 0, "fouten": [f"database kopiëren mislukt: {fout}"]}
+        # Wat de site al heeft uitgerekend, mag de rooktest ook gebruiken (dezelfde gegevens): is er aan het voorspelmodel
+        # niets veranderd, dan hoeft hij het niet opnieuw uit te rekenen. Na afloop gaat het andersom (zie hieronder).
+        echte_cache = Path(bron_db).resolve().parent / CACHE_MAP
+        try:
+            shutil.copytree(echte_cache, Path(map_) / CACHE_MAP, ignore=shutil.ignore_patterns("*.bezig", "*.tmp"))
+        except OSError:
+            pass
         try:
             sys.path.insert(0, str(BASE_DIR))
             import mail
@@ -177,12 +187,23 @@ def draai(bron_db):
             paginas += 1
             if len(fouten) >= MAX_FOUTEN:
                 break
+        # Geen fouten: dan gaat de nieuwe code live, en wat de rooktest daarmee heeft uitgerekend (het voorspelmodel, de
+        # terugtoets) gaat naar de echte site. Zo hoeft na het live zetten niemand een minuut op de prognose te wachten.
+        overgenomen = 0
+        if not fouten:
+            try:
+                import voorspelling
+
+                overgenomen = voorspelling.neem_bewaarde_over(Path(map_) / CACHE_MAP, echte_cache)
+            except Exception as fout:  # alleen een gemiste kans: de site rekent het dan zelf
+                print(f"[rooktest] uitkomsten overnemen mislukt: {fout}", file=sys.stderr)
         return {
             "afgerond": True,
             "paginas": paginas,
             "doorverwezen": doorverwezen,
             "fouten": fouten,
             "duur": round(time.monotonic() - begin, 1),
+            "overgenomen": overgenomen,
         }
     finally:
         shutil.rmtree(map_, ignore_errors=True)

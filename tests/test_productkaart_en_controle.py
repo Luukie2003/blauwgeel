@@ -306,3 +306,27 @@ def test_archiveren_alleen_voor_beheerders(client, db):
     resp = client.post(f"/producten/{pid}/archiveren", data={"csrf_token": _csrf(client)}, follow_redirects=True)
     assert "alleen voor beheerders" in resp.data.decode()
     assert db.execute("SELECT gearchiveerd FROM producten WHERE id = ?", (pid,)).fetchone()[0] == 0
+
+
+# ---------- Eén schrijfwijze voor de eenheden (2.31.0) ----------
+
+
+def test_eenheden_in_een_andere_schrijfwijze_worden_een_keer_rechtgezet(db):
+    from database.migraties import _m9_eenheden_in_de_vaste_schrijfwijze
+
+    mars = _product(db, "Mars", eenheid="stuks", besteleenheid="krat")
+    cola = _product(db, "Cola", eenheid=" fles ", besteleenheid="DOOS")
+    eigen = _product(db, "Tosti", eenheid="Flesje", besteleenheid="Bak")  # staat niet in de lijst: blijft zo
+    _m9_eenheden_in_de_vaste_schrijfwijze(db)
+    db.commit()
+    rijen = {r["id"]: (r["eenheid"], r["besteleenheid"]) for r in db.execute(
+        "SELECT id, eenheid, besteleenheid FROM producten WHERE id IN (?, ?, ?)", (mars, cola, eigen))}
+    assert rijen == {mars: ("Stuks", "Krat"), cola: ("Fles", "Doos"), eigen: ("Flesje", "Bak")}
+
+
+def test_snel_aanpassen_zet_de_besteleenheid_in_de_vaste_schrijfwijze(ingelogde_client, db):
+    pid = _product(db, "Sinas", besteleenheid=None, besteleenheid_factor=1)
+    ingelogde_client.post("/producten/bulk-bewerken", data={
+        "csrf_token": _csrf(ingelogde_client), f"eenheid_{pid}": " krat ", f"factor_{pid}": "24",
+    })
+    assert db.execute("SELECT besteleenheid FROM producten WHERE id = ?", (pid,)).fetchone()[0] == "Krat"

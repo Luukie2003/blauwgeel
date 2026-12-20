@@ -117,18 +117,38 @@ def test_een_wijziging_die_niets_met_de_voorspelling_te_maken_heeft_houdt_het_be
     assert bewaren["aantal"]["prognose"] == 1
 
 
-def test_elke_database_heeft_zijn_eigen_bewaarde_uitkomst(app, db, bewaren, tmp_path):
-    import sqlite3
+def _kopie(app, tmp_path, naam="kopie.db"):
     import shutil
+    import sqlite3
 
+    pad = tmp_path / naam
+    shutil.copyfile(app.config["DATABASE"], pad)
+    conn = sqlite3.connect(pad)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def test_elke_database_heeft_zijn_eigen_geheugen(app, db, bewaren, tmp_path, monkeypatch):
+    monkeypatch.setattr(voorspelling, "SCHIJF_AAN", False)
     voorspelling.maak_prognose(db, dagen=7, nu=NU)
-    kopie = tmp_path / "kopie.db"
-    shutil.copyfile(app.config["DATABASE"], kopie)
-    andere = sqlite3.connect(kopie)
-    andere.row_factory = sqlite3.Row
+    andere = _kopie(app, tmp_path)
     voorspelling.maak_prognose(andere, dagen=7, nu=NU)  # zelfde gegevens, ander bestand
     andere.close()
     assert bewaren["aantal"]["prognose"] == 2
+
+
+def test_een_kopie_met_dezelfde_gegevens_gebruikt_het_bewaarde_bestand(app, db, bewaren, tmp_path):
+    """Sinds 2.31.0 hoort de plek van de database niet meer bij de naam van het bestand: wat de rooktest op een kopie van
+    de echte gegevens uitrekent, kan de site daarna gebruiken. Met andere gegevens rekent de kopie wel zelf."""
+    voorspelling.maak_prognose(db, dagen=7, nu=NU)
+    andere = _kopie(app, tmp_path)
+    voorspelling.maak_prognose(andere, dagen=7, nu=NU)
+    assert bewaren["aantal"]["prognose"] == 1 and bewaren["aantal"]["model"] == 1
+    andere.execute("UPDATE producten SET voorraad = voorraad + 3")
+    andere.commit()
+    voorspelling.maak_prognose(andere, dagen=7, nu=NU)
+    andere.close()
+    assert bewaren["aantal"]["prognose"] == 2 and bewaren["aantal"]["model"] == 1
 
 
 def test_de_bewaarplaats_blijft_klein(db, bewaren):

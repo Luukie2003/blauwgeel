@@ -1,6 +1,6 @@
 """Feesten (2.30.0, Start > Feesten): een feest in één keer klaarzetten, en achteraf zien hoe het ging.
 
-Een feest is een druk evenement (de tabel evenementen, zie Prognose > Evenementen): de prognose, de agenda en het overzicht
+Een feest is een druk evenement (de tabel evenementen, zie Start > Agenda): de prognose, de agenda en het overzicht
 kennen het dus meteen, en elk druk evenement van eerder is ook een feest. Daarbij horen:
 
 - dia's: een map op de kantine-tv (kiosk_momenten.py) die alleen tijdens het feest draait;

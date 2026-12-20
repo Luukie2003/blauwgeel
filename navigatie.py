@@ -91,6 +91,7 @@ NAV_ITEMS = [
         "groep": "Voorraad",
         "endpoints": [
             "tellen",
+            "tellen_dagen",
             "tellen_lopen",
             "tellen_lopen_starten",
             "tellen_lopen_hervatten",

@@ -24,6 +24,7 @@ OPEN_ENDPOINTS = {
     # (zie uitrollen.py), plus de statuspagina waarmee het script controleert welke
     # versie er draait.
     "uitrollen_endpoint",
+    "uitrollen_app",
     "status_pagina",
     # De publieke stempagina's hebben geen account nodig, bezoekers scannen
     # 'm via een QR-code of stemmen.kantineblauwgeel.nl, ze loggen nergens in.
@@ -84,7 +85,7 @@ OPEN_ENDPOINTS = {
 # nog live kan), en wat het vergrendel-scherm zelf nodig heeft.
 NOODSTOP_ALTIJD_OPEN = {
     "static", "favicon_ico", "service_worker", "robots_txt", "offline_pagina",
-    "login", "logout", "status_pagina", "uitrollen_endpoint", "noodstop_status",
+    "login", "logout", "status_pagina", "uitrollen_endpoint", "uitrollen_app", "noodstop_status",
 }
 # De tv-schermen en hun polls: die krijgen tijdens een noodstop het vergrendel-scherm.
 KIOSK_SCHERMEN = {"kiosk_prijzen_scherm", "kiosk_scherm", "kiosk_tv", "kiosk_koppelen", "kiosk_tv_scherm"}
@@ -116,6 +117,9 @@ TABLET_CODE_UITGEZONDERD = {"tablet_code_instellen", "logout"}
 GEBRUIK_NIET_LOGGEN = {
     "static",
     "status_pagina",
+    # Een nieuwe versie van de app: klaarzetten vanaf het script dat live zet, en ophalen in de app (2.31.0).
+    "uitrollen_app",
+    "api_app_download",
     # De webpagina in een dia (1.81.0): een onderdeel van het scherm, geen eigen bezoek.
     "kiosk_webpagina_scherm",
     "kiosk_webpagina_voorbeeld",
@@ -381,6 +385,7 @@ SECTIE_ENDPOINTS = {
         "api_app_product_nieuw",
         "api_app_artikel_nieuw",
         "api_app_tellen",
+        "api_app_tellen_dagen",
         "api_app_tellen_verwachting",
         "api_app_tellen_stand",
         "api_app_tellen_controleren",
@@ -472,6 +477,7 @@ SECTIE_ENDPOINTS = {
         "api_factuur_afronden",
         "geschiedenis",
         "tellen",
+        "tellen_dagen",
         "tellen_lopen_starten",
         "tellen_lopen_hervatten",
         "tellen_lopen_afbreken",
@@ -518,8 +524,9 @@ SECTIE_ENDPOINTS = {
         "prognose_stop",
         "prognose_stop_resultaat",
         "prognose_terugblik_resultaat",
-        # De verwachte omzet in de agenda (de agenda zelf mag iedereen zien).
+        # De verwachte omzet in de agenda (de agenda zelf mag iedereen zien), en een dag dicht of open zetten (2.31.0).
         "agenda_omzet",
+        "agenda_dag",
         "bestellijst_pdf_route",
         "bestelling_pdf_route",
         "bestelling_aanmaken",

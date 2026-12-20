@@ -452,6 +452,12 @@ KOLOM_MIGRATIES = [
     ("kiosk_scherm_instellingen", "seizoen_volgorde", "INTEGER NOT NULL DEFAULT 6"),
     ("kiosk_scherm_instellingen", "seizoen_duur_seconden", "INTEGER NOT NULL DEFAULT 15"),
     ("kiosk_scherm_instellingen", "avond_seizoen", "INTEGER NOT NULL DEFAULT 0"),
+    # Een dag die met de hand dicht is gezet, op de agenda of bij het nalopen vóór het tellen (2.31.0): er is die dag echt
+    # niets verkocht, dus ook een evenement maakt hem niet open (zie voorspelling.basis.lees_kalender). Een gewone
+    # uitzondering 'dicht', zoals de winterstop, laat een evenement wel meetellen.
+    ("verkoop_uitzonderingen", "bevestigd", "INTEGER NOT NULL DEFAULT 0"),
+    # Wanneer de dagen sinds de laatste telling voor het laatst zijn nagelopen (zie activiteiten.moet_nalopen).
+    ("instellingen", "dagen_nagelopen_op", "TEXT"),
 ]
 
 
@@ -807,6 +813,21 @@ def _m8_wat_op_is_staat_op_de_tv_als_uitverkocht(db):
     )
 
 
+def _m9_eenheden_in_de_vaste_schrijfwijze(db):
+    """Eenheden die nog van voor de vaste lijst (productkaart.EENHEDEN, 1.45.0) zijn, of uit het snel aanpassen van de
+    besteleenheid komen, staan soms anders geschreven: 'stuks' naast 'Stuks', 'krat' naast 'Krat'. Een eenheid die
+    (hoofdletters en spaties niet meegeteld) in de lijst staat, krijgt de schrijfwijze van de lijst (2.31.0). Wat er
+    niet in staat, blijft zoals het is: dat meldt de gegevenscontrole."""
+    from productkaart import BESTELEENHEDEN, EENHEDEN
+
+    for kolom, lijst in (("eenheid", EENHEDEN), ("besteleenheid", BESTELEENHEDEN)):
+        for naam in lijst:
+            db.execute(
+                f"UPDATE producten SET {kolom} = ? WHERE lower(trim({kolom})) = lower(?) AND {kolom} != ?",
+                (naam, naam, naam),
+            )
+
+
 GENUMMERDE_MIGRATIES = [
     (1, _m1_tapbier_in_de_omzet),
     (2, _m2_opmerking_none_leegmaken),
@@ -816,6 +837,7 @@ GENUMMERDE_MIGRATIES = [
     (6, _m6_bijstelling_in_stuks_weg),
     (7, _m7_bereikbaarheid_is_geen_bezoek),
     (8, _m8_wat_op_is_staat_op_de_tv_als_uitverkocht),
+    (9, _m9_eenheden_in_de_vaste_schrijfwijze),
 ]
 
 

@@ -1,0 +1,62 @@
+{# Vóór het tellen (2.31.0): op welke dagen is er sinds de vorige telling verkocht? Op de stap vóór de looplijst
+   (tellen_dagen.html) en bovenaan Voorraad tellen. n: zie voorspelling.dagen_sinds_laatste_telling; verder: 'lopen' of
+   'tellen' (waar je na 'Klopt' heen gaat); groepen: de bekende groepen voor 'Voor wie'. #}
+{% macro nalopen_formulier(n, verder, groepen) %}
+<form method="post" action="{{ url_for('tellen_dagen') }}" class="nalopen">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="verder" value="{{ verder }}">
+    <p class="nalopen-uitleg">
+        Sinds de vorige telling ({{ n.telling.strftime('%Y-%m-%d %H:%M')|dag_lang }} om {{ n.telling.strftime('%H:%M') }}).
+        Een vinkje betekent: <strong>er is verkocht</strong>. Vink uit wat niet klopt en zet erbij wat er niet staat, dan
+        leert de prognose van de juiste dagen.
+    </p>
+    <div class="nalopen-dagen">
+        {% for d in n.dagen %}
+        <label class="nalopen-dag">
+            <input type="hidden" name="dag" value="{{ d.iso }}">
+            <input type="checkbox" name="open_{{ d.iso }}" value="1"{{ ' checked' if d.open }}>
+            <span><strong>{{ d.label }}</strong>{% if d.eerste %} <span class="tekst-zacht">(na het tellen)</span>{% endif %}
+                <span class="tekst-zacht">{{ d.wat|join(' · ') if d.wat else 'gewone verkoopdag' }}</span></span>
+        </label>
+        {% else %}
+        <p class="leeg" style="margin:0">Volgens de agenda was de kantine sinds de vorige telling dicht.</p>
+        {% endfor %}
+    </div>
+    <details class="nalopen-erbij"{{ ' open' if not n.dagen }}>
+        <summary>Nog een dag met verkoop, bijvoorbeeld een feest of verhuur</summary>
+        <div class="nalopen-velden">
+            <label>Welke dag
+                <select name="nieuw_datum">
+                    {% for k in n.keuzedagen %}<option value="{{ k.iso }}">{{ k.label }}</option>{% endfor %}
+                </select>
+            </label>
+            <label class="nalopen-naam">Wat was er?
+                <input type="text" name="nieuw_naam" maxlength="80" placeholder="Bijv. Feest UC">
+            </label>
+            <label>Voor wie
+                <input type="text" name="nieuw_groep" list="nalopen-groepen" autocomplete="off" placeholder="Bijv. UC" style="width:7rem">
+            </label>
+            <label>Hoe druk
+                <select name="nieuw_soort">
+                    <option value="druk">druk (feest, toernooi)</option>
+                    <option value="rustig">rustig (lunch, vergadering)</option>
+                </select>
+            </label>
+            <datalist id="nalopen-groepen">{% for g in groepen %}<option value="{{ g }}">{% endfor %}</datalist>
+        </div>
+    </details>
+    <button type="submit" class="btn btn-geel">Klopt, verder met tellen</button>
+</form>
+<style>
+    .nalopen { display: grid; gap: 0.7rem; }
+    .nalopen-uitleg { margin: 0; }
+    .nalopen-dagen { display: grid; gap: 0.15rem; }
+    .nalopen-dag { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.45rem 0; border-top: 1px solid var(--rand-licht, #ddd); font-weight: 400; cursor: pointer; }
+    .nalopen-dag input[type=checkbox] { width: 1.3rem; height: 1.3rem; flex: none; margin: 0.1rem 0 0; }
+    .nalopen-erbij > summary { cursor: pointer; color: var(--blauw, #1d4f91); }
+    .nalopen-velden { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; margin-top: 0.5rem; align-items: flex-end; }
+    .nalopen-velden label { display: grid; gap: 0.2rem; font-weight: 400; }
+    .nalopen-naam { flex: 1 1 12rem; }
+    .nalopen .btn { justify-self: start; }
+</style>
+{% endmacro %}

@@ -2,9 +2,10 @@
 
 import csv
 import io
+import re
 import secrets
 
-from flask import Response, request, session
+from flask import Response, request, session, url_for
 
 
 
@@ -53,3 +54,29 @@ def veilig_redirect_pad(pad, fallback):
     return pad
 
 
+# Waar een formulier na het opslaan heen gaat (2.31.0): het veld 'terug' noemt de pagina waar het vandaan kwam.
+TERUG_NAAR = {
+    "agenda": "agenda",
+    "overzicht": "dashboard",
+    "terugblik": "prognose_terugblik",
+    "tellen": "tellen_dagen",
+    "wedstrijden": "wedstrijden_overzicht",
+    "prognose": "prognose_pagina",
+}
+_ANKER = re.compile(r"[a-z0-9-]{1,40}")
+
+
+def terug_url(standaard):
+    """De pagina uit het veld 'terug' (zie TERUG_NAAR), met het veld 'anker' erachter (zoals 'dag-2026-12-19', zodat je
+    terugkomt bij de dag waar je was); zonder 'terug' de url 'standaard'. Van de agenda gaat de gekozen periode mee
+    (dagen), van het nalopen vóór het tellen waar je daarna heen wilde (verder)."""
+    endpoint = TERUG_NAAR.get(request.form.get("terug") or "")
+    if endpoint is None:
+        return standaard
+    args = {}
+    if endpoint == "agenda" and (request.form.get("dagen") or "").isdigit():
+        args["dagen"] = int(request.form["dagen"])
+    if endpoint == "tellen_dagen" and request.form.get("verder") in ("lopen", "tellen"):
+        args["verder"] = request.form["verder"]
+    anker = request.form.get("anker") or ""
+    return url_for(endpoint, **args) + (f"#{anker}" if _ANKER.fullmatch(anker) else "")

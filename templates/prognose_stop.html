@@ -23,7 +23,7 @@
         {% endif %}
     </div>
     <p class="cs-paneel-tekst cs-zacht">{% if periode.laatste_open %}Laatste dag open: {{ periode.laatste_open|string|dag_lang }}. {% endif %}Weer open: {{ periode.eerste_open|string|dag_lang }}.
-        Dit volgt uit de verkoopdagen, de thuiswedstrijden en de uitzonderingen bij <a href="{{ url_for('prognose_pagina') }}#verkoopdagen">Prognose</a>.</p>
+        Dit volgt uit de verkoopdagen, de thuiswedstrijden en de uitzonderingen op de <a href="{{ url_for('agenda') }}#verkoopdagen">agenda</a>.</p>
 </div>
 <div data-lazy-bron="{{ url_for('prognose_stop_resultaat', nr=nr) }}"
      data-lazy-fout="Het plan kon niet worden berekend. Ververs de pagina om het opnieuw te proberen.">
@@ -32,8 +32,8 @@
 {% else %}
 <div class="cs-paneel">
     <p class="cs-leeg">Het komende half jaar is er geen periode van {{ min_dagen }} dagen of langer waarin de kantine dicht is.
-        Zet de winterstop bij <a href="{{ url_for('prognose_pagina') }}#verkoopdagen">Prognose, Verkoopdagen</a> als uitzondering
-        (dicht, met een einddatum); dan staat hier het plan.</p>
+        Zet de winterstop op de <a href="{{ url_for('agenda') }}#toevoegen">agenda</a> (Dicht of extra open, met een
+        einddatum); dan staat hier het plan.</p>
 </div>
 {% endif %}
 {% endblock %}

@@ -65,7 +65,7 @@
                             {% if w.jaar == huidige_jaar and w.week == huidige_week %}loopt nog{% else %}geteld t/m {{ w.geteld_tot.strftime('%d-%m') }}{% endif %}
                         </div>
                         {% elif w.status == 'begin' %}
-                        <div class="cs-punt cs-grijs" title="Er was in deze week al een verkoopdag vóór de eerste telling; die is niet gemeten. Was de kantine toen dicht? Zet die dag dan bij Prognose → Verkoopdagen als uitzondering op dicht.">begin meting</div>
+                        <div class="cs-punt cs-grijs" title="Er was in deze week al een verkoopdag vóór de eerste telling; die is niet gemeten. Was de kantine toen dicht? Zet die dag dan op de Agenda op dicht (Aanpassen bij die dag).">begin meting</div>
                         {% endif %}
                     </td>
                     <td class="cs-getal cs-nowrap">{{ euros(w.omzet) }}</td>

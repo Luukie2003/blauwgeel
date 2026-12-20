@@ -51,7 +51,7 @@ _LEGE_DAG = {
     "teams": (), "weekend": False,
 }
 
-# Per groep (bijv. 'UC', zie Prognose > Evenementen) leert het model een bijstelling bovenop de soort (druk of rustig):
+# Per groep (bijv. 'UC', zie Start > Agenda) leert het model een bijstelling bovenop de soort (druk of rustig):
 # een effect 'groep:uc' dat bij 0 begint. Zo leren 'UC Lunch' en 'UC Activiteit' samen hoe UC afwijkt van een
 # gemiddeld evenement van die soort, zonder dat er een aantal personen nodig is.
 GROEP_PREFIX = "groep:"
@@ -156,6 +156,16 @@ def lees_verkoopdagen(db):
     return (dagen or set(VERKOOPDAGEN_STANDAARD)), uitzonderingen
 
 
+def lees_bevestigd_dicht(db):
+    """De datums (tekst) die met de hand dicht zijn gezet, op de agenda of bij het nalopen vóór het tellen (2.31.0): daar
+    is echt niets verkocht, dus ook een evenement maakt die dag niet open. Een gewone uitzondering 'dicht' (zoals de
+    winterstop) doet dat wel: een feest in de winterstop is gewoon een verkoopdag."""
+    try:
+        return {r[0] for r in db.execute("SELECT datum FROM verkoop_uitzonderingen WHERE open = 0 AND bevestigd = 1")}
+    except Exception:  # kolom bestaat nog niet (oude database)
+        return set()
+
+
 def lees_wedstrijddagen(db):
     """De weekdagen (maandag = 0) waarop de kantine alleen open is als er een thuiswedstrijd is, bijvoorbeeld zaterdag:
     zonder thuiswedstrijd is het dan dicht. Staat apart van de vaste verkoopdagen (zie lees_verkoopdagen)."""
@@ -226,6 +236,8 @@ def lees_kalender(db, van, tot):
     evenementen = lees_evenementen(db, van, tot)
     weekdagen, uitzonderingen = lees_verkoopdagen(db)
     wedstrijddagen = lees_wedstrijddagen(db)
+    for iso in lees_bevestigd_dicht(db):  # echt niets verkocht: een evenement die dag telt dan niet mee
+        evenementen.pop(iso, None)
     kalender = {}
     dag = van
     while dag <= tot:
@@ -299,6 +311,14 @@ def dagsoorten(kenmerken):
 def _dag_venster(dag):
     begin = datetime.combine(dag, time(DAG_BEGIN_UUR, 0))
     return begin, begin + timedelta(days=1)
+
+
+def eerste_dag_na(tijdstip):
+    """De eerste kantinedag (die loopt van 12.00 tot 12.00 uur) die voor het grootste deel na dit tijdstip valt (2.31.0):
+    na een telling op zaterdag om 18.00 uur is dat de zaterdag zelf, na een telling om 10.00 uur ook (de vrijdag is dan
+    al bijna om), na een telling om 01.00 uur 's nachts de dag erna."""
+    dag = (tijdstip - timedelta(hours=DAG_BEGIN_UUR)).date()
+    return dag + timedelta(days=1) if _dag_venster(dag)[1] - tijdstip < timedelta(hours=12) else dag
 
 
 def blootstelling(start, einde, kalender):

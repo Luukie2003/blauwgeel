@@ -127,7 +127,7 @@ def register_routes(app):
         if request.method == "POST":
             (naam, datum, begin, einde), fout = _formulier(vandaag)
             if fout is None and datum < vandaag:
-                fout = "Die dag is al geweest. Een evenement van eerder zet je bij Prognose, Evenementen."
+                fout = "Die dag is al geweest. Een evenement van eerder zet je op de agenda."
             if fout:
                 flash(fout, "error")
             else:

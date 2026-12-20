@@ -14,6 +14,7 @@ import sluitperiode
 from database import get_db
 from helpers import bereken_komende_thuiswedstrijden, now_str
 from helpers.tijd import vandaag_amsterdam
+from helpers.web import terug_url
 from voorspelling import (
     _WEEKDAG,
     berekening_uitleg,
@@ -48,8 +49,8 @@ def _als_perioden(uitzonderingen):
     return perioden
 
 
-def _verkoop_context(db):
-    """Alles voor het blokje "Verkoopdagen" op de pagina."""
+def verkoop_context(db):
+    """Alles voor het blokje "Verkoopdagen" (sinds 2.31.0 op de agenda, en samengevat op de Prognose-pagina)."""
     weekdagen, uitzonderingen = lees_verkoopdagen(db)
     wedstrijddagen = lees_wedstrijddagen(db) - weekdagen
     grens = (date.today() - timedelta(days=UITZONDERINGEN_TERUG_DAGEN)).isoformat()
@@ -101,7 +102,7 @@ def groep_voor(db, naam, ingevuld):
     return None
 
 
-def _evenementen(db):
+def alle_evenementen(db):
     """De evenementen vanaf acht weken geleden: [{id, datum (date), naam, soort, groep, geweest, feest (er is al iets voor
     klaargezet bij Start > Feesten)}]."""
     grens = (date.today() - timedelta(days=UITZONDERINGEN_TERUG_DAGEN)).isoformat()
@@ -123,15 +124,17 @@ def register_routes(app):
         voorspelmodel en dat rekent op de server soms enkele seconden, dus die haalt de pagina na het laden apart op
         (zie prognose_resultaat)."""
         db = get_db()
+        verkoop = verkoop_context(db)
+        vandaag = vandaag_amsterdam()
         return render_template(
             "prognose.html",
             dagen=_horizon(),
             horizonnen=HORIZONNEN,
             categorie=request.args.get("categorie") or "",
-            verkoop=_verkoop_context(db),
+            verkoop=verkoop,
+            perioden=[u for u in verkoop["uitzonderingen"] if u["dagen"] > 1 and u["tot"] >= vandaag],
             thuiswedstrijden=bereken_komende_thuiswedstrijden(db, dagen=14, inclusief_afgelast=True),
-            evenementen=_evenementen(db),
-            evenement_groepen=bekende_groepen(db),
+            evenementen=alle_evenementen(db),
         )
 
     @app.route("/prognose/resultaat")
@@ -172,6 +175,17 @@ def register_routes(app):
             categorieen=categorieen,
         )
 
+    @app.template_global()
+    def voorspelling_teken():
+        """Verandert bij elke nieuwe of weggehaalde telling. Is het anders dan bij het vorige opwarmen in dit tabblad, dan
+        warmt de pagina het model meteen op en niet pas na 10 minuten (zie base.html): na een telling rekent het model
+        opnieuw, en wie dan de bestellijst opent, krijgt zolang het vorige model (zie voorspelling.MAG_VOORLOPIG)."""
+        try:
+            rij = get_db().execute("SELECT COUNT(*), COALESCE(MAX(id), 0), COALESCE(MAX(datum), '') FROM tellingen").fetchone()
+        except Exception:
+            return ""
+        return f"{rij[0]}-{rij[1]}-{rij[2]}"
+
     @app.route("/voorspelling/opwarmen")
     def voorspelling_opwarmen():
         """Laat het voorspelmodel en de verdeling (de omzet per dag) alvast rekenen en bewaren (zie voorspelling.warm_op),
@@ -200,7 +214,7 @@ def register_routes(app):
         bij_wedstrijd = sorted(i for i, k in keuzes.items() if k == "wedstrijd")
         if not altijd:
             flash("Kies minstens één dag waarop de kantine altijd open is.", "error")
-            return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+            return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
         db = get_db()
         db.execute(
             "UPDATE instellingen SET verkoopdagen = ?, verkoopdagen_wedstrijd = ? WHERE id = 1",
@@ -211,7 +225,7 @@ def register_routes(app):
         if bij_wedstrijd:
             tekst += "; alleen bij een thuiswedstrijd: " + ", ".join(_WEEKDAG[i] for i in bij_wedstrijd)
         flash(f"Verkoopdagen opgeslagen: {tekst}. De prognose rekent hier meteen mee.", "success")
-        return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+        return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
 
     @app.route("/prognose/uitzondering", methods=["POST"])
     def prognose_uitzondering_toevoegen():
@@ -223,14 +237,14 @@ def register_routes(app):
             tot = date.fromisoformat(tot_tekst) if tot_tekst else datum
         except ValueError:
             flash("Kies een geldige datum.", "error")
-            return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+            return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
         if tot < datum:
             flash("De einddatum ligt vóór de begindatum.", "error")
-            return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+            return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
         dagen = (tot - datum).days + 1
         if dagen > MAX_PERIODE_DAGEN:
             flash(f"Een periode kan hooguit {MAX_PERIODE_DAGEN} dagen zijn.", "error")
-            return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+            return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
         open_ = 1 if request.form.get("status") == "open" else 0
         opmerking = (request.form.get("opmerking") or "").strip()[:80] or None
         db = get_db()
@@ -245,7 +259,7 @@ def register_routes(app):
             wanneer = (f"{_WEEKDAG[datum.weekday()].capitalize()} {datum.day}-{datum.month}-{datum.year} t/m "
                        f"{_WEEKDAG[tot.weekday()]} {tot.day}-{tot.month}-{tot.year} ({dagen} dagen) staan")
         flash(f"{wanneer} als {'open' if open_ else 'gesloten'}.", "success")
-        return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+        return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
 
     @app.route("/prognose/uitzondering/periode/verwijderen", methods=["POST"])
     def prognose_uitzondering_periode_verwijderen():
@@ -254,24 +268,24 @@ def register_routes(app):
             van = date.fromisoformat((request.form.get("van") or "").strip())
             tot = date.fromisoformat((request.form.get("tot") or "").strip())
         except ValueError:
-            return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+            return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
         db = get_db()
         db.execute("DELETE FROM verkoop_uitzonderingen WHERE datum >= ? AND datum <= ?", (van.isoformat(), tot.isoformat()))
         db.commit()
         flash("Periode verwijderd: die dagen volgen weer de vaste verkoopdagen.", "success")
-        return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+        return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
 
     @app.route("/prognose/uitzondering/<datum>/verwijderen", methods=["POST"])
     def prognose_uitzondering_verwijderen(datum):
         try:
             iso = date.fromisoformat(datum).isoformat()
         except ValueError:
-            return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+            return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
         db = get_db()
         db.execute("DELETE FROM verkoop_uitzonderingen WHERE datum = ?", (iso,))
         db.commit()
         flash("Uitzondering verwijderd: die dag volgt weer de vaste verkoopdagen.", "success")
-        return redirect(url_for("prognose_pagina") + "#verkoopdagen")
+        return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
 
     @app.route("/prognose/evenement", methods=["POST"])
     def prognose_evenement_toevoegen():
@@ -281,11 +295,11 @@ def register_routes(app):
             datum = date.fromisoformat((request.form.get("datum") or "").strip())
         except ValueError:
             flash("Kies een geldige datum.", "error")
-            return redirect(url_for("prognose_pagina") + "#evenementen")
+            return redirect(terug_url(url_for("agenda") + "#toevoegen"))
         naam = " ".join((request.form.get("naam") or "").split())[:80]
         if not naam:
             flash("Geef het evenement een naam, bijvoorbeeld 'Jeugdtoernooi'.", "error")
-            return redirect(url_for("prognose_pagina") + "#evenementen")
+            return redirect(terug_url(url_for("agenda") + "#toevoegen"))
         soort = "rustig" if request.form.get("soort") == "rustig" else "druk"
         db = get_db()
         groep = groep_voor(db, naam, request.form.get("groep"))
@@ -293,6 +307,8 @@ def register_routes(app):
             "INSERT INTO evenementen (datum, naam, soort, groep, aangemaakt_door, aangemaakt_op) VALUES (?, ?, ?, ?, ?, ?)",
             (datum.isoformat(), naam, soort, groep, session.get("gebruiker_naam"), now_str()),
         )
+        # Stond die dag met de hand op dicht (er is niets verkocht)? Met een evenement erbij is er wel verkocht.
+        db.execute("DELETE FROM verkoop_uitzonderingen WHERE datum = ? AND open = 0 AND bevestigd = 1", (datum.isoformat(),))
         db.commit()
         flash(
             f"{naam} op {_WEEKDAG[datum.weekday()]} {datum.day}-{datum.month}-{datum.year} telt mee in de prognose"
@@ -302,9 +318,9 @@ def register_routes(app):
                if soort == "druk" and datum >= date.today() and session.get("gebruiker_rol") == "beheerder" else ""),
             "success",
         )
-        # Vanuit 'Was er iets bijzonders?' (2.28.0) terug naar het overzicht of naar Prognose en verkoop.
-        terug = {"overzicht": url_for("dashboard"), "terugblik": url_for("prognose_terugblik")}.get(request.form.get("terug"))
-        return redirect(terug or url_for("prognose_pagina") + "#evenementen")
+        # Terug naar waar het vandaan kwam: de agenda (bij die dag), 'Was er iets bijzonders?' (2.28.0) op het overzicht
+        # of bij Prognose en verkoop, of het nalopen vóór het tellen.
+        return redirect(terug_url(url_for("agenda") + f"#dag-{datum.isoformat()}"))
 
     @app.route("/prognose/evenement/<int:evenement_id>/verwijderen", methods=["POST"])
     def prognose_evenement_verwijderen(evenement_id):
@@ -315,7 +331,7 @@ def register_routes(app):
         else:
             feesten.verwijder(db, evenement_id)
             flash("Evenement verwijderd.", "success")
-        return redirect(url_for("prognose_pagina") + "#evenementen")
+        return redirect(terug_url(url_for("agenda") + "#toevoegen"))
 
     @app.route("/prognose/terugblik")
     def prognose_terugblik():

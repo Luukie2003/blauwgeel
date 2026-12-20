@@ -84,7 +84,7 @@ def test_per_weekdag_dicht_altijd_open_of_alleen_bij_een_wedstrijd(ingelogde_cli
     rij = db.execute("SELECT verkoopdagen, verkoopdagen_wedstrijd FROM instellingen").fetchone()
     assert (rij["verkoopdagen"], rij["verkoopdagen_wedstrijd"]) == ("2", "5")
 
-    tekst = ingelogde_client.get("/prognose").data.decode()
+    tekst = ingelogde_client.get("/agenda").data.decode()
     assert "woensdag; zaterdag alleen bij een thuiswedstrijd" in tekst
     assert 'value="wedstrijd" selected' in tekst
 
@@ -94,10 +94,10 @@ def test_uitzondering_op_een_wedstrijddag_is_zoals_gewoonlijk_als_het_klopt_met_
     zaterdag = _volgende_zaterdag()
     db.execute("INSERT INTO verkoop_uitzonderingen (datum, open) VALUES (?, 0)", (zaterdag.isoformat(),))
     db.commit()
-    assert "(zoals gewoonlijk)" in ingelogde_client.get("/prognose").data.decode()  # dicht zonder wedstrijd
+    assert "(zoals gewoonlijk)" in ingelogde_client.get("/agenda").data.decode()  # dicht zonder wedstrijd
 
     _wedstrijd(db, zaterdag)
-    assert "(zoals gewoonlijk)" not in ingelogde_client.get("/prognose").data.decode()  # dicht ondanks de wedstrijd
+    assert "(zoals gewoonlijk)" not in ingelogde_client.get("/agenda").data.decode()  # dicht ondanks de wedstrijd
 
 
 def test_minstens_een_dag_altijd_open(ingelogde_client, db):

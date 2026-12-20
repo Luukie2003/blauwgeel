@@ -11,7 +11,10 @@ Wat het doet:
      vastgezette pakketten te installeren, alle pagina's met de nieuwe code op een kopie van de echte
      database te openen (de rooktest; lukt iets daarvan niet, dan zet de server de vorige versie terug)
      en de web-app te herstarten;
-  5. wacht tot /status laat zien dat de nieuwe versie echt draait.
+  5. wacht tot /status laat zien dat de nieuwe versie echt draait;
+  6. zet de gebouwde handterminal-app op de server als die nieuwer is (POST /uitrollen/app/handterminal, ondertekend),
+     zodat de Zebra zichzelf kan bijwerken (zie app_updates.py). Alleen een release-APK met de vaste sleutel, van de
+     versie die de site de nieuwste noemt (HANDTERMINAL_APP_VERSIE).
 
 Valt de verbinding met de server weg voordat er een antwoord is (dat gebeurt soms als de server na een gelukte uitrol
 al herstart), dan kijkt het script via /status of de nieuwe versie draait, in plaats van te stoppen met een fout.
@@ -31,6 +34,7 @@ import argparse
 import http.client
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -47,6 +51,11 @@ from uitrollen import maak_handtekening  # noqa: E402
 BASIS_URL = os.environ.get("KANTINE_URL", "https://www.kantineblauwgeel.nl").rstrip("/")
 GEHEIM_PAD = Path.home() / ".config" / "kantine" / "uitrol_geheim"
 WACHT_OP_STATUS_SECONDEN = 90
+# De handterminal-app (zie android-apps/README.md): waar de release-build staat, en het begin van de SHA-256 van het
+# certificaat van handterminal.jks. Een APK met een andere sleutel installeert de Zebra niet over de bestaande heen.
+APK_MAP = Path.home() / ".kantine-apps" / "build" / "handterminal" / "outputs" / "apk" / "release"
+APK_CERTIFICAAT = "f2433fb5"
+APKSIGNER = Path.home() / "Library" / "Android" / "sdk" / "build-tools" / "34.0.0" / "apksigner"
 
 
 def fout(tekst):
@@ -129,6 +138,72 @@ def vraag_server(geheim):
         return None, {"verbinding": str(getattr(e, "reason", None) or e) or type(e).__name__}
 
 
+def lees_apk(map_=None):
+    """(pad, versie, versiecode) van de laatst gebouwde release-APK van de handterminal, of None."""
+    map_ = Path(map_ or APK_MAP)
+    try:
+        element = json.loads((map_ / "output-metadata.json").read_text(encoding="utf-8"))["elements"][0]
+        pad = map_ / element["outputFile"]
+        return (pad, str(element["versionName"]), int(element["versionCode"])) if pad.is_file() else None
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def met_releasesleutel(pad):
+    """True als de APK met de sleutel van de handterminal is ondertekend, anders False (ook als het niet te controleren
+    is: dan liever niet klaarzetten)."""
+    if not APKSIGNER.exists():
+        return False
+    uit = subprocess.run([str(APKSIGNER), "verify", "--print-certs", str(pad)], capture_output=True, text=True, check=False)
+    return uit.returncode == 0 and f"certificate SHA-256 digest: {APK_CERTIFICAAT}" in uit.stdout
+
+
+def nieuwste_app_versie():
+    """HANDTERMINAL_APP_VERSIE uit routes/app_api.py: de versie die de site de nieuwste noemt."""
+    gevonden = re.search(r'^HANDTERMINAL_APP_VERSIE = "([^"]+)"', (REPO / "routes" / "app_api.py").read_text(encoding="utf-8"), re.M)
+    return gevonden.group(1) if gevonden else None
+
+
+def zet_app_klaar(geheim, status):
+    """Zet de gebouwde handterminal-app op de server, als die er nog niet staat (zie stap 6 bovenaan). Geeft een regel
+    om te tonen, of None als er niets te doen was."""
+    apk = lees_apk()
+    if apk is None:
+        return None  # op deze computer (nog) niet gebouwd
+    pad, versie, code = apk
+    if (status.get("apps") or {}).get("handterminal") == versie:
+        return None  # staat er al
+    if versie != nieuwste_app_versie():
+        return (f"! De gebouwde handterminal-app is {versie}, de site noemt {nieuwste_app_versie()} de nieuwste: niet op "
+                "de server gezet. Bouw eerst de nieuwe versie (zie android-apps/README.md).")
+    if not met_releasesleutel(pad):
+        return "! De gebouwde handterminal-app is niet met de vaste sleutel ondertekend (of apksigner ontbreekt): niet op de server gezet."
+    inhoud = pad.read_bytes()
+    tijdstip = int(time.time())
+    from app_updates import te_ondertekenen
+
+    verzoek = urllib.request.Request(
+        BASIS_URL + "/uitrollen/app/handterminal", data=inhoud, method="POST",
+        headers={
+            "Content-Type": "application/vnd.android.package-archive",
+            "X-App-Versie": versie, "X-App-Code": str(code), "X-Uitrol-Tijd": str(tijdstip),
+            "X-Uitrol-Handtekening": maak_handtekening(geheim, tijdstip, te_ondertekenen("handterminal", versie, str(code), inhoud)),
+        },
+    )
+    try:
+        with urllib.request.urlopen(verzoek, timeout=180) as antwoord:
+            json.loads(antwoord.read().decode())
+    except urllib.error.HTTPError as e:
+        try:
+            reden = json.loads(e.read().decode()).get("fout")
+        except ValueError:
+            reden = None
+        return f"! De handterminal-app {versie} kon niet op de server (HTTP {e.code}{': ' + reden if reden else ''})."
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        return f"! De handterminal-app {versie} kon niet op de server ({e})."
+    return f"✓ Handterminal-app {versie} staat op de server: de Zebra (vanaf 3.4.0) werkt zichzelf bij."
+
+
 def lees_status():
     try:
         with urllib.request.urlopen(BASIS_URL + "/status", timeout=15) as antwoord:
@@ -191,6 +266,8 @@ def main():
         print(f"✓ Live: versie {status['versie']} ({status['commit']}) op {BASIS_URL}. Hoe de rooktest op de server "
               "uitkwam, is niet bekend (er kwam geen antwoord); was er een fout, dan had de server de vorige versie "
               "teruggezet.")
+        if regel := zet_app_klaar(geheim, status):
+            print(regel)
         return 0
     if code == 404:
         return fout("live zetten staat nog niet aan op de server (uitrol_geheim.txt ontbreekt daar). Zie --maak-geheim.")
@@ -202,8 +279,10 @@ def main():
 
     rooktest = antwoord.get("rooktest")
     if rooktest and rooktest.get("afgerond"):
+        overgenomen = rooktest.get("overgenomen")
         print(f"✓ Rooktest op de server: {rooktest['paginas']} pagina's met de echte gegevens geopend, zonder fouten "
-              f"({rooktest.get('duur', '?')} s).")
+              f"({rooktest.get('duur', '?')} s"
+              + (f"; {overgenomen} uitkomsten van het voorspelmodel staan meteen klaar" if overgenomen else "") + ").")
     elif rooktest:
         print(f"! Rooktest op de server niet afgerond ({'; '.join(rooktest.get('fouten', []))}); de nieuwe versie gaat wel live.")
 
@@ -213,6 +292,8 @@ def main():
         status = lees_status()
         if status and status.get("commit") == lokaal:
             print(f"✓ Server draait al {lokaal} (versie {status['versie']}): niets te doen.")
+            if regel := zet_app_klaar(geheim, status):
+                print(regel)
             return 0
 
     print("→ Wachten tot de nieuwe versie draait ...", flush=True)
@@ -220,6 +301,8 @@ def main():
     if not status:
         return fout(f"na {WACHT_OP_STATUS_SECONDEN} s draait {lokaal} nog niet. Kijk op PythonAnywhere (Web-tab → Reload) en /status.")
     print(f"✓ Live: versie {status['versie']} ({status['commit']}) op {BASIS_URL}")
+    if regel := zet_app_klaar(geheim, status):
+        print(regel)
     return 0
 
 

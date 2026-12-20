@@ -15,6 +15,7 @@ import json
 from datetime import date, datetime
 
 from flask import g, jsonify, request, session
+from werkzeug.datastructures import MultiDict
 
 import barcodes
 import kiosk_timers
@@ -36,7 +37,7 @@ from helpers import (
     now_str,
 )
 from helpers.kas import KASSA_COUPURES
-from helpers.tijd import vandaag_amsterdam
+from helpers.tijd import format_dag_lang, vandaag_amsterdam
 from helpers.producten import inkoop_per_stuk, omzet_per_eenheid
 from keukenbeheer import (
     KEUKEN_NIET_BESTELLEN,
@@ -64,6 +65,7 @@ from routes.kassa import boek_kassa_mutatie, keur_kassa_telling_goed, maak_kassa
 from routes.kluis import boek_kluis_mutatie, keur_kluis_telling_goed, maak_kluis_telling
 from voorspelling.basis import lees_verkoopdagen, lees_wedstrijddagen
 from routes.logboek import logboek_overslaan, schrijf_logboek, toestel
+from routes.tellen.nalopen import nalopen_melding, nalopen_nodig, sla_nalopen_op
 
 RECENTE_GELDTELLINGEN = 6
 RECENTE_GELDBEWEGINGEN = 5
@@ -552,7 +554,7 @@ def register_routes(app):
 
     @app.route("/api/app/verkoopdagen", methods=["GET", "POST"])
     def api_app_verkoopdagen():
-        """Op welke dagen de kantine open is, zoals Prognose > Verkoopdagen op de site: per weekdag (maandag = 0)
+        """Op welke dagen de kantine open is, zoals de vaste verkoopdagen op de Agenda van de site: per weekdag (maandag = 0)
         'altijd', 'wedstrijd' (alleen bij een thuiswedstrijd) of 'dicht'. POST {dagen: {"0": "altijd", ...}}; minstens één
         dag moet altijd open zijn. De prognose rekent er meteen mee (de verkoopdagen zitten in zijn vingerafdruk)."""
         db = get_db()
@@ -576,6 +578,47 @@ def register_routes(app):
             "dagen": [{"dag": i, "naam": _WEEKDAGEN[i],
                        "keuze": "altijd" if i in altijd else ("wedstrijd" if i in wedstrijd else "dicht")} for i in range(7)],
             "melding": melding,
+        })
+
+    @app.route("/api/app/tellen/dagen", methods=["GET", "POST"])
+    def api_app_tellen_dagen():
+        """Vóór het tellen (2.31.0): op welke dagen is er sinds de vorige telling verkocht? Zoals op de site (zie
+        routes/tellen/nalopen.py). GET: {"nodig": false}, of {"nodig": true, "geteld" (de vorige telling), "dagen":
+        [{"iso", "label" ('wo 16-12'), "open", "wat" (tekst, of leeg: een gewone verkoopdag), "eerste" (de dag van de
+        telling zelf)}], "keuzedagen": [{"iso", "label"}] (voor een dag met verkoop erbij), "groepen"}. POST {"dagen":
+        {iso: true|false}, "nieuw": {"datum", "naam", "groep", "soort": "druk"|"rustig"} of null, "verzoek_id"}."""
+        db = get_db()
+        if request.method == "POST":
+            data = _data()
+
+            def actie(db):
+                dagen = data.get("dagen") if isinstance(data.get("dagen"), dict) else {}
+                nieuw = data.get("nieuw") if isinstance(data.get("nieuw"), dict) else {}
+                velden = MultiDict(
+                    [("dag", str(iso)) for iso in dagen]
+                    + [(f"open_{iso}", "1") for iso, verkocht in dagen.items() if verkocht is True]
+                    + [(f"nieuw_{veld}", str(nieuw.get(veld) or "")) for veld in ("datum", "naam", "groep", "soort")]
+                )
+                gewijzigd, nieuw_tekst = sla_nalopen_op(db, velden, session.get("gebruiker_naam"))
+                melding = nalopen_melding(gewijzigd, nieuw_tekst)
+                g.logboek_tekst = melding
+                return {"status": "nagelopen", "melding": melding}, 200
+
+            return eenmalig(actie)
+        gegevens = nalopen_nodig(db)
+        if gegevens is None:
+            return jsonify({"nodig": False})
+        from routes.prognose import bekende_groepen
+
+        geteld = gegevens["telling"].strftime("%Y-%m-%d %H:%M")
+        return jsonify({
+            "nodig": True,
+            "geteld": geteld,
+            "geteld_tekst": f"{format_dag_lang(geteld)} om {geteld[11:]}",  # zoals op de site: 'woensdag 16 december om 21:30'
+            "dagen": [{"iso": d["iso"], "label": d["label"], "open": bool(d["open"]), "wat": " · ".join(d["wat"]),
+                       "eerste": bool(d.get("eerste"))} for d in gegevens["dagen"]],
+            "keuzedagen": gegevens["keuzedagen"],
+            "groepen": bekende_groepen(db),
         })
 
     # ------------------------------------------------------------ keuken

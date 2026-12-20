@@ -268,3 +268,72 @@ def test_een_andere_beheerder_komt_niet_op_de_pagina(client, db):
     _login(client, "beheerder2")
     resp = client.get("/beheer/systeemstatus")
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/")
+
+
+# ---------- Een agenda-link die even niet lukt (2.31.0) ----------
+
+
+def _twee_feeds(db):
+    db.execute("INSERT INTO agenda_feeds (url, team) VALUES ('https://goed.example/a.ics', 'JO11-1')")
+    db.execute("INSERT INTO agenda_feeds (url, team) VALUES ('https://traag.example/b.ics', 'JO13-1')")
+    db.commit()
+
+
+def test_de_dagelijkse_taak_probeert_een_storing_nog_eens(db, pad, monkeypatch, mails):
+    _twee_feeds(db)
+    pogingen, gewacht = [], []
+
+    def haal_op(url):
+        pogingen.append(url)
+        if "traag" in url and pogingen.count(url) < 3:
+            raise TimeoutError("timed out")
+        return ("JO13-1" if "traag" in url else "JO11-1"), []
+
+    def wacht(seconden):
+        gewacht.append(seconden)
+        # Terwijl de taak wacht, kan de site gewoon opslaan: er wordt pas na het ophalen geschreven.
+        import sqlite3
+
+        andere = sqlite3.connect(pad, timeout=0)
+        andere.execute("UPDATE instellingen SET verkoopdagen = verkoopdagen WHERE id = 1")
+        andere.commit()
+        andere.close()
+
+    monkeypatch.setattr(agenda, "haal_feed_op", haal_op)
+    monkeypatch.setattr(agenda, "_wacht", wacht)
+    agenda.dagelijkse_taak(db_pad=pad)
+    assert pogingen.count("https://traag.example/b.ics") == 3
+    assert gewacht == [agenda.OPNIEUW_NA_SECONDEN] * 2
+    assert _stand(db, "agenda", datetime.now())["stand"] == "ok"
+
+
+def test_een_link_die_niet_bestaat_wordt_niet_opnieuw_geprobeerd(db, pad, monkeypatch, mails):
+    from urllib.error import HTTPError
+
+    _twee_feeds(db)
+    pogingen = []
+
+    def haal_op(url):
+        pogingen.append(url)
+        if "traag" in url:
+            raise HTTPError(url, 404, "Not Found", None, None)
+        return "JO11-1", []
+
+    monkeypatch.setattr(agenda, "haal_feed_op", haal_op)
+    agenda.dagelijkse_taak(db_pad=pad)
+    assert pogingen.count("https://traag.example/b.ics") == 1
+    assert _stand(db, "agenda", datetime.now())["melding"].startswith("Niet gelukt voor JO13-1")
+
+
+def test_de_knop_nu_verversen_wacht_niet(db, pad, monkeypatch):
+    _twee_feeds(db)
+    pogingen = []
+
+    def haal_op(url):
+        pogingen.append(url)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(agenda, "haal_feed_op", haal_op)
+    monkeypatch.setattr(agenda, "_wacht", lambda s: pytest.fail("de knop mag niet wachten"))
+    assert agenda.ververs_wedstrijden(db_pad=pad) == 0
+    assert len(pogingen) == 2

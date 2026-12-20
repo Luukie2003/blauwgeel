@@ -15,14 +15,20 @@ virtualenv nodig)."""
 
 import re
 import sqlite3
+import time
 from datetime import datetime
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import urlopen
 from zoneinfo import ZoneInfo
 
 BASE_DIR = Path(__file__).parent
 DB_PAD = BASE_DIR / "voorraad.db"
 TIMEOUT_SECONDEN = 15
+# De dagelijkse taak probeert een agenda-link die niet lukt (een storing of een trage server bij de bond) nog twee keer
+# (2.31.0). De knop "Nu verversen" niet: daar wacht iemand op.
+TAAK_POGINGEN = 3
+OPNIEUW_NA_SECONDEN = 25
 
 # Deelstring waarmee we onze eigen club herkennen in de wedstrijdomschrijving
 # (bijv. "Blauw Geel'15 2-Potetos 4"), om te bepalen of het een thuis- of
@@ -127,6 +133,27 @@ def haal_feed_op(url):
     return team, _parse_ics(tekst)
 
 
+_wacht = time.sleep  # de tests wachten niet echt (tests/conftest.py)
+
+
+def _haal_feed_op_met_pogingen(url, pogingen):
+    """haal_feed_op, en bij een netwerkfout nog eens (tot 'pogingen' keer). Een link die niet bestaat of geen toegang
+    geeft (een 4xx-antwoord) of een agenda die niet te lezen is, lukt de volgende keer ook niet: die meteen opgeven."""
+    for poging in range(1, pogingen + 1):
+        try:
+            return haal_feed_op(url)
+        except HTTPError as fout:
+            if poging == pogingen or 400 <= fout.code < 500:
+                raise
+            reden = fout
+        except OSError as fout:  # geen verbinding, time-out, ...
+            if poging == pogingen:
+                raise
+            reden = fout
+        print(f"[agenda] Poging {poging} mislukt ({reden}), over {OPNIEUW_NA_SECONDEN} s opnieuw")
+        _wacht(OPNIEUW_NA_SECONDEN)
+
+
 def controleer_feeds(urls):
     """Test elke feed-link zonder de database te wijzigen -- voor de
     'Controleren'-knop in Club instellingen."""
@@ -198,7 +225,7 @@ def _vervang_handmatige_wedstrijden(conn, team, wedstrijden):
         )
 
 
-def ververs_wedstrijden(db_pad=None, mislukt=None):
+def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1):
     """Haalt alle ingestelde feeds op en voegt nieuwe wedstrijden toe aan de
     database -- zowel komende als al gespeelde, want gespeelde wedstrijden
     blijven bewust bewaard als geschiedenis in plaats van verwijderd te
@@ -208,7 +235,10 @@ def ververs_wedstrijden(db_pad=None, mislukt=None):
     teamnaam per feed bij zodra die bekend is. Geeft het aantal nieuw
     toegevoegde wedstrijden terug, of None als er geen feeds zijn
     ingesteld. Geef je een lijst mee als 'mislukt', dan komt daar per feed
-    die niet lukte {"feed", "team", "fout"} in (voor de systeemstatus)."""
+    die niet lukte {"feed", "team", "fout"} in (voor de systeemstatus).
+    pogingen: hoe vaak een feed met een netwerkfout geprobeerd wordt (zie
+    TAAK_POGINGEN). Eerst wordt alles opgehaald en pas daarna geschreven:
+    zo blijft de database niet bezet terwijl er gewacht wordt."""
     db_pad = db_pad or DB_PAD
     if not Path(db_pad).exists():
         print("[agenda] Database bestaat nog niet -- niets te doen.")
@@ -222,15 +252,19 @@ def ververs_wedstrijden(db_pad=None, mislukt=None):
         print("[agenda] Geen agenda-links ingesteld -- niets te doen.")
         return None
 
-    aantal = 0
+    opgehaald = []
     for feed in feeds:
         try:
-            team, wedstrijden = haal_feed_op(feed["url"])
+            team, wedstrijden = _haal_feed_op_met_pogingen(feed["url"], pogingen)
         except Exception as fout:
             print(f"[agenda] Ophalen mislukt voor feed #{feed['id']}: {fout}")
             if mislukt is not None:
                 mislukt.append({"feed": feed["id"], "team": feed["team"], "fout": str(fout)})
             continue
+        opgehaald.append((feed, team, wedstrijden))
+
+    aantal = 0
+    for feed, team, wedstrijden in opgehaald:
         conn.execute("UPDATE agenda_feeds SET team = ? WHERE id = ?", (team, feed["id"]))
         _vervang_handmatige_wedstrijden(conn, team, wedstrijden)
         for wedstrijd in wedstrijden:
@@ -296,7 +330,7 @@ def dagelijkse_taak(db_pad=None):
 
     mislukt = []
     try:
-        aantal = ververs_wedstrijden(db_pad, mislukt=mislukt)
+        aantal = ververs_wedstrijden(db_pad, mislukt=mislukt, pogingen=TAAK_POGINGEN)
     except Exception as fout:
         taakstatus.registreer("agenda", False, f"Verversen gecrasht: {fout}", db_pad=db_pad)
         raise

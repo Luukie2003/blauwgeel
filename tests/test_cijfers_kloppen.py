@@ -268,7 +268,7 @@ def test_winterstop_zonder_stop_of_voorspelling(ingelogde_client, db):
     db.execute("DELETE FROM verkoop_uitzonderingen")
     db.execute("UPDATE instellingen SET verkoopdagen = '2,5' WHERE id = 1")
     db.commit()
-    assert "als uitzondering" in ingelogde_client.get("/prognose/winterstop").data.decode()
+    assert "Dicht of extra open, met een" in ingelogde_client.get("/prognose/winterstop").data.decode()
     assert ingelogde_client.get("/prognose/winterstop/resultaat").data == b""
     _dicht(db, datetime.now().date() + timedelta(days=8), 30)
     assert "te weinig tellingen" in ingelogde_client.get("/prognose/winterstop/resultaat").data.decode()

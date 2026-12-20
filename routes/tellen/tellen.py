@@ -7,6 +7,7 @@ from helpers import now_datetime_local, now_str
 from productkaart import TELLEN_VOORWAARDE
 from routes.tellen.looplijst import eerder_geteld
 from routes.tellen.looplijst_opslag import loop_bijwerken, loop_onderbroken
+from routes.tellen.nalopen import nalopen_nodig
 from routes.tellen.verwerken import verwerk_telling
 
 
@@ -53,8 +54,13 @@ def register_routes(app):
             f"SELECT * FROM producten WHERE {TELLEN_VOORWAARDE} ORDER BY categorie, naam"
         ).fetchall()
         loop_bijwerken(db)  # wat er in de app of op een ander toestel is afgebroken, staat hier ook niet meer
+        nalopen = nalopen_nodig(db)  # eerst: op welke dagen is er sinds de vorige telling verkocht? (2.31.0)
+        if nalopen:
+            from routes.prognose import bekende_groepen
         return render_template(
             "tellen.html",
+            nalopen=nalopen,
+            evenement_groepen=bekende_groepen(db) if nalopen else [],
             producten=producten,
             nu_datetime_local=now_datetime_local(),
             loop_onderbroken=loop_onderbroken(db, len(producten)),

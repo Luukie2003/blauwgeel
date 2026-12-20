@@ -18,3 +18,5 @@ voorspelling_cache/
 # Verkleinde kopieën van de productfoto's: worden vanzelf gemaakt (helpers/afbeeldingen.py)
 static/product_afbeeldingen/klein/
 static/product_afbeeldingen/middel/
+# De nieuwste versie van de handterminal-app op de server (app_updates.py): groot, en de repository is openbaar
+app_updates/

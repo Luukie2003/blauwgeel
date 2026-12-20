@@ -1,20 +1,27 @@
 {% extends basis_template %}
+{# Start > Agenda (2.31.0: de centrale pagina): per dag wat er in de kantine gebeurt, sinds de laatste telling en de komende
+   weken, met per dag 'Aanpassen' (dicht of toch open, een wedstrijd afgelast, een evenement erbij of weg), en onderaan
+   alles wat je instelt: iets toevoegen, de vaste verkoopdagen en de uitzonderingen (zoals de winterstop). De formulieren
+   gebruiken de bestaande routes met terug=agenda (zie helpers.web.terug_url). #}
 {% block titel %}Agenda{% endblock %}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>{{ self.titel() }}</h1>
+    {% if sectie_toegang.voorraad %}<div class="cs-rechts"><a href="#toevoegen" class="btn btn-geel">Iets toevoegen</a></div>{% endif %}
 </div>
 {% endblock %}
 {% block inhoud %}
 <style>
     .agenda-week { margin-top: 1.2rem; }
-    .agenda-week h2 { font-size: 1rem; margin: 0 0 0.5rem; color: var(--tekst-zacht); text-transform: uppercase; letter-spacing: 0.04em; }
+    .agenda-week h2, .agenda-kop { font-size: 1rem; margin: 0 0 0.5rem; color: var(--tekst-zacht); text-transform: uppercase; letter-spacing: 0.04em; }
+    .agenda-kop { margin-top: 1.6rem; }
     .agenda-dag { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) auto; gap: 0.4rem 1rem; align-items: start;
         padding: 0.8rem 1rem; background: var(--kaart); border: 1px solid var(--rand-licht); border-left: 4px solid var(--rand-licht);
-        border-radius: var(--radius); margin-bottom: 0.5rem; }
+        border-radius: var(--radius); margin-bottom: 0.5rem; scroll-margin-top: 5rem; }
     .agenda-dag.open { border-left-color: var(--accent); }
-    .agenda-dag.dicht { opacity: 0.7; }
+    .agenda-dag.dicht > .agenda-datum, .agenda-dag.dicht > .agenda-items { opacity: 0.7; }
     .agenda-dag.vandaag { box-shadow: 0 0 0 2px var(--geel); }
+    .agenda-dag:target { box-shadow: 0 0 0 2px var(--blauw); }
     .agenda-datum { text-align: center; line-height: 1.1; }
     .agenda-datum .nummer { font-size: 1.6rem; font-weight: 700; color: var(--blauw); }
     .agenda-datum .weekdag { font-size: 0.75rem; text-transform: uppercase; color: var(--tekst-zacht); letter-spacing: 0.04em; }
@@ -23,6 +30,21 @@
     .agenda-item .soort { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--tekst-zacht); min-width: 6.5rem; }
     .agenda-rechts { text-align: right; display: grid; gap: 0.2rem; font-size: 0.85rem; white-space: nowrap; }
     .agenda-omzet { font-weight: 700; }
+    .agenda-aanpassen { grid-column: 2 / -1; }
+    .agenda-aanpassen > summary { cursor: pointer; font-size: 0.85rem; color: var(--blauw); width: max-content; }
+    .agenda-acties { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.5rem; }
+    .agenda-acties form { margin: 0; }
+    .agenda-erbij { display: flex; flex-wrap: wrap; gap: 0.4rem; flex: 1 1 100%; align-items: center; }
+    .agenda-erbij input[name=naam] { flex: 1 1 11rem; min-width: 0; }
+    .agenda-erbij input[name=groep] { width: 7rem; }
+    .agenda-vraag-rij, .agenda-uitz-rij { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem 0.8rem;
+        flex-wrap: wrap; padding: 0.5rem 0; border-top: 1px solid var(--rand-licht); }
+    .agenda-vraag-rij form, .agenda-uitz-rij form { margin: 0; }
+    .agenda-formulier { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem 1rem; margin: 0.6rem 0 0.7rem; }
+    .agenda-formulier .veld { margin: 0; }
+    .agenda-toevoegen > details { border-top: 1px solid var(--rand-licht); padding: 0.6rem 0; }
+    .agenda-toevoegen > details > summary { cursor: pointer; }
+    .agenda-links { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.4rem; }
     @media (max-width: 34rem) {
         .agenda-dag { grid-template-columns: 3.4rem minmax(0, 1fr); }
         .agenda-rechts { grid-column: 2; text-align: left; display: flex; gap: 0.8rem; }
@@ -30,12 +52,116 @@
     }
 </style>
 
+{# Wat elk formulier op deze pagina meestuurt: terug naar de agenda, bij deze dag, met dezelfde periode. #}
+{% macro terug_velden(anker='') %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="terug" value="agenda">
+<input type="hidden" name="dagen" value="{{ dagen }}">
+{% if anker %}<input type="hidden" name="anker" value="{{ anker }}">{% endif %}
+{% endmacro %}
+
+{% macro dag_kaart(d) %}
+<div class="agenda-dag {{ 'open' if d.open else 'dicht' }}{{ ' vandaag' if d.vandaag else '' }}" id="{{ d.anker }}">
+    <div class="agenda-datum">
+        <div class="weekdag">{{ 'vandaag' if d.vandaag else 'morgen' if d.morgen else d.weekdag[:2] }}</div>
+        <div class="nummer">{{ d.dag.day }}</div>
+        <div class="weekdag">{{ d.datum_tekst.split(' ')[1][:3] }}</div>
+    </div>
+    <div class="agenda-items">
+        {% if d.bevestigd_dicht %}
+        <div class="agenda-item"><span class="soort">Kantine</span><span class="badge badge-neutraal">dicht</span> <span class="tekst-zacht">{{ 'er is niets verkocht' if d.geweest else 'er wordt niets verkocht' }}{% if d.evenementen %}, ook niet bij wat hieronder staat{% endif %}</span></div>
+        {% elif not d.open %}
+        <div class="agenda-item"><span class="soort">Kantine</span><span class="badge badge-neutraal">dicht</span>{% if d.uitzondering_tekst %} <span class="tekst-zacht">{{ d.uitzondering_tekst }}</span>{% endif %}</div>
+        {% elif d.uitzondering == 'open' %}
+        <div class="agenda-item"><span class="soort">Kantine</span><span class="badge badge-ok">extra open</span>{% if d.uitzondering_tekst %} <span class="tekst-zacht">{{ d.uitzondering_tekst }}</span>{% endif %}</div>
+        {% elif d.uitzondering == 'dicht' and d.evenementen %}
+        <div class="agenda-item"><span class="soort">Kantine</span><span class="badge badge-ok">open</span> <span class="tekst-zacht">{{ d.uitzondering_tekst or 'normaal dicht' }}, maar er is iets</span></div>
+        {% endif %}
+        {% for w in d.wedstrijden %}
+        <div class="agenda-item"{% if w.afgelast %} style="text-decoration:line-through; opacity:0.6"{% endif %}>
+            <span class="soort">&#9917; Thuis</span>
+            <span>{% if w.tijd %}<strong>{{ w.tijd }}</strong> {% endif %}{{ w.omschrijving }}</span>
+            {% if w.afgelast %}<span class="badge badge-neutraal">afgelast</span>{% endif %}
+        </div>
+        {% endfor %}
+        {% for e in d.evenementen %}
+        <div class="agenda-item">
+            <span class="soort">{{ 'Activiteit' if e.soort == 'rustig' else 'Evenement' }}</span>
+            <span>{% if e.soort == 'druk' and huidige_gebruiker_rol == 'beheerder' %}<a href="{{ url_for('feest_detail', evenement_id=e.id) }}"><strong>{{ e.naam }}</strong></a>{% else %}<strong>{{ e.naam }}</strong>{% endif %}{% if e.groep and e.groep|lower not in e.naam|lower %} <span class="tekst-zacht">({{ e.groep }})</span>{% endif %}</span>
+            <span class="badge {{ 'badge-neutraal' if e.soort == 'rustig' else 'badge-laag' }}">{{ 'rustig' if e.soort == 'rustig' else 'druk' }}</span>
+        </div>
+        {% endfor %}
+        {% for b in d.bardiensten %}
+        <div class="agenda-item"><span class="soort">Bardienst</span><span>{{ b.start_tijd }}&ndash;{{ b.eind_tijd }} &middot; {{ b.namen }}</span></div>
+        {% endfor %}
+        {% if d.training %}
+        <div class="agenda-item"><span class="soort">Training</span><span class="tekst-zacht">trainingsavond</span></div>
+        {% endif %}
+        {% if d.open and not d.wedstrijden and not d.evenementen and not d.bardiensten and not d.training and not d.uitzondering %}
+        <div class="agenda-item"><span class="soort">Kantine</span><span class="tekst-zacht">gewone verkoopdag</span></div>
+        {% endif %}
+    </div>
+    <div class="agenda-rechts">
+        {% if d.weer and not d.geweest %}<span title="{{ d.weer.label }}">{{ d.weer.icoon }} {{ '%.0f'|format(d.weer.max_temp) }}&deg;{% if d.weer.neerslag_kans %} <span class="tekst-zacht">{{ d.weer.neerslag_kans }}%</span>{% endif %}</span>{% endif %}
+        {% if d.open and not d.geweest and sectie_toegang.voorraad %}<span class="agenda-omzet tekst-zacht" data-omzet-dag="{{ d.datum }}" title="Verwachte omzet volgens de prognose"></span>{% endif %}
+    </div>
+    {% if sectie_toegang.voorraad %}
+    <details class="agenda-aanpassen">
+        <summary>Aanpassen</summary>
+        <div class="agenda-acties">
+            <form method="post" action="{{ url_for('agenda_dag') }}">
+                {{ terug_velden(d.anker) }}
+                <input type="hidden" name="datum" value="{{ d.datum }}">
+                <input type="hidden" name="status" value="{{ 'dicht' if d.open else 'open' }}">
+                <button type="submit" class="btn btn-rand btn-klein">{% if d.open %}{{ 'Dicht: er is niets verkocht' if d.geweest else 'Kantine dicht' }}{% else %}{{ 'Toch open: er is wel verkocht' if d.geweest else 'Kantine toch open' }}{% endif %}</button>
+            </form>
+            {% for w in d.wedstrijden %}
+            <form method="post" action="{{ url_for('wedstrijd_afgelast_wisselen', wedstrijd_id=w.id) }}">
+                {{ terug_velden(d.anker) }}
+                <input type="hidden" name="afgelast" value="{{ 0 if w.afgelast else 1 }}">
+                <button type="submit" class="btn btn-rand btn-klein" title="{{ w.omschrijving }}">{{ ('Toch gespeeld' if d.geweest else 'Gaat toch door') if w.afgelast else 'Afgelast' }}: {{ w.omschrijving|truncate(30, true, '…') }}</button>
+            </form>
+            {% if w.handmatig %}
+            <form method="post" action="{{ url_for('wedstrijd_verwijderen', wedstrijd_id=w.id) }}">
+                {{ terug_velden(d.anker) }}
+                <button type="submit" class="btn btn-rand btn-klein" title="{{ w.omschrijving }}">Wedstrijd weghalen</button>
+            </form>
+            {% endif %}
+            {% endfor %}
+            {% for e in d.evenementen %}
+            {% if e.soort == 'druk' and huidige_gebruiker_rol == 'beheerder' %}<a href="{{ url_for('feest_detail', evenement_id=e.id) }}" class="btn btn-rand btn-klein">{{ 'Zo ging het' if d.geweest else 'Naar het feest' if e.feest else 'Feest klaarzetten' }}</a>{% endif %}
+            {% if not e.feest %}
+            <form method="post" action="{{ url_for('prognose_evenement_verwijderen', evenement_id=e.id) }}"
+                  data-vraag="{{ e.naam }} van de agenda halen?" onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag, {ja: 'Ja, weghalen', nee: 'Nee'});">
+                {{ terug_velden(d.anker) }}
+                <button type="submit" class="btn btn-rand btn-klein">{{ e.naam|truncate(24, true, '…') }} weghalen</button>
+            </form>
+            {% endif %}
+            {% endfor %}
+            <form method="post" action="{{ url_for('prognose_evenement_toevoegen') }}" class="agenda-erbij">
+                {{ terug_velden(d.anker) }}
+                <input type="hidden" name="datum" value="{{ d.datum }}">
+                <input type="text" name="naam" maxlength="80" required placeholder="Iets erbij, bijv. Feest UC" aria-label="Wat is er op deze dag?">
+                <input type="text" name="groep" list="evenement-groepen" autocomplete="off" placeholder="Voor wie" aria-label="Voor wie">
+                <select name="soort" aria-label="Soort">
+                    <option value="druk">druk</option>
+                    <option value="rustig">rustig</option>
+                </select>
+                <button type="submit" class="btn btn-geel btn-klein">Erbij zetten</button>
+            </form>
+        </div>
+    </details>
+    {% endif %}
+</div>
+{% endmacro %}
+
 <div class="actiebalk">
     <p class="subtitel" style="margin:0">
-        Wat er de komende weken in de kantine gebeurt: verkoopdagen, thuiswedstrijden, evenementen, bardiensten en het weer.
+        Alles wat er in de kantine gebeurt, op één plek: verkoopdagen, thuiswedstrijden, evenementen en feesten,
+        bardiensten en het weer.{% if sectie_toegang.voorraad %} Wat je hier aanpast, rekent de prognose meteen mee.{% endif %}
     </p>
     <form method="get" style="margin:0; display:flex; gap:0.4rem; align-items:center">
-        <label for="dagen" style="margin:0; font-weight:400">Periode</label>
+        <label for="dagen" style="margin:0; font-weight:400">Vooruit</label>
         <select id="dagen" name="dagen" onchange="this.form.submit()">
             {% for d in dagen_keuzes %}<option value="{{ d }}" {{ 'selected' if d == dagen }}>{{ d // 7 }} weken</option>{% endfor %}
         </select>
@@ -45,65 +171,225 @@
 {% if sectie_toegang.voorraad %}
 {# De verwachte omzet per dag: apart opgehaald, het script hieronder zet de bedragen bij de dagen. #}
 <div data-lazy-bron="{{ url_for('agenda_omzet', dagen=dagen) }}" hidden></div>
+<datalist id="evenement-groepen">{% for g in evenement_groepen %}<option value="{{ g }}">{% endfor %}</datalist>
+
+{% if verkoop.onbeslist %}
+<div class="kaart" id="verkocht-vraag">
+    <h2 style="margin-top:0">Wordt er verkocht?</h2>
+    <p class="tekst-zacht" style="margin-top:-0.4rem">Een thuiswedstrijd op een dag waarop de kantine normaal dicht is. Zeg of er verkocht wordt (of werd), dan rekent de prognose ermee.</p>
+    {% for o in verkoop.onbeslist %}
+    <div class="agenda-vraag-rij">
+        <div>
+            <strong>{{ o.weekdag|capitalize }} {{ o.datum.day }}-{{ o.datum.month }}-{{ o.datum.year }}</strong>
+            <span class="tekst-zacht">{{ 'komende' if o.toekomst else 'geweest' }} &middot; {{ o.wedstrijden|join(', ') }}</span>
+        </div>
+        <div style="display:flex; gap:0.4rem">
+            {% for status, label, klasse in [('open', 'Ja, open', 'btn-geel'), ('dicht', 'Nee, dicht', 'btn-rand')] %}
+            <form method="post" action="{{ url_for('prognose_uitzondering_toevoegen') }}">
+                {{ terug_velden('verkocht-vraag') }}
+                <input type="hidden" name="datum" value="{{ o.datum.isoformat() }}">
+                <input type="hidden" name="status" value="{{ status }}">
+                <input type="hidden" name="opmerking" value="Thuiswedstrijd">
+                <button type="submit" class="btn {{ klasse }} btn-klein">{{ label }}</button>
+            </form>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endif %}
+
+{% if geweest %}
+<h2 class="agenda-kop" id="geweest">Sinds de laatste telling</h2>
+<p class="tekst-zacht" style="margin-top:-0.3rem">
+    Geteld op {{ laatste_telling.strftime('%Y-%m-%d %H:%M')|dag_lang }} om {{ laatste_telling.strftime('%H:%M') }}.
+    {% if sectie_toegang.voorraad %}Klopt er iets niet, was er bijvoorbeeld een feest dat hier niet staat of was de kantine toch dicht? Zet het recht met <em>Aanpassen</em>, dan leert de prognose het goed bij de volgende telling.{% endif %}
+</p>
+{% for week in geweest %}
+<section class="agenda-week">
+    {% for d in week.dagen %}{{ dag_kaart(d) }}{% endfor %}
+</section>
+{% endfor %}
+<h2 class="agenda-kop">Vanaf vandaag</h2>
 {% endif %}
 
 {% for week in weken %}
 <section class="agenda-week">
     <h2>Week {{ week.week }} &middot; {{ week.van.day }}-{{ week.van.month }} t/m {{ week.tot.day }}-{{ week.tot.month }}</h2>
-    {% for d in week.dagen %}
-    <div class="agenda-dag {{ 'open' if d.open else 'dicht' }}{{ ' vandaag' if d.vandaag else '' }}">
-        <div class="agenda-datum">
-            <div class="weekdag">{{ 'vandaag' if d.vandaag else 'morgen' if d.morgen else d.weekdag[:2] }}</div>
-            <div class="nummer">{{ d.dag.day }}</div>
-            <div class="weekdag">{{ d.datum_tekst.split(' ')[1][:3] }}</div>
-        </div>
-        <div class="agenda-items">
-            {% if not d.open %}
-            <div class="agenda-item"><span class="soort">Kantine</span><span class="badge badge-neutraal">dicht</span>{% if d.uitzondering_tekst %} <span class="tekst-zacht">{{ d.uitzondering_tekst }}</span>{% endif %}</div>
-            {% elif d.uitzondering == 'open' %}
-            <div class="agenda-item"><span class="soort">Kantine</span><span class="badge badge-ok">extra open</span>{% if d.uitzondering_tekst %} <span class="tekst-zacht">{{ d.uitzondering_tekst }}</span>{% endif %}</div>
-            {% endif %}
-            {% for w in d.wedstrijden %}
-            <div class="agenda-item"{% if w.afgelast %} style="text-decoration:line-through; opacity:0.6"{% endif %}>
-                <span class="soort">&#9917; Thuis</span>
-                <span>{% if w.tijd %}<strong>{{ w.tijd }}</strong> {% endif %}{{ w.omschrijving }}</span>
-                {% if w.afgelast %}<span class="badge badge-neutraal">afgelast</span>{% endif %}
-            </div>
-            {% endfor %}
-            {% for e in d.evenementen %}
-            <div class="agenda-item">
-                <span class="soort">{{ 'Activiteit' if e.soort == 'rustig' else 'Evenement' }}</span>
-                <span>{% if e.soort == 'druk' and huidige_gebruiker_rol == 'beheerder' %}<a href="{{ url_for('feest_detail', evenement_id=e.id) }}"><strong>{{ e.naam }}</strong></a>{% else %}<strong>{{ e.naam }}</strong>{% endif %}{% if e.groep and e.groep|lower not in e.naam|lower %} <span class="tekst-zacht">({{ e.groep }})</span>{% endif %}</span>
-                <span class="badge {{ 'badge-neutraal' if e.soort == 'rustig' else 'badge-laag' }}">{{ 'rustig' if e.soort == 'rustig' else 'druk' }}</span>
-            </div>
-            {% endfor %}
-            {% for b in d.bardiensten %}
-            <div class="agenda-item"><span class="soort">Bardienst</span><span>{{ b.start_tijd }}&ndash;{{ b.eind_tijd }} &middot; {{ b.namen }}</span></div>
-            {% endfor %}
-            {% if d.training %}
-            <div class="agenda-item"><span class="soort">Training</span><span class="tekst-zacht">trainingsavond</span></div>
-            {% endif %}
-            {% if d.open and not d.wedstrijden and not d.evenementen and not d.bardiensten and not d.training and not d.uitzondering %}
-            <div class="agenda-item"><span class="soort">Kantine</span><span class="tekst-zacht">gewone verkoopdag</span></div>
-            {% endif %}
-        </div>
-        <div class="agenda-rechts">
-            {% if d.weer %}<span title="{{ d.weer.label }}">{{ d.weer.icoon }} {{ '%.0f'|format(d.weer.max_temp) }}&deg;{% if d.weer.neerslag_kans %} <span class="tekst-zacht">{{ d.weer.neerslag_kans }}%</span>{% endif %}</span>{% endif %}
-            {% if d.open and sectie_toegang.voorraad %}<span class="agenda-omzet tekst-zacht" data-omzet-dag="{{ d.datum }}" title="Verwachte omzet volgens de prognose"></span>{% endif %}
-        </div>
-    </div>
-    {% endfor %}
+    {% for d in week.dagen %}{{ dag_kaart(d) }}{% endfor %}
 </section>
 {% else %}
 <div class="kaart"><p class="leeg" style="margin:0">Er staat de komende {{ dagen // 7 }} weken niets op de agenda.</p></div>
 {% endfor %}
 
+{% if sectie_toegang.voorraad %}
+<h2 class="agenda-kop" id="instellen">Instellen</h2>
+
+<div class="kaart agenda-toevoegen" id="toevoegen">
+    <h3 style="margin:0 0 0.4rem">Iets op de agenda zetten</h3>
+    <details open>
+        <summary><strong>Een evenement of activiteit</strong> <span class="tekst-zacht">toernooi, feest, verhuur, lunch, vergadering</span></summary>
+        <p class="tekst-zacht">
+            Een <strong>druk</strong> evenement (toernooi, kampioensfeest, verhuur) rekent de prognose eerst dubbel zo druk
+            als een gewone verkoopdag. Een <strong>rustige</strong> activiteit (de lunch van een team, een vergadering) op een
+            dag dat de kantine anders dicht is, telt als een klein deel van een gewone dag. Een evenement is altijd een
+            verkoopdag, ook in de winterstop. Vul bij &ldquo;Voor wie&rdquo; het team of de groep in (bijvoorbeeld UC): dan
+            leren &ldquo;UC Lunch&rdquo; en &ldquo;UC Feest&rdquo; samen hoe UC afwijkt. Dat kan ook voor een dag die al geweest is.
+        </p>
+        <form method="post" action="{{ url_for('prognose_evenement_toevoegen') }}">
+            {{ terug_velden() }}
+            <div class="agenda-formulier">
+                <div class="veld"><label for="evenement_datum">Datum</label><input type="date" id="evenement_datum" name="datum" required></div>
+                <div class="veld" style="grid-column: span 2"><label for="evenement_naam">Wat is het?</label><input type="text" id="evenement_naam" name="naam" maxlength="80" required placeholder="Bijv. Jeugdtoernooi of Lunch JO17"></div>
+                <div class="veld"><label for="evenement_groep">Voor wie <span class="tekst-zacht">(mag leeg)</span></label><input type="text" id="evenement_groep" name="groep" list="evenement-groepen" autocomplete="off" placeholder="Bijv. UC"></div>
+                <div class="veld"><label for="evenement_soort">Soort</label>
+                    <select id="evenement_soort" name="soort">
+                        <option value="druk">Druk (toernooi, feest, verhuur)</option>
+                        <option value="rustig">Rustig (lunch, vergadering, teamactiviteit)</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-geel">Op de agenda zetten</button>
+            {% if huidige_gebruiker_rol == 'beheerder' %}<span class="tekst-zacht">&middot; Een feest met dia's, bardienst en bestelling zet je in één keer klaar bij <a href="{{ url_for('feest_nieuw') }}">Feest klaarzetten</a>.</span>{% endif %}
+        </form>
+    </details>
+    <details>
+        <summary><strong>Een thuiswedstrijd</strong> <span class="tekst-zacht">die niet in de teamagenda staat</span></summary>
+        <p class="tekst-zacht">Hij telt daarna mee in de prognose en op een dag die alleen bij een thuiswedstrijd open is. Komt de wedstrijd later toch in de agenda van hetzelfde team, dan vervangt die deze vanzelf.</p>
+        <form method="post" action="{{ url_for('wedstrijd_toevoegen') }}">
+            {{ terug_velden() }}
+            <div class="agenda-formulier">
+                <div class="veld"><label for="wedstrijd_datum">Datum</label><input type="date" id="wedstrijd_datum" name="datum" required></div>
+                <div class="veld"><label for="wedstrijd_tijd">Aanvang <span class="tekst-zacht">(mag leeg)</span></label><input type="time" id="wedstrijd_tijd" name="tijd"></div>
+                <div class="veld"><label for="wedstrijd_team">Team</label>
+                    <select id="wedstrijd_team" name="team">
+                        {% for team in teams %}<option value="{{ team }}">{{ team }}</option>{% endfor %}
+                        <option value="{{ overig_team }}">Ander team / weet ik niet</option>
+                    </select>
+                </div>
+                <div class="veld"><label for="wedstrijd_omschrijving">Tegen wie <span class="tekst-zacht">(mag leeg)</span></label><input type="text" id="wedstrijd_omschrijving" name="omschrijving" maxlength="120" placeholder="Bijv. VV Tegenstander"></div>
+            </div>
+            <button type="submit" class="btn btn-geel">Op de agenda zetten</button>
+        </form>
+    </details>
+    <details>
+        <summary><strong>Dicht of extra open</strong> <span class="tekst-zacht">een losse dag of een periode, zoals de winterstop</span></summary>
+        <p class="tekst-zacht">Voor een woensdag dat de kantine dicht is, een zondag dat hij toch open is, of een hele periode: vul dan ook &ldquo;tot en met&rdquo; in. Een evenement in zo'n periode telt gewoon mee.</p>
+        <form method="post" action="{{ url_for('prognose_uitzondering_toevoegen') }}">
+            {{ terug_velden() }}
+            <div class="agenda-formulier">
+                <div class="veld"><label for="uitz-datum">Datum (of vanaf)</label><input type="date" id="uitz-datum" name="datum" required></div>
+                <div class="veld"><label for="uitz-tot">Tot en met <span class="tekst-zacht">(periode)</span></label><input type="date" id="uitz-tot" name="tot"></div>
+                <div class="veld"><label for="uitz-status">Op die dag(en)</label>
+                    <select id="uitz-status" name="status">
+                        <option value="dicht">dicht, niets verkocht</option>
+                        <option value="open">open, wel verkocht</option>
+                    </select>
+                </div>
+                <div class="veld"><label for="uitz-opmerking">Opmerking <span class="tekst-zacht">(mag leeg)</span></label><input type="text" id="uitz-opmerking" name="opmerking" maxlength="80" placeholder="Bijv. winterstop"></div>
+            </div>
+            <button type="submit" class="btn btn-geel">Opslaan</button>
+        </form>
+    </details>
+</div>
+
+<details class="kaart" id="verkoopdagen">
+    <summary style="cursor:pointer"><strong>Vaste verkoopdagen:</strong> {{ verkoop.samenvatting }} <span class="tekst-zacht">&middot; {{ verkoop.uitzonderingen|length }} uitzondering{{ '' if verkoop.uitzonderingen|length == 1 else 'en' }} (aanpassen)</span></summary>
+    <p class="tekst-zacht">
+        Op een dag waarop je niet verkoopt, verwacht de prognose niets en telt die dag niet mee bij het leren. Geef per
+        weekdag aan of de kantine dicht is, altijd open, of alleen open als er een thuiswedstrijd is (bijvoorbeeld zaterdag).
+    </p>
+    <form method="post" action="{{ url_for('prognose_verkoopdagen') }}" style="margin-bottom:1.2rem">
+        {{ terug_velden('verkoopdagen') }}
+        <div class="agenda-formulier">
+            {% for i, naam in verkoop.dagnamen %}
+            <div class="veld">
+                <label for="dag_{{ i }}">{{ naam|capitalize }}</label>
+                <select id="dag_{{ i }}" name="dag_{{ i }}">
+                    <option value="" {{ 'selected' if i not in verkoop.weekdagen and i not in verkoop.wedstrijddagen }}>Dicht</option>
+                    <option value="altijd" {{ 'selected' if i in verkoop.weekdagen }}>Altijd open</option>
+                    <option value="wedstrijd" {{ 'selected' if i in verkoop.wedstrijddagen }}>Alleen bij een thuiswedstrijd</option>
+                </select>
+            </div>
+            {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-geel btn-klein">Vaste dagen opslaan</button>
+    </form>
+
+    <h3 style="margin:0 0 0.2rem">Uitzonderingen <span class="tekst-zacht" style="font-weight:400">(de laatste acht weken en verder)</span></h3>
+    {% for u in verkoop.uitzonderingen %}
+    <div class="agenda-uitz-rij">
+        <div>
+            <strong>{{ verkoop.dagnamen[u.datum.weekday()][1]|capitalize }} {{ u.datum.day }}-{{ u.datum.month }}-{{ u.datum.year }}{% if u.dagen > 1 %} t/m {{ verkoop.dagnamen[u.tot.weekday()][1] }} {{ u.tot.day }}-{{ u.tot.month }}-{{ u.tot.year }}{% endif %}</strong>
+            {% if u.dagen > 1 %}<span class="tekst-zacht">({{ u.dagen }} dagen)</span>{% endif %}
+            {% if u.open %}<span class="badge badge-in">open</span>{% else %}<span class="badge badge-neutraal">dicht</span>{% endif %}
+            {% if u.dagen == 1 and u.open == u.standaard_open %}<span class="tekst-zacht">(zoals gewoonlijk)</span>{% endif %}
+            {% if u.opmerking %}<span class="tekst-zacht">&middot; {{ u.opmerking }}</span>{% endif %}
+        </div>
+        {% if u.dagen > 1 %}
+        <form method="post" action="{{ url_for('prognose_uitzondering_periode_verwijderen') }}"
+              data-vraag="De hele periode ({{ u.dagen }} dagen) verwijderen?" onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag);">
+            {{ terug_velden('verkoopdagen') }}
+            <input type="hidden" name="van" value="{{ u.datum.isoformat() }}">
+            <input type="hidden" name="tot" value="{{ u.tot.isoformat() }}">
+            <button type="submit" class="btn btn-rand btn-klein">Verwijderen</button>
+        </form>
+        {% else %}
+        <form method="post" action="{{ url_for('prognose_uitzondering_verwijderen', datum=u.datum.isoformat()) }}">
+            {{ terug_velden('verkoopdagen') }}
+            <button type="submit" class="btn btn-rand btn-klein">Verwijderen</button>
+        </form>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="leeg" style="margin:0.4rem 0 0">Geen uitzonderingen: de vaste dagen gelden altijd.</p>
+    {% endfor %}
+</details>
+
+{% if eerdere_evenementen %}
+<details class="kaart" id="eerdere-evenementen">
+    <summary style="cursor:pointer"><strong>Eerdere evenementen</strong> <span class="tekst-zacht">&middot; {{ eerdere_evenementen|length }} in de acht weken daarvoor</span></summary>
+    <p class="tekst-zacht">Staat er een op de verkeerde dag? Haal hem weg en zet hem met de goede datum opnieuw op de agenda: de prognose rekent de tellingen dan opnieuw door.</p>
+    {% for e in eerdere_evenementen %}
+    <div class="agenda-uitz-rij">
+        <div><strong>{{ e.datum.day }}-{{ e.datum.month }}-{{ e.datum.year }}</strong> {{ e.naam }}{% if e.groep %} <span class="tekst-zacht">&middot; {{ e.groep }}</span>{% endif %}
+            <span class="badge {{ 'badge-neutraal' if e.soort == 'rustig' else 'badge-laag' }}">{{ 'rustig' if e.soort == 'rustig' else 'druk' }}</span></div>
+        <div style="display:flex; gap:0.4rem">
+            {% if e.soort == 'druk' and huidige_gebruiker_rol == 'beheerder' %}<a href="{{ url_for('feest_detail', evenement_id=e.id) }}" class="btn btn-rand btn-klein">Zo ging het</a>{% endif %}
+            {% if not e.feest %}
+            <form method="post" action="{{ url_for('prognose_evenement_verwijderen', evenement_id=e.id) }}"
+                  data-vraag="{{ e.naam }} van de agenda halen?" onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag, {ja: 'Ja, weghalen', nee: 'Nee'});">
+                {{ terug_velden('eerdere-evenementen') }}
+                <button type="submit" class="btn btn-rand btn-klein">Weghalen</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</details>
+{% endif %}
+
+<div class="kaart">
+    <h3 style="margin:0 0 0.5rem">Ook voor de agenda</h3>
+    <ul class="agenda-links">
+        {% if huidige_gebruiker_rol == 'beheerder' %}
+        <li><strong>Feesten:</strong> dia's, bardienst, bestelling en taken voor een feest, bij <a href="{{ url_for('feesten_overzicht') }}">Feesten</a>.</li>
+        {% endif %}
+        {% if sectie_toegang.kantine_tv %}
+        <li><strong>Bardiensten:</strong> bij <a href="{{ url_for('kiosk_bardienst') }}">Kantine-tv &rarr; Bardienst</a>.</li>
+        {% endif %}
+        <li><strong>Teamagenda's:</strong> de thuiswedstrijden komen vanzelf uit {{ teamagenda.aantal }} gekoppelde agenda{{ '' if teamagenda.aantal == 1 else "'s" }}{% if teamagenda.tekst %}, {{ teamagenda.tekst }}{% endif %}.{% if not teamagenda.ok %} <span class="badge badge-laag">laatste keer niet alles gelukt</span>{% endif %}
+            {% if sectie_toegang.club %}<a href="{{ url_for('club_instellingen') }}">Koppelingen</a> &middot;{% endif %}
+            <a href="{{ url_for('wedstrijden_overzicht') }}">Alle wedstrijden</a></li>
+    </ul>
+</div>
+{% else %}
 <p class="tekst-zacht" style="margin-top:1rem">
-    {% if sectie_toegang.voorraad %}Een evenement of rustige activiteit zet je bij <a href="{{ url_for('prognose_pagina') }}#evenementen">Prognose &rarr; Evenementen</a>, een dag dat de kantine dicht of extra open is bij <a href="{{ url_for('prognose_pagina') }}#verkoopdagen">Verkoopdagen</a>.{% endif %}
     {% if sectie_toegang.kantine_tv %}Bardiensten staan bij <a href="{{ url_for('kiosk_bardienst') }}">Kantine-tv &rarr; Bardienst</a>.{% endif %}
-    Thuiswedstrijden komen uit de gekoppelde teamagenda's; staat er een niet in, voeg 'm dan toe bij
-    <a href="{{ url_for('wedstrijden_overzicht') }}#toevoegen">Wedstrijden</a>.
+    Thuiswedstrijden komen uit de gekoppelde teamagenda's.
 </p>
+{% endif %}
 
 <script>
 document.addEventListener('lazy-klaar', function () {
@@ -116,5 +402,27 @@ document.addEventListener('lazy-klaar', function () {
         if (bedrag) el.textContent = '≈ € ' + bedrag;
     });
 });
+// Evenementen: begint de naam met een bekende groep ('UC Lunch'), dan staat die groep alvast bij 'Voor wie'.
+(function () {
+    var naam = document.getElementById('evenement_naam');
+    var groep = document.getElementById('evenement_groep');
+    if (!naam || !groep) return;
+    var bekend = {{ (evenement_groepen or [])|tojson }};
+    var zelfIngevuld = false;
+    groep.addEventListener('input', function () { zelfIngevuld = groep.value.trim() !== ''; });
+    naam.addEventListener('input', function () {
+        if (zelfIngevuld) return;
+        var tekst = naam.value.trim().toLowerCase();
+        var gevonden = bekend.filter(function (g) { return tekst === g.toLowerCase() || tekst.indexOf(g.toLowerCase() + ' ') === 0; })
+            .sort(function (a, b) { return b.length - a.length; })[0];
+        groep.value = gevonden || '';
+    });
+})();
+// Kom je terug bij een dag (na Aanpassen), dan staat die meteen open.
+(function () {
+    var dag = location.hash && document.getElementById(location.hash.slice(1));
+    var aanpassen = dag && dag.querySelector('.agenda-aanpassen');
+    if (aanpassen) aanpassen.open = true;
+})();
 </script>
 {% endblock %}

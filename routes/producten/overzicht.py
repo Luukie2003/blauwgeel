@@ -7,7 +7,7 @@ from helpers import categorienamen_zonder_verkoopprijsplicht, is_ajax_verzoek
 from helpers.producten import inkoop_per_stuk, omzet_per_eenheid
 from keukenbeheer import keuken_in_gebruik
 from marge import lees_doelmarge
-from productkaart import KEUKEN_CATEGORIE, NIET_GEARCHIVEERD
+from productkaart import BESTELEENHEDEN, KEUKEN_CATEGORIE, NIET_GEARCHIVEERD, normaliseer
 
 
 def _met_kerncijfers(db, producten, niet_verplicht):
@@ -188,7 +188,8 @@ def register_routes(app):
                     except ValueError:
                         nieuwe_factor = None
                     if nieuwe_factor is not None and nieuwe_factor >= 1:
-                        eenheid_waarde = request.form.get(f"eenheid_{p['id']}", "").strip()
+                        # In de schrijfwijze van de vaste lijst ('krat' wordt 'Krat'), net als op de productkaart.
+                        eenheid_waarde = normaliseer(request.form.get(f"eenheid_{p['id']}", ""), BESTELEENHEDEN)
                         eenheid_updates.append((eenheid_waarde or None, nieuwe_factor, p["id"]))
                         aangepast_ids.add(p["id"])
 

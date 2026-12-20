@@ -59,8 +59,8 @@ def test_de_prognose_krijgt_horizon_en_categorie_mee_naar_het_deel(ingelogde_cli
 
 
 def test_de_instellingen_van_de_prognose_staan_meteen_op_de_pagina(ingelogde_client, zonder_model):
-    tekst = ingelogde_client.get("/prognose").data.decode()
-    assert "Verkoopdagen" in tekst and "Uitzonderingen" in tekst
+    tekst = ingelogde_client.get("/prognose").data.decode()  # sinds 2.31.0 samengevat, het instellen op de agenda
+    assert "Verkoopdagen:" in tekst and "Naar de agenda" in tekst
 
 
 def test_het_deel_met_het_rekenwerk_toont_de_categoriekeuze(ingelogde_client, db):

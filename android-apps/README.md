@@ -94,6 +94,12 @@ de sessie-cookie zelf (`Sessie.kt`) en stuurt bij een POST het csrf_token mee in
   zit in `res/raw`; zie `Beveiliging.kt`.
 - **Nieuwe versie**: zet `HANDTERMINAL_APP_VERSIE` in `routes/app_api.py` gelijk aan `versionName`; een oudere app
   meldt dan op het startscherm dat er een nieuwe is.
+- **Zichzelf bijwerken** (vanaf 3.4.0, `Bijwerken.kt`): bouw de release-APK vóór het live zetten. `scripts/zet_live.py`
+  zet hem daarna op de server (`POST /uitrollen/app/handterminal`, ondertekend, zie `app_updates.py`), alleen als
+  `versionName` gelijk is aan `HANDTERMINAL_APP_VERSIE` en hij met `handterminal.jks` is ondertekend. De app toont dan
+  "Tik hier om bij te werken", haalt hem op met de eigen inlog (`/api/app/download/handterminal.apk`), controleert
+  grootte en sha256 en installeert via `PackageInstaller`; Android vraagt zelf om toestemming (op Android 6 moet
+  "Onbekende bronnen" aan staan). Na het installeren start de app vanzelf weer. De tablet doet hier niet aan mee.
 
 **Bouwen** (de buildmap staat buiten iCloud, in `~/.kantine-apps/build/handterminal`,
 omdat iCloud anders "… 2"-kopieën maakt waarop de build vastloopt):

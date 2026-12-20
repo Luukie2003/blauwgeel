@@ -41,7 +41,7 @@ def test_periode_in_een_keer_verwijderen(ingelogde_client, db):
 def test_losse_dagen_blijven_losse_regels(ingelogde_client, db):
     for datum, opmerking in (("2026-11-04", "Bekerwedstrijd"), ("2026-11-05", "Vergadering")):
         _periode(ingelogde_client, datum, "", status="open", opmerking=opmerking)
-    tekst = ingelogde_client.get("/prognose").data.decode()
+    tekst = ingelogde_client.get("/agenda").data.decode()  # sinds 2.31.0 staan de uitzonderingen op de agenda
     assert "Bekerwedstrijd" in tekst and "Vergadering" in tekst and "(2 dagen)" not in tekst
 
 

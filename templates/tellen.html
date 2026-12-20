@@ -3,6 +3,7 @@
    tabel per categorie, met onderin een balk die blijft staan met hoeveel er al is ingevuld. De handterminal-weergave
    (base_pda.html) toont alleen de looplijst, in zijn eigen opmaak. #}
 {% from '_iconen.html' import icoon %}
+{% from '_nalopen.html' import nalopen_formulier with context %}
 {% block titel %}Voorraad tellen{% endblock %}
 {% block venster_titel %}
 <div class="cs-titel">
@@ -12,6 +13,13 @@
 </div>
 {% endblock %}
 {% block inhoud %}
+
+{% if nalopen %}
+<section class="cs-paneel" id="nalopen">
+    <div class="cs-paneel-kop"><h2>Eerst even: wanneer is er verkocht?</h2></div>
+    <div style="padding:0 1rem 1rem">{{ nalopen_formulier(nalopen, 'tellen', evenement_groepen) }}</div>
+</section>
+{% endif %}
 
 {% if loop_onderbroken %}
 <div class="cs-melding let-op">

@@ -267,8 +267,9 @@ def test_status_is_openbaar_en_toont_versie_en_commit(client):
     resp = client.get("/status")
     assert resp.status_code == 200
     antwoord = resp.get_json()
-    assert set(antwoord) == {"versie", "commit"}
+    assert set(antwoord) == {"versie", "commit", "apps"}  # apps: welke versie van de app klaarstaat (2.31.0)
     assert antwoord["versie"].count(".") == 2
+    assert antwoord["apps"] == {"handterminal": None}
 
 
 def test_status_telt_niet_mee_in_de_gebruiksstatistieken(ingelogde_client, db):

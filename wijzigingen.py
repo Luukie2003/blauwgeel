@@ -6,8 +6,20 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.30.1"
+HUIDIGE_VERSIE = "2.31.0"
 WIJZIGINGEN = [
+    {
+        "versie": "2.31.0",
+        "datum": "20 december 2026",
+        "punten": [
+            "De Agenda is de plek voor alles wat de prognose moet weten. Per dag zet je met Aanpassen de kantine dicht of toch open, een wedstrijd op afgelast, of een feest of activiteit erbij, ook voor een dag die al geweest is. Bovenaan staan de dagen sinds de laatste telling. De vaste verkoopdagen, de winterstop en evenementen stel je onderaan in; de Prognose-pagina verwijst ernaar.",
+            "Vóór het tellen vraagt de site op welke dagen er sinds de vorige telling verkocht is. Vink uit wat dicht was en zet erbij wat er niet stond, zoals een feestje in de winterstop. Klopt alles, dan is het één tik. Op de Zebra gaat het net zo (app 3.4.0).",
+            "De Zebra werkt zichzelf bij (vanaf app 3.4.0). Staat er een nieuwe versie klaar, tik dan op de melding op het startscherm; Android vraagt of hij geïnstalleerd mag worden en daarna start de app vanzelf weer. De Drive is niet meer nodig.",
+            "Je wacht niet meer op de prognose. Rekent het model net na een telling, dan zie je nog even de cijfers van daarvoor. Na een nieuwe versie van de site staat alles meteen klaar.",
+            "Haperde de verbinding met de teamagenda 's nachts, dan probeert de site het nu nog twee keer, zodat de wedstrijden toch binnenkomen.",
+            "Eenheden staan overal in dezelfde schrijfwijze: ' krat ' of 'KRAT' wordt 'Krat', ook bij het bewerken van veel producten tegelijk.",
+        ],
+    },
     {
         "versie": "2.30.1",
         "datum": "17 december 2026",
@@ -1710,11 +1722,11 @@ MODULES_UITLEG = (
     "derde de versies met een kleine verbetering of fix."
 )
 MODULES = [
-    {"naam": "Voorraad & tellen", "versie": "1.20.3", "sinds": "0.1.0", "laatst": "2.29.1",
-     "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
-    {"naam": "Bestellen & prognose", "versie": "1.29.1", "sinds": "0.4.0", "laatst": "2.30.0",
+    {"naam": "Voorraad & tellen", "versie": "1.21.0", "sinds": "0.1.0", "laatst": "2.31.0",
+     "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst, en eerst de dagen sinds de vorige telling nalopen), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
+    {"naam": "Bestellen & prognose", "versie": "1.30.0", "sinds": "0.4.0", "laatst": "2.31.0",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
-    {"naam": "Producten & prijzen", "versie": "1.19.1", "sinds": "0.1.0", "laatst": "2.30.1",
+    {"naam": "Producten & prijzen", "versie": "1.19.2", "sinds": "0.1.0", "laatst": "2.31.0",
      "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie), en de minimums naast de verkoop"},
     {"naam": "Geld (kassa & kluis)", "versie": "1.6.2", "sinds": "1.0.0", "laatst": "2.29.0",
      "inhoud": "Kassa tellen met vier-ogen-goedkeuring en kaartbetalingen, omzet en kassa naast elkaar, afdracht en toevoeging, kluis, geschiedenis"},
@@ -1732,18 +1744,18 @@ MODULES = [
      "inhoud": "Alle rapporten op één pagina, verkooprapport, weekoverzicht, omzet per seizoen en bardienst, seizoen in cijfers, inkoop en verkoop, merkanalyse, compacte uitdraai, omzettrend"},
     {"naam": "Handterminal", "versie": "1.7.0", "sinds": "1.5.0", "laatst": "2.24.0",
      "inhoud": "De weergave voor de handterminal op de site: boeken, inboeken, tellen en een startscherm met wat aandacht nodig heeft (staat sinds 2.4.0 tijdelijk uit; op de Zebra werkt de app)"},
-    {"naam": "Handterminal-app", "versie": "0.28.0", "sinds": "1.53.0", "laatst": "2.30.0",
-     "inhoud": "De zelfstandige Android-app voor de Zebra: zoeken, productinformatie (ook door een schaplabel te scannen), boeken, tellen, factuur inboeken (ook een klaargezette bestelling), barcodes (aanpassen en de koppelronde), artikelen en nieuwe producten, prikbord, bestellijst (nalopen met vinkjes, klaarzetten met het besteloverzicht, verbruiksvoorwerpen melden), boodschappen, prognose, agenda, kassa en kluis, keuken (inboeken per verpakking, blind tellen, weggooien), Club van 20-aanmeldingen en taken, uitverkocht op de tv, de timer en de kantine-tv (tv's koppelen en beheren, specials, bardienst, momenten met de schijnwerper, mappen en dia's aan of uit, en het Halloween-thema), plus inloggen met je code, de scanner, verbindingsbewaking en het vergrendel-scherm bij een noodstop"},
+    {"naam": "Handterminal-app", "versie": "0.29.0", "sinds": "1.53.0", "laatst": "2.31.0",
+     "inhoud": "De zelfstandige Android-app voor de Zebra: zoeken, productinformatie (ook door een schaplabel te scannen), boeken, tellen (met eerst de dagen nalopen), factuur inboeken (ook een klaargezette bestelling), barcodes (aanpassen en de koppelronde), artikelen en nieuwe producten, prikbord, bestellijst (nalopen met vinkjes, klaarzetten met het besteloverzicht, verbruiksvoorwerpen melden), boodschappen, prognose, agenda, kassa en kluis, keuken (inboeken per verpakking, blind tellen, weggooien), Club van 20-aanmeldingen en taken, uitverkocht op de tv, de timer en de kantine-tv (tv's koppelen en beheren, specials, bardienst, momenten met de schijnwerper, mappen en dia's aan of uit, en het Halloween-thema), plus inloggen met je code, de scanner, verbindingsbewaking, het vergrendel-scherm bij een noodstop en zichzelf bijwerken"},
     {"naam": "Accounts & rechten", "versie": "1.11.1", "sinds": "0.1.0", "laatst": "2.7.0",
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
     {"naam": "Back-ups & beheer", "versie": "1.11.0", "sinds": "0.2.0", "laatst": "2.29.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.15.2", "sinds": "0.2.0", "laatst": "2.30.0",
-     "inhoud": "Dashboard, 'Wat moet er nu?', agenda, prikbord, zoekbalk en de tips-pagina"},
+    {"naam": "Overzicht & prikbord", "versie": "1.16.0", "sinds": "0.2.0", "laatst": "2.31.0",
+     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (ook de plek voor open en dicht, evenementen en de verkoopdagen), prikbord, zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
     {"naam": "Feesten", "versie": "0.1.1", "sinds": "2.30.0", "laatst": "2.30.1",
      "inhoud": "Een feest klaarzetten met dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging"},
-    {"naam": "Techniek & beveiliging", "versie": "1.10.4", "sinds": "1.1.0", "laatst": "2.29.0",
+    {"naam": "Techniek & beveiliging", "versie": "1.10.5", "sinds": "1.1.0", "laatst": "2.31.0",
      "inhoud": "Geautomatiseerde tests, beveiligingsheaders, de noodstop, bereikbaarheidscontrole, systeemstatus, snelheid"},
 ]

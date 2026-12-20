@@ -218,13 +218,13 @@ def test_wedstrijd_afgelasten_en_terugzetten(ingelogde_client, db):
 
     resp = ingelogde_client.post(
         f"/wedstrijden/{wid}/afgelast",
-        data={"csrf_token": _csrf(ingelogde_client), "afgelast": "1", "terug": "prognose"},
+        data={"csrf_token": _csrf(ingelogde_client), "afgelast": "1", "terug": "agenda", "anker": f"dag-{morgen.isoformat()}"},
     )
-    assert resp.status_code == 302 and resp.headers["Location"].endswith("/prognose#thuiswedstrijden")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/agenda#dag-{morgen.isoformat()}")
     assert _afgelast(db, wid) == (1, "handmatig")
 
-    pagina = ingelogde_client.get("/prognose").data.decode()
-    assert "Thuiswedstrijden die meetellen" in pagina and "Toch spelen" in pagina and "afgelast" in pagina
+    pagina = ingelogde_client.get("/agenda").data.decode()
+    assert "Gaat toch door" in pagina and ">afgelast</span>" in pagina
 
     resp = ingelogde_client.post(
         f"/wedstrijden/{wid}/afgelast", data={"csrf_token": _csrf(ingelogde_client), "afgelast": "0"}

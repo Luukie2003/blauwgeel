@@ -78,10 +78,12 @@ from voorspelling.basis import (  # noqa: F401
     dag_is_open,
     _dag_venster,
     DEKKING_SERVICENIVEAU,
+    eerste_dag_na,
     drukte,
     EFFECT_NAMEN,
     GRENZEN,
     HALVERING_WEKEN,
+    lees_bevestigd_dicht,
     lees_evenementen,
     lees_kalender,
     lees_verkoopdagen,
@@ -952,10 +954,12 @@ _CODE_VINGERAFDRUK = _code_vingerafdruk()
 
 
 def _schijf_pad(sleutel):
-    """Het bestand voor deze sleutel, of None (geen databasebestand, bijvoorbeeld een database in het geheugen)."""
+    """Het bestand voor deze sleutel, of None (geen databasebestand, bijvoorbeeld een database in het geheugen). Sinds
+    2.31.0 zonder de plek van de database in de naam: de rooktest rekent bij het live zetten met de nieuwe code op een
+    kopie van de echte gegevens, en wat die uitrekent, kan de site daarna zo gebruiken (zie neem_bewaarde_over)."""
     if not sleutel[0]:
         return None
-    naam = hashlib.sha1(repr((SCHIJF_VERSIE, _CODE_VINGERAFDRUK, sleutel)).encode()).hexdigest() + ".pkl"
+    naam = hashlib.sha1(repr((SCHIJF_VERSIE, _CODE_VINGERAFDRUK, sleutel[1:])).encode()).hexdigest() + ".pkl"
     return Path(sleutel[0]).parent / "voorspelling_cache" / naam
 
 
@@ -991,16 +995,153 @@ def _schrijf_naar_schijf(sleutel, uitkomst):
 def _ruim_schijf_op(map_):
     """Oude bestanden weg (en nooit meer dan SCHIJF_MAX_BESTANDEN), zodat de map klein blijft."""
     nu = datetime.now().timestamp()
-    bestanden = sorted(map_.glob("*.pkl"), key=lambda p: p.stat().st_mtime)
-    for p in bestanden:
-        if nu - p.stat().st_mtime > SCHIJF_MAX_LEEFTIJD_SECONDEN:
+
+    def leeftijd(p):
+        try:
+            return nu - p.stat().st_mtime
+        except OSError:  # net door een ander proces weggehaald
+            return 0
+
+    for p in map_.glob("*.pkl"):
+        if leeftijd(p) > SCHIJF_MAX_LEEFTIJD_SECONDEN:
             p.unlink(missing_ok=True)
-    bestanden = sorted(map_.glob("*.pkl"), key=lambda p: p.stat().st_mtime)
+    bestanden = sorted(map_.glob("*.pkl"), key=leeftijd, reverse=True)
     for p in bestanden[: max(0, len(bestanden) - SCHIJF_MAX_BESTANDEN)]:
         p.unlink(missing_ok=True)
-    for p in map_.glob("*.tmp"):  # restjes van een onderbroken schrijfactie
-        if nu - p.stat().st_mtime > 3600:
+    for patroon, max_leeftijd in (("*.tmp", 3600), ("*.bezig", BEZIG_MAX_SECONDEN)):
+        for p in map_.glob(patroon):  # restjes van een onderbroken schrijfactie of van een proces dat onderweg stopte
+            if leeftijd(p) > max_leeftijd:
+                p.unlink(missing_ok=True)
+    for p in map_.glob("*.vorige"):  # wijst naar een uitkomst die net is opgeruimd (of van oude code was)
+        try:
+            weg = not (map_ / p.read_text().strip()).is_file()
+        except OSError:
+            continue
+        if weg:
             p.unlink(missing_ok=True)
+
+
+# Terwijl er een nieuw model (of een nieuwe verdeling of terugblik) wordt uitgerekend -- na een telling duurt dat op de
+# server soms een minuut -- krijgt een ander verzoek het vorige, in plaats van te wachten of het in een tweede proces nog
+# eens uit te rekenen (2.31.0). Wat daarmee wordt uitgerekend, wordt niet bewaard: zodra het nieuwe klaar is, rekent alles
+# daarmee.
+MAG_VOORLOPIG = {"prognose-fit", "verdeling", "terugblik"}
+BEZIG_MAX_SECONDEN = 300  # een bezig-bestand dat ouder is, is van een proces dat onderweg is gestopt
+_VORIGE = {}  # (database, naam, argumenten) -> de laatste uitkomst in dit proces
+_VOORLOPIG = threading.local()  # .aantal: hoe vaak dit verzoek een vorige uitkomst heeft gekregen
+
+
+def _vorige_pad(sleutel):
+    """Het bestandje met de naam van het bestand met de laatste uitkomst (van deze code) voor deze naam en argumenten. Met
+    de naam van de database erin: staan er twee in dezelfde map (zoals bij het ontwikkelen), dan krijgt de een nooit de
+    vorige van de ander. De rooktest geeft zijn kopie dezelfde naam als de echte database (zie rooktest._kopieer)."""
+    if not sleutel[0]:
+        return None
+    database = Path(sleutel[0])
+    naam = hashlib.sha1(repr((SCHIJF_VERSIE, _CODE_VINGERAFDRUK, "vorige", database.name, sleutel[1:3])).encode()).hexdigest()
+    return database.parent / "voorspelling_cache" / (naam + ".vorige")
+
+
+def _bezig_pad(sleutel):
+    pad = _schijf_pad(sleutel) if SCHIJF_AAN else None
+    return pad.with_suffix(".bezig") if pad else None
+
+
+def _onthoud_vorige(sleutel, uitkomst, schrijf=True):
+    with _CACHE_SLOT:
+        _VORIGE[sleutel[:3]] = uitkomst
+    pad, bestand = (_vorige_pad(sleutel), _schijf_pad(sleutel)) if SCHIJF_AAN and schrijf else (None, None)
+    if pad is None or bestand is None or not bestand.exists():
+        return
+    try:
+        with tempfile.NamedTemporaryFile("w", dir=pad.parent, suffix=".tmp", delete=False) as f:
+            f.write(bestand.name)
+            tijdelijk = f.name
+        os.replace(tijdelijk, pad)
+    except OSError as fout:
+        print(f"[voorspelling] vorige uitkomst onthouden mislukt: {fout}")
+
+
+def _vorige_uitkomst(sleutel):
+    """De laatste uitkomst voor deze naam en argumenten, met andere (oudere) gegevens: uit het geheugen van dit proces, of
+    uit het bestand dat een ander proces het laatst heeft bewaard. None als er geen is."""
+    with _CACHE_SLOT:
+        if sleutel[:3] in _VORIGE:
+            return _VORIGE[sleutel[:3]]
+    pad = _vorige_pad(sleutel) if SCHIJF_AAN else None
+    if pad is None:
+        return None
+    try:
+        with open(pad.parent / pad.read_text().strip(), "rb") as f:
+            return pickle.load(f)
+    except Exception:  # (nog) geen vorige, of al opgeruimd: dan toch wachten of rekenen
+        return None
+
+
+def _ander_proces_rekent(sleutel):
+    pad = _bezig_pad(sleutel)
+    try:
+        return pad is not None and datetime.now().timestamp() - pad.stat().st_mtime < BEZIG_MAX_SECONDEN
+    except OSError:
+        return False
+
+
+def _zet_bezig(sleutel, aan):
+    pad = _bezig_pad(sleutel)
+    if pad is None:
+        return
+    try:
+        if aan:
+            pad.parent.mkdir(exist_ok=True)
+            pad.touch()
+        else:
+            pad.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def neem_bewaarde_over(van, naar):
+    """Na een geslaagde rooktest (rooktest.py): wat die met de nieuwe code op een kopie van de echte gegevens heeft
+    uitgerekend, gaat naar de map naast de echte database. Zo hoeft na het live zetten niemand te wachten tot het model
+    opnieuw is uitgerekend. De terugtoets (terugtoets.toets) komt erbij, de rest alleen wat er nog niet is. Geeft hoeveel
+    bestanden er zijn overgenomen."""
+    van, naar = Path(van), Path(naar)
+    if not van.is_dir():
+        return 0
+    naar.mkdir(exist_ok=True)
+    aantal = 0
+    for pad in sorted(van.glob("*.pkl")) + sorted(van.glob("*.vorige")):
+        doel = naar / pad.name
+        if pad.suffix == ".pkl" and doel.exists():
+            continue
+        with tempfile.NamedTemporaryFile(dir=naar, suffix=".tmp", delete=False) as f:
+            f.write(pad.read_bytes())
+            tijdelijk = f.name
+        os.replace(tijdelijk, doel)
+        aantal += 1
+    try:
+        with open(van / _TOETS_BESTAND, "rb") as f:
+            nieuw = pickle.load(f)
+    except Exception:
+        nieuw = {}
+    if nieuw:
+        try:
+            with open(naar / _TOETS_BESTAND, "rb") as f:
+                samen = pickle.load(f)
+        except Exception:
+            samen = {}
+        for sleutel, effecten in nieuw.items():  # achteraan: wat het laatst is geleerd, blijft het langst bewaard
+            samen.pop(sleutel, None)
+            samen[sleutel] = effecten
+        while len(samen) > _TOETS_MAX:
+            samen.pop(next(iter(samen)))
+        with tempfile.NamedTemporaryFile(dir=naar, suffix=".tmp", delete=False) as f:
+            pickle.dump(samen, f, protocol=pickle.HIGHEST_PROTOCOL)
+            tijdelijk = f.name
+        os.replace(tijdelijk, naar / _TOETS_BESTAND)
+        aantal += 1
+    _ruim_schijf_op(naar)
+    return aantal
 
 
 def _sleutel(db, naam, nu, argumenten, vingerafdruk, tijdvak):
@@ -1053,6 +1194,15 @@ def _bewaard(db, naam, nu, argumenten, bereken, vingerafdruk=None, tijdvak="uur"
         if sleutel in _CACHE:
             return _recent_gebruikt(sleutel)
         slot = _BEZIG.setdefault(sleutel, threading.Lock())
+    # Rekent een ander verzoek of proces al aan een nieuw model, dan het vorige (zie MAG_VOORLOPIG) in plaats van wachten.
+    if naam in MAG_VOORLOPIG and (slot.locked() or _ander_proces_rekent(sleutel)):
+        vorige = _vorige_uitkomst(sleutel)
+        if vorige is not None:
+            with _CACHE_SLOT:
+                if _BEZIG.get(sleutel) is slot and not slot.locked():
+                    _BEZIG.pop(sleutel)  # alleen een ander proces rekent: hier geen slot laten liggen
+            _VOORLOPIG.aantal = getattr(_VOORLOPIG, "aantal", 0) + 1
+            return vorige
     # Vraagt een tweede verzoek hetzelfde terwijl de eerste nog rekent (bijvoorbeeld de pagina en het voorverwarmen vanaf
     # het overzicht), dan wacht die op de eerste in plaats van het nog eens uit te rekenen.
     with _los(db), slot:
@@ -1062,8 +1212,19 @@ def _bewaard(db, naam, nu, argumenten, bereken, vingerafdruk=None, tijdvak="uur"
         try:
             uitkomst, van_schijf = _lees_van_schijf(sleutel)  # een ander proces kan het al hebben uitgerekend
             if not van_schijf:
-                uitkomst = _gewone_typen(bereken())
+                voorlopig_voor = getattr(_VOORLOPIG, "aantal", 0)
+                if naam in MAG_VOORLOPIG:
+                    _zet_bezig(sleutel, True)
+                try:
+                    uitkomst = _gewone_typen(bereken())
+                finally:
+                    if naam in MAG_VOORLOPIG:
+                        _zet_bezig(sleutel, False)
+                if getattr(_VOORLOPIG, "aantal", 0) > voorlopig_voor:
+                    return uitkomst  # gerekend met een vorig model: klopt bijna, maar niet bewaren
                 _schrijf_naar_schijf(sleutel, uitkomst)
+            if naam in MAG_VOORLOPIG:
+                _onthoud_vorige(sleutel, uitkomst, schrijf=not van_schijf)
             with _CACHE_SLOT:
                 while len(_CACHE) >= CACHE_MAX_ITEMS:
                     _CACHE.pop(next(iter(_CACHE)))
@@ -1086,6 +1247,7 @@ def _recent_gebruikt(sleutel):
 def wis_bewaarde_resultaten():
     with _CACHE_SLOT:
         _CACHE.clear()
+        _VORIGE.clear()
     with _TOETS_SLOT:
         _TOETS.clear()
         _TOETS_GELADEN.clear()
@@ -1428,9 +1590,10 @@ def _team_kort(namen):
     return {sleutel: (naam[len(gemeen):] or naam) for sleutel, naam in namen.items()}
 
 
-def _periode_dagen(van, tot, kalender, teams, evenementen):
+def _periode_dagen(van, tot, kalender, teams, evenementen, ook=frozenset()):
     """Wat het model van de dagen in een periode wist (2.28.0): [{"datum", "label", "open", "wat": [teksten]}] voor de
-    dagen die open waren of waarop iets was. teams: {team_sleutel: korte naam}; evenementen: zie basis.lees_evenementen."""
+    dagen die open waren of waarop iets was, en de dagen in 'ook' (date). teams: {team_sleutel: korte naam}; evenementen:
+    zie basis.lees_evenementen."""
     dagen = []
     dag = (van - timedelta(hours=DAG_BEGIN_UUR)).date()
     while _dag_venster(dag)[0] < tot:
@@ -1448,11 +1611,49 @@ def _periode_dagen(van, tot, kalender, teams, evenementen):
             wat.append("mooi weer")
         elif open_ and k.get("weer") == -1:
             wat.append("regen")
-        if open_ or wat:
+        if open_ or wat or dag in ook:
             dagen.append({"datum": dag, "label": f"{_WEEKDAG_KORT[dag.weekday()]} {dag.day}-{dag.month}", "open": open_,
                           "wat": wat})
         dag += timedelta(days=1)
     return dagen
+
+
+def dagen_sinds_laatste_telling(db, nu=None):
+    """De dagen sinds de laatste telling, om vóór het tellen na te lopen (2.31.0): {"telling" (wanneer er het laatst
+    geteld is), "dagen": [{"datum", "iso", "label" ('wo 17-12'), "open", "wat": [teksten], "eerste" (de dag van de
+    telling zelf)}], "keuzedagen": [{"iso", "label"}] (elke dag, de nieuwste eerst)}, zoals 'Wat de prognose wist'
+    (zie _periode_dagen) maar zonder het weer. Een dag die maar voor een klein deel na de telling valt (geteld om 10.00
+    uur), en een dag die nog niet begonnen is (een kantinedag loopt van 12.00 tot 12.00 uur), staan er niet bij.
+    None zonder telling."""
+    nu = nu or datetime.now()
+    rij = db.execute("SELECT datum FROM tellingen ORDER BY datum DESC, id DESC LIMIT 1").fetchone()
+    if rij is None:
+        return None
+    try:
+        telling = datetime.strptime(rij["datum"][:16], "%Y-%m-%d %H:%M")
+    except ValueError:
+        return None
+    if telling >= nu:
+        return None
+    eerste = eerste_dag_na(telling)
+    laatste = (nu - timedelta(hours=DAG_BEGIN_UUR)).date()
+    kalender = lees_kalender(db, eerste, max(eerste, laatste))
+    evenementen = lees_evenementen(db, eerste, max(eerste, laatste))
+    # Een dag die met de hand dicht is gezet, blijft erbij staan (uitgevinkt), zodat je hem nog terug kunt zetten.
+    dicht_gezet = {date.fromisoformat(iso) for iso in lees_bevestigd_dicht(db)}
+    dagen = []
+    for d in _periode_dagen(max(telling, _dag_venster(eerste)[0]), nu, kalender, _team_kort(_team_namen(db)), evenementen,
+                            dicht_gezet):
+        d["wat"] = [w for w in d["wat"] if w not in ("mooi weer", "regen")]
+        if d["datum"] in dicht_gezet and d["datum"].weekday() == TRAININGSDAG and "training" not in d["wat"]:
+            d["wat"].insert(0, "training")
+        if d["open"] or d["wat"] or d["datum"] in dicht_gezet:
+            dagen.append({**d, "iso": d["datum"].isoformat(), "eerste": d["datum"] == telling.date()})
+    keuzedagen = [
+        {"iso": dag.isoformat(), "label": f"{_WEEKDAG[dag.weekday()]} {dag.day}-{dag.month}"}
+        for dag in (laatste - timedelta(days=i) for i in range((laatste - eerste).days + 1))
+    ]
+    return {"telling": telling, "dagen": dagen, "keuzedagen": keuzedagen}
 
 
 def _toets_perioden(db, rijen, kalender, nu, berekening, alleen_laatste=False):

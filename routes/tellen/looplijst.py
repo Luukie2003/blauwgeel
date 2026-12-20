@@ -12,13 +12,17 @@ from voorspelling import (
     verwachte_voorraad,
 )
 from routes.tellen.looplijst_opslag import AFGEBROKEN, loop_bewaren, loop_bijwerken, loop_wissen
+from routes.tellen.nalopen import nalopen_nodig
 from routes.tellen.verwerken import signaleer_afwijkende_telling, verwerk_telling
 
 
 def register_routes(app):
     @app.route("/tellen/lopen/starten")
     def tellen_lopen_starten():
-        loop_wissen(get_db())
+        db = get_db()
+        if nalopen_nodig(db):  # eerst: op welke dagen is er sinds de vorige telling verkocht? (2.31.0)
+            return redirect(url_for("tellen_dagen", verder="lopen"))
+        loop_wissen(db)
         return redirect(url_for("tellen_lopen"))
 
     @app.route("/tellen/lopen/afbreken", methods=["POST"])

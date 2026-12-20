@@ -319,4 +319,4 @@ def test_iets_bijzonders_erbij_zetten_gaat_terug_naar_het_overzicht(ingelogde_cl
     assert db.execute("SELECT naam FROM evenementen WHERE datum = '2026-11-28'").fetchone()[0] == "Sinterklaasfeest"
     antwoord = ingelogde_client.post("/prognose/evenement", data={
         "csrf_token": csrf, "datum": "2026-11-21", "naam": "Feest", "soort": "druk", "terug": "ergens-anders"})
-    assert "/prognose" in antwoord.headers["Location"]  # alleen de bekende plekken
+    assert antwoord.headers["Location"] == "/agenda#dag-2026-11-21"  # alleen de bekende plekken, anders de agenda

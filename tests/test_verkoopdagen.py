@@ -200,11 +200,13 @@ def test_open_gezette_wedstrijddag_telt_mee_als_wedstrijd_en_open(db):
 # ---------- Instellen op de Prognose-pagina ----------
 
 
-def test_prognosepagina_toont_de_verkoopdagen(ingelogde_client, db):
+def test_de_verkoopdagen_staan_op_de_agenda_en_samengevat_bij_de_prognose(ingelogde_client, db):
     _wedstrijd(db, date.today() + timedelta(days=(6 - date.today().weekday()) or 7))  # eerstvolgende zondag
-    tekst = ingelogde_client.get("/prognose").data.decode()
-    assert "Verkoopdagen:" in tekst and "woensdag, zaterdag" in tekst
-    assert "Thuiswedstrijd op een dag waarop je normaal niet verkoopt" in tekst and "Ja, open" in tekst
+    tekst = ingelogde_client.get("/agenda").data.decode()
+    assert "Vaste verkoopdagen:" in tekst and "woensdag, zaterdag" in tekst
+    assert "Wordt er verkocht?" in tekst and "Ja, open" in tekst
+    tekst = ingelogde_client.get("/prognose").data.decode()  # sinds 2.31.0 alleen nog samengevat, met de weg naar de agenda
+    assert "Verkoopdagen:</strong> woensdag, zaterdag" in tekst and "1 om te bevestigen" in tekst and 'href="/agenda"' in tekst
 
 
 def test_vaste_dagen_opslaan_en_minstens_een_dag_verplicht(ingelogde_client, db):

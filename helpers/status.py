@@ -235,7 +235,7 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
                     detail += f", voor de herstart op {datum_lang(fasen['periode']['eerste_open'])}"
             taken.append(_taak(f"Vandaag bestellen bij {lev['naam']}", detail,
                                "prognose_stop" if fase == sluitperiode.VOOR else "bestellijst", urgent=True))
-        # Evenementen in de komende 7 dagen (zie Prognose > Evenementen), en voor een beheerder twee weken vooruit wat er
+        # Evenementen in de komende 7 dagen (zie Start > Agenda), en voor een beheerder twee weken vooruit wat er
         # nog moet gebeuren voor een feest dat bij Start > Feesten is klaargezet (2.30.0).
         import feesten
 

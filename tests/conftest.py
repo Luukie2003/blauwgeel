@@ -93,6 +93,14 @@ def app(tmp_path, sjabloon_db):
 
 
 @pytest.fixture(autouse=True)
+def _agenda_zonder_wachten(monkeypatch):
+    """De dagelijkse taak wacht tussen twee pogingen voor een agenda-link (agenda.OPNIEUW_NA_SECONDEN); de tests niet."""
+    import agenda
+
+    monkeypatch.setattr(agenda, "_wacht", lambda seconden: None)
+
+
+@pytest.fixture(autouse=True)
 def _voorspelling_zonder_bewaren(monkeypatch):
     """Elke test rekent de voorspelling echt uit (veel tests passen de gegevens aan en vragen daarna
     opnieuw). Het bewaren zelf wordt getest in tests/test_voorspelling_bewaren.py."""

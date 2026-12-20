@@ -7,10 +7,12 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import nl.kantineblauwgeel.handterminal.databinding.ActivityStartBinding
@@ -377,8 +379,45 @@ class StartActivity : BasisActivity(), Uitverkocht.Luisteraar {
         } ?: ""
 
         val nieuwste = start.optString(App.versieSleutel)
-        b.updateMelding.isVisible = nieuwer(nieuwste, BuildConfig.VERSION_NAME)
-        b.updateMelding.text = getString(R.string.update_beschikbaar, nieuwste)
+        val download = Bijwerken.nieuwer(start.optJSONObject("app_download"))
+        b.updateMelding.isVisible = download != null || nieuwer(nieuwste, BuildConfig.VERSION_NAME)
+        b.updateMelding.text = if (download != null) getString(R.string.update_bijwerken, download.versie)
+        else getString(R.string.update_beschikbaar, nieuwste)
+        b.updateMelding.setOnClickListener(download?.let { d -> { _: View -> bijwerken(d) } })
+        b.updateMelding.isClickable = download != null
+    }
+
+    /** De nieuwe versie ophalen en installeren (zie Bijwerken.kt), met de voortgang in een venster. */
+    private fun bijwerken(d: Bijwerken.Download) {
+        if (!Bijwerken.magInstalleren(this)) {
+            AlertDialog.Builder(this)
+                .setCustomTitle(dialoogTitel(getString(R.string.bijwerken_toestemming_titel)))
+                .setMessage(R.string.bijwerken_toestemming)
+                .setPositiveButton(R.string.naar_instellingen) { _, _ -> Bijwerken.naarToestemming(this) }
+                .setNegativeButton(R.string.annuleren, null)
+                .show()
+            return
+        }
+        val venster = AlertDialog.Builder(this)
+            .setCustomTitle(dialoogTitel(getString(R.string.bijwerken_titel, d.versie)))
+            .setMessage(getString(R.string.bijwerken_downloaden, 0))
+            .setCancelable(false)
+            .setNegativeButton(R.string.annuleren, null)
+            .show()
+        val taak = bezig {
+            try {
+                val apk = Bijwerken.haalOp(this, d) { procent -> venster.setMessage(getString(R.string.bijwerken_downloaden, procent)) }
+                venster.setMessage(getString(R.string.bijwerken_installeren))
+                Bijwerken.installeer(this, apk)
+                melding(getString(R.string.bijwerken_installeren), lang = true)
+            } finally {
+                venster.dismiss()
+            }
+        }
+        venster.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+            taak.cancel()
+            venster.dismiss()
+        }
     }
 
     /** Een schermpje van de app onder een onderwerp, met eventueel een [stand] ("4 in te boeken", rood als [rood]). */

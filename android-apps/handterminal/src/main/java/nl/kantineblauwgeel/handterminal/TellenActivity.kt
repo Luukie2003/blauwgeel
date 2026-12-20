@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -50,6 +51,16 @@ class TellenActivity : BasisActivity() {
     private enum class Laag { LADEN, TELLEN, CONTROLE, KLAAR }
 
     private lateinit var b: ActivityTellenBinding
+    /** Of de site vraagt eerst de dagen sinds de vorige telling na te lopen (NalopenActivity), vóór een nieuwe telling. */
+    private var nalopen = false
+    private val naNalopen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) {
+            nalopen = false
+            begin()
+        } else {
+            finish()  // terug bij het nalopen: (nog) niet tellen
+        }
+    }
     private var producten: List<TelProduct> = emptyList()
     private var fase = "bar"
     private var index = 0
@@ -172,6 +183,7 @@ class TellenActivity : BasisActivity() {
                 finish()
                 return@launch
             }
+            nalopen = data.optBoolean("nalopen")
             val opSite = data.optJSONObject("stand")
             // Een stand op het toestel die de site nog niet kreeg (geen verbinding bij het pauzeren) gaat voor, als hij
             // van dezelfde persoon is en niet ouder dan de drie dagen die de site een looplijst bewaart.
@@ -181,7 +193,7 @@ class TellenActivity : BasisActivity() {
             }
             val stand = opToestel ?: opSite
             when {
-                stand == null -> begin()
+                stand == null -> beginNieuw()
                 !stand.isNull("review") -> {
                     zetStand(stand, vanSite = opToestel == null)
                     controleer()
@@ -226,7 +238,7 @@ class TellenActivity : BasisActivity() {
                 toonLaag(Laag.TELLEN)
                 toonProduct()
             }
-            .setNegativeButton(R.string.opnieuw_beginnen) { _, _ -> begin() }
+            .setNegativeButton(R.string.opnieuw_beginnen) { _, _ -> beginNieuw() }
             .show()
     }
 
@@ -239,6 +251,11 @@ class TellenActivity : BasisActivity() {
         hok.clear()
         stand.optJSONObject("bar")?.let { j -> j.keys().forEach { bar[it] = j.optString(it) } }
         stand.optJSONObject("hok")?.let { j -> j.keys().forEach { hok[it] = j.optString(it) } }
+    }
+
+    /** Een nieuwe telling: eerst de dagen nalopen als de site dat vraagt, dan [begin]. */
+    private fun beginNieuw() {
+        if (nalopen) naNalopen.launch(Intent(this, NalopenActivity::class.java)) else begin()
     }
 
     private fun begin() {

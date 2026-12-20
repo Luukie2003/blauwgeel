@@ -1,0 +1,14 @@
+{% extends basis_template %}
+{# De stap vóór de looplijst (2.31.0): op welke dagen is er sinds de vorige telling verkocht? Zie routes/tellen/nalopen.py. #}
+{% from '_nalopen.html' import nalopen_formulier with context %}
+{% block titel %}Eerst even: wanneer is er verkocht?{% endblock %}
+{% block venster_titel %}
+<div class="cs-titel">
+    <h1>{{ self.titel() }}</h1>
+</div>
+{% endblock %}
+{% block inhoud %}
+<div class="kaart">
+    {{ nalopen_formulier(nalopen, verder, evenement_groepen) }}
+</div>
+{% endblock %}

@@ -17,8 +17,9 @@ sturen als de verbinding wegviel voordat het antwoord binnen was."""
 import hashlib
 import json
 
-from flask import Response, jsonify, request, session, url_for
+from flask import Response, current_app, jsonify, request, send_file, session, url_for
 
+import app_updates
 import barcodes
 import bestelvoorstel
 import kiosk_timers
@@ -49,12 +50,14 @@ from productkaart import KEUKEN_CATEGORIE, TELLEN_VOORWAARDE, artikelcode_in_geb
 from routes.logboek import logboek_overslaan, schrijf_logboek, toestel
 from routes.tellen.looplijst import controle_regels, optellen
 from routes.tellen.looplijst_opslag import bewaar_stand, bewaarde_stand, stand_verlopen, wis_stand
+from routes.tellen.nalopen import nalopen_nodig
 from routes.tellen.tellingen import _later_geteld, corrigeer_regel
 from routes.tellen.verwerken import verwerk_telling
 from voorspelling import verwachte_verkoop_sinds_telling, verwachte_voorraad
 
-# De nieuwste versie van de app. Draait er een oudere, dan meldt de app dat er een nieuwe is.
-HANDTERMINAL_APP_VERSIE = "3.3.0"
+# De nieuwste versie van de app. Draait er een oudere, dan meldt de app dat er een nieuwe is; vanaf 3.4.0 werkt hij zich
+# daarna zelf bij met de APK die scripts/zet_live.py op de server zet (zie app_updates.py).
+HANDTERMINAL_APP_VERSIE = "3.4.0"
 # De tablet-app ("Kantine Beheer", android-apps/tablet) bouwt sinds 3.0 op dezelfde schermen; zijn startscherm kijkt hier
 # of er een nieuwere is (App.versieSleutel in de app).
 TABLET_APP_VERSIE = "3.3"
@@ -300,7 +303,23 @@ def register_routes(app):
                    ORDER BY naam COLLATE NOCASE""").fetchall()] if toegang["voorraad"] else None,
             "app_versie": HANDTERMINAL_APP_VERSIE,
             "tablet_versie": TABLET_APP_VERSIE,
+            # De APK die de app zelf kan ophalen en installeren (app_updates.py), of null: dan alleen de melding.
+            "app_download": app_updates.info(current_app.config["DATABASE"], "handterminal"),
         })
+
+    @app.route("/api/app/download/<naam>.apk")
+    def api_app_download(naam):
+        """De nieuwste versie van de app (zie app_updates.py), voor iedereen die in de app is ingelogd: installeren
+        vraagt Android daarna zelf nog. Met de sha256 als ETag; de app controleert die ook zelf na het downloaden."""
+        gegevens = app_updates.info(current_app.config["DATABASE"], naam)
+        if gegevens is None:
+            return _fout("Er staat geen nieuwe versie van de app klaar.", 404)
+        antwoord = send_file(
+            app_updates.apk_pad(current_app.config["DATABASE"], naam), mimetype="application/vnd.android.package-archive",
+            as_attachment=True, download_name=f"{naam}-{gegevens['versie']}.apk", etag=gegevens["sha256"], max_age=0,
+        )
+        antwoord.headers["X-App-Sha256"] = gegevens["sha256"]
+        return antwoord
 
     @app.route("/api/app/producten")
     def api_app_producten():
@@ -413,6 +432,8 @@ def register_routes(app):
                            "per_besteleenheid": besteleenheid_factor(p)}
                           for p in _tel_producten(db)],
             "stand": bewaarde_stand(db, session.get("gebruiker_id")),
+            # Begin je opnieuw, dan eerst de dagen sinds de vorige telling nalopen (api_app_tellen_dagen, 2.31.0).
+            "nalopen": nalopen_nodig(db) is not None,
         })
 
     @app.route("/api/app/tellen/verwachting")

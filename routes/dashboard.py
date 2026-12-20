@@ -30,6 +30,7 @@ from helpers import (
 from helpers.omzet import netto_verkocht
 from helpers.status import BESTELD_SQL
 from helpers.tijd import dagen_geleden, datum_lang, vandaag_amsterdam
+from helpers.web import terug_url
 from helpers.wedstrijden import OVERIG_TEAM, agenda_teams, voeg_thuiswedstrijd_toe
 from pdf import periode_verkoop_pdf
 from voorspelling import laatste_periode, maak_prognose
@@ -331,7 +332,7 @@ def register_routes(app):
             flash(fout, "error")
         else:
             flash("Thuiswedstrijd toegevoegd. De prognose en de agenda rekenen er meteen mee.", "success")
-        return redirect(url_for("wedstrijden_overzicht") + "#toevoegen")
+        return redirect(terug_url(url_for("wedstrijden_overzicht") + "#toevoegen"))
 
     @app.route("/wedstrijden/<int:wedstrijd_id>/verwijderen", methods=["POST"])
     def wedstrijd_verwijderen(wedstrijd_id):
@@ -340,11 +341,11 @@ def register_routes(app):
         wedstrijd = db.execute("SELECT * FROM wedstrijden WHERE id = ?", (wedstrijd_id,)).fetchone()
         if wedstrijd is None or not wedstrijd["handmatig"]:
             flash("Alleen een zelf toegevoegde wedstrijd kun je verwijderen; zet een andere op 'Afgelast?'.", "error")
-            return redirect(url_for("wedstrijden_overzicht"))
+            return redirect(terug_url(url_for("wedstrijden_overzicht")))
         db.execute("DELETE FROM wedstrijden WHERE id = ? AND handmatig = 1", (wedstrijd_id,))
         db.commit()
         flash(f"'{wedstrijd['omschrijving']}' is verwijderd.", "success")
-        return redirect(url_for("wedstrijden_overzicht"))
+        return redirect(terug_url(url_for("wedstrijden_overzicht")))
 
     @app.route("/wedstrijden/<int:wedstrijd_id>/afgelast", methods=["POST"])
     def wedstrijd_afgelast_wisselen(wedstrijd_id):
@@ -354,10 +355,7 @@ def register_routes(app):
         anders meldt."""
         db = get_db()
         wedstrijd = db.execute("SELECT * FROM wedstrijden WHERE id = ?", (wedstrijd_id,)).fetchone()
-        terug = {
-            "prognose": url_for("prognose_pagina") + "#thuiswedstrijden",
-            "wedstrijden": url_for("wedstrijden_overzicht"),
-        }.get(request.form.get("terug"), url_for("wedstrijden_overzicht"))
+        terug = terug_url(url_for("wedstrijden_overzicht"))
         if wedstrijd is None:
             flash("Die wedstrijd bestaat niet meer.", "error")
             return redirect(terug)

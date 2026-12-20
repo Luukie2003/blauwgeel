@@ -562,8 +562,8 @@ def test_een_klaargezet_feest_haal_je_niet_per_ongeluk_weg_bij_de_prognose(ingel
     assert "zet je klaar bij Start, Feesten" in resp.data.decode()
     los = db.execute("SELECT * FROM evenementen WHERE naam = 'Jeugdtoernooi'").fetchone()
     feest = _feest(db, "Carnaval", dag, "20:00", "02:00")
-    tekst = ingelogde_client.get("/prognose").data.decode()
-    assert "Naar het feest" in tekst and "Klaarzetten" in tekst
+    tekst = ingelogde_client.get("/agenda").data.decode()
+    assert "Naar het feest" in tekst and "Feest klaarzetten" in tekst
     assert f"/prognose/evenement/{los['id']}/verwijderen" in tekst and f"/prognose/evenement/{feest['id']}/verwijderen" not in tekst
     assert "Haal het daar weg" in _post(ingelogde_client, f"/prognose/evenement/{feest['id']}/verwijderen").data.decode()
     assert "Evenement verwijderd" in _post(ingelogde_client, f"/prognose/evenement/{los['id']}/verwijderen").data.decode()

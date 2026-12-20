@@ -6,6 +6,7 @@ from conftest import stel_csrf_token_in as _csrf
 from test_secties_rechten import _login, _maak_vrijwilliger
 
 import voorspelling
+from voorspelling import _WEEKDAG
 from navigatie import STANDAARD_FAVORIETEN, favoriete_items
 
 
@@ -71,13 +72,14 @@ def test_het_model_leert_het_evenement_effect_bij():
     assert informatie["evenement"] > 0.3 and effecten["evenement"] > 2.0
 
 
-def test_evenementen_beheren_op_de_prognosepagina(ingelogde_client, db):
-    resp = ingelogde_client.post("/prognose/evenement", data={"csrf_token": _csrf(ingelogde_client), "datum": "2026-11-01",
+def test_evenementen_beheren_op_de_agenda(ingelogde_client, db):
+    dag = date.today() + timedelta(days=3)
+    resp = ingelogde_client.post("/prognose/evenement", data={"csrf_token": _csrf(ingelogde_client), "datum": dag.isoformat(),
                                                                "naam": "  Kampioens   feest "}, follow_redirects=True)
-    assert "Kampioens feest op zondag 1-11-2026 telt mee" in resp.data.decode()
+    assert f"Kampioens feest op {_WEEKDAG[dag.weekday()]} {dag.day}-{dag.month}-{dag.year} telt mee" in resp.data.decode()
     e = db.execute("SELECT * FROM evenementen").fetchone()
-    assert (e["datum"], e["naam"]) == ("2026-11-01", "Kampioens feest")
-    assert "Kampioens feest" in ingelogde_client.get("/prognose").data.decode()
+    assert (e["datum"], e["naam"]) == (dag.isoformat(), "Kampioens feest")
+    assert "Kampioens feest" in ingelogde_client.get("/agenda").data.decode()
     assert "Geef het evenement een naam" in ingelogde_client.post(
         "/prognose/evenement", data={"csrf_token": _csrf(ingelogde_client), "datum": "2026-11-02", "naam": ""}, follow_redirects=True
     ).data.decode()
@@ -107,12 +109,13 @@ def test_een_rustige_activiteit_telt_als_een_klein_deel_van_een_dag(db):
     assert abs(voorspelling.drukte(b, dict(voorspelling.PRIOR)) - 0.3) < 1e-9  # aanname: 30% van een gewone dag
 
 
-def test_een_rustige_activiteit_toevoegen_op_de_prognosepagina(ingelogde_client, db):
-    resp = ingelogde_client.post("/prognose/evenement", data={"csrf_token": _csrf(ingelogde_client), "datum": "2026-11-01",
+def test_een_rustige_activiteit_toevoegen_op_de_agenda(ingelogde_client, db):
+    dag = date.today() + timedelta(days=3)
+    resp = ingelogde_client.post("/prognose/evenement", data={"csrf_token": _csrf(ingelogde_client), "datum": dag.isoformat(),
                                                                "naam": "Lunch JO17", "soort": "rustig"}, follow_redirects=True)
     assert "telt mee in de prognose als rustige dag" in resp.data.decode()
     assert db.execute("SELECT soort FROM evenementen").fetchone()[0] == "rustig"
-    tekst = ingelogde_client.get("/prognose").data.decode()
+    tekst = ingelogde_client.get("/agenda").data.decode()
     assert "Lunch JO17" in tekst and ">rustig</span>" in tekst
 
 
@@ -169,7 +172,7 @@ def test_een_evenement_met_groep_toevoegen(ingelogde_client, db):
     ingelogde_client.post("/prognose/evenement", data={"csrf_token": _csrf(ingelogde_client), "datum": "2026-11-08",
                                                         "naam": "UC Activiteit", "soort": "druk", "groep": ""})
     assert [r[0] for r in db.execute("SELECT groep FROM evenementen ORDER BY id")] == ["UC", "UC"]
-    tekst = ingelogde_client.get("/prognose").data.decode()
+    tekst = ingelogde_client.get("/agenda").data.decode()  # 1-11 en 8-11 liggen al achter ons: bij de eerdere evenementen
     assert '<option value="UC">' in tekst and "&middot; UC" in tekst
 
 

@@ -95,7 +95,7 @@
         {{ iets_bijzonders(p, 'terugblik') }}
         {% elif p.pct is not none and p.pct <= -40 %}
         <p class="tekst-zacht" style="margin:0.3rem 0 0">Veel minder verkocht dan verwacht: ging een wedstrijd niet door, of was de
-            kantine een dag dicht? Zet dat bij <a href="{{ url_for('prognose_pagina') }}#verkoopdagen">Verkoopdagen</a>.</p>
+            kantine een dag dicht? Zet dat op de <a href="{{ url_for('agenda') }}">agenda</a>.</p>
         {% endif %}
     </details>
     {% endfor %}

@@ -219,7 +219,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
         een verouderd token werd getoond) sturen we terug naar dezelfde
         pagina i.p.v. een kale 400-foutpagina te tonen -- die pagina heeft
         dan meteen weer een geldig token."""
-        if request.method == "POST" and request.endpoint in ("tablet_code_inloggen", "uitrollen_endpoint",
+        if request.method == "POST" and request.endpoint in ("tablet_code_inloggen", "uitrollen_endpoint", "uitrollen_app",
                                                                "kiosk_tv_scherm_kiezen"):
             # CSRF is een misbruik van een browser die AL een geldige sessie
             # heeft -- dat bestaat hier niet: dit is een kale JSON-API-aanroep
