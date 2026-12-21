@@ -65,6 +65,8 @@ VOORBEELDEN_PER_SOORT = {
     "kassa_": {"telling_id": "SELECT id FROM kassa_tellingen ORDER BY id DESC LIMIT 2"},
     "kluis_": {"telling_id": "SELECT id FROM kluis_tellingen ORDER BY id DESC LIMIT 2"},
     "kiosk_sponsorlogo": {"sponsor_id": "SELECT id FROM kiosk_sponsorlogos ORDER BY id DESC LIMIT 1"},
+    # De agenda van iemands wedstrijden (2.32.0): de agenda-apps halen hem zonder inloggen op, dus een fout merkt niemand.
+    "wedstrijden_agenda_ics": {"token": "SELECT token FROM wedstrijd_agenda_links ORDER BY aangemaakt_op DESC LIMIT 1"},
 }
 
 

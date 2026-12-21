@@ -602,6 +602,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
         uitdraai,
         uitrollen,
         verbruiksvoorwerpen,
+        wedstrijd_agenda,
         zoeken,
     )
 
@@ -652,6 +653,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
     uitdraai.register_routes(app)
     uitrollen.register_routes(app)
     verbruiksvoorwerpen.register_routes(app)
+    wedstrijd_agenda.register_routes(app)
     zoeken.register_routes(app)
 
     @app.before_request

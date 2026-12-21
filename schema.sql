@@ -277,6 +277,25 @@ CREATE TABLE IF NOT EXISTS agenda_feeds (
     team TEXT
 );
 
+-- Bij welke thuiswedstrijden iemand is (2.32.0): per account aangevinkt op de Wedstrijden-pagina, voor de eigen
+-- agenda-link (wedstrijd_agenda.py). Verzet de teamagenda een wedstrijd naar een andere dag, dan gaat het vinkje mee
+-- (agenda.py).
+CREATE TABLE IF NOT EXISTS wedstrijd_aanwezig (
+    gebruiker_id INTEGER NOT NULL REFERENCES gebruikers(id) ON DELETE CASCADE,
+    wedstrijd_id INTEGER NOT NULL REFERENCES wedstrijden(id) ON DELETE CASCADE,
+    aangevinkt_op TEXT NOT NULL,
+    PRIMARY KEY (gebruiker_id, wedstrijd_id)
+);
+CREATE INDEX IF NOT EXISTS idx_wedstrijd_aanwezig_wedstrijd ON wedstrijd_aanwezig(wedstrijd_id);
+
+-- De geheime link waarmee een agenda-app iemands wedstrijden ophaalt, want zo'n app kan niet inloggen. Een nieuwe link
+-- vervangt het token: de oude werkt dan niet meer.
+CREATE TABLE IF NOT EXISTS wedstrijd_agenda_links (
+    gebruiker_id INTEGER PRIMARY KEY REFERENCES gebruikers(id) ON DELETE CASCADE,
+    token TEXT NOT NULL UNIQUE,
+    aangemaakt_op TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS weer_voorspelling (
     datum TEXT PRIMARY KEY,
     max_temp REAL,

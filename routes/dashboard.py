@@ -4,6 +4,7 @@ from flask import Response, flash, jsonify, redirect, render_template, request, 
 
 import backup as backup_module
 import sluitperiode
+import wedstrijd_agenda
 from club_van_20 import bereken_club_van_20_status
 from database import get_db
 from keukenbeheer import keuken_omzet_in, keuken_omzet_per_dag
@@ -30,7 +31,7 @@ from helpers import (
 from helpers.omzet import netto_verkocht
 from helpers.status import BESTELD_SQL
 from helpers.tijd import dagen_geleden, datum_lang, vandaag_amsterdam
-from helpers.web import terug_url
+from helpers.web import externe_url, terug_url
 from helpers.wedstrijden import OVERIG_TEAM, agenda_teams, voeg_thuiswedstrijd_toe
 from pdf import periode_verkoop_pdf
 from voorspelling import laatste_periode, maak_prognose
@@ -307,6 +308,12 @@ def register_routes(app):
             db, dagen=WEDSTRIJDEN_VOORUIT_DAGEN, inclusief_afgelast=True
         )
         wedstrijd_geschiedenis = bereken_wedstrijd_geschiedenis(db, inclusief_afgelast=True)
+        for dag in komende_thuiswedstrijden:  # op aanvang, nu die erbij staat (2.32.0); zonder aanvang achteraan
+            dag["wedstrijden"].sort(key=lambda w: (w["tijd"] or "99:99", w["team"] or ""))
+        # Je eigen vinkjes en link, voor je telefoonagenda (2.32.0, zie wedstrijd_agenda.py).
+        mijn_wedstrijden = wedstrijd_agenda.aanwezig_ids(db, session["gebruiker_id"])
+        token = wedstrijd_agenda.link_token(db, session["gebruiker_id"])
+        agenda_link = externe_url("wedstrijden_agenda_ics", token=token) if token else None
         return render_template(
             "wedstrijden.html",
             komende_thuiswedstrijden=komende_thuiswedstrijden,
@@ -314,6 +321,11 @@ def register_routes(app):
             vooruit_dagen=WEDSTRIJDEN_VOORUIT_DAGEN,
             teams=agenda_teams(db),
             overig_team=OVERIG_TEAM,
+            mijn_wedstrijden=mijn_wedstrijden,
+            mijn_komende=sum(1 for d in komende_thuiswedstrijden for w in d["wedstrijden"]
+                             if w["id"] in mijn_wedstrijden and not w["afgelast"]),
+            agenda_link=agenda_link,
+            agenda_webcal=("webcal://" + agenda_link.split("://", 1)[1]) if agenda_link else None,
         )
 
     @app.route("/wedstrijden/toevoegen", methods=["POST"])

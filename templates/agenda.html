@@ -382,12 +382,14 @@
         <li><strong>Teamagenda's:</strong> de thuiswedstrijden komen vanzelf uit {{ teamagenda.aantal }} gekoppelde agenda{{ '' if teamagenda.aantal == 1 else "'s" }}{% if teamagenda.tekst %}, {{ teamagenda.tekst }}{% endif %}.{% if not teamagenda.ok %} <span class="badge badge-laag">laatste keer niet alles gelukt</span>{% endif %}
             {% if sectie_toegang.club %}<a href="{{ url_for('club_instellingen') }}">Koppelingen</a> &middot;{% endif %}
             <a href="{{ url_for('wedstrijden_overzicht') }}">Alle wedstrijden</a></li>
+        <li><strong>In je eigen agenda:</strong> vink bij <a href="{{ url_for('wedstrijden_overzicht') }}">Wedstrijden</a> aan bij welke thuiswedstrijden je bent; met <a href="{{ url_for('wedstrijden_overzicht') }}#in-je-agenda">je eigen link</a> staan ze in de agenda op je telefoon.</li>
     </ul>
 </div>
 {% else %}
 <p class="tekst-zacht" style="margin-top:1rem">
     {% if sectie_toegang.kantine_tv %}Bardiensten staan bij <a href="{{ url_for('kiosk_bardienst') }}">Kantine-tv &rarr; Bardienst</a>.{% endif %}
-    Thuiswedstrijden komen uit de gekoppelde teamagenda's.
+    Thuiswedstrijden komen uit de gekoppelde teamagenda's. Vink bij <a href="{{ url_for('wedstrijden_overzicht') }}">Wedstrijden</a>
+    aan bij welke je bent: met <a href="{{ url_for('wedstrijden_overzicht') }}#in-je-agenda">je eigen link</a> staan ze in de agenda op je telefoon.
 </p>
 {% endif %}
 

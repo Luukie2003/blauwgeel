@@ -2169,3 +2169,16 @@ a.noodstop-balk:hover { color: #fff; text-decoration: underline; }
 .bestel-scan input { flex: 1 1 16rem; max-width: 26rem; }
 .bestel-scan-keuzes { display: flex; flex-wrap: wrap; gap: 0.4rem; width: 100%; }
 #suggesties-tabel tr.net-gescand td { background: rgba(252, 212, 47, 0.25); }
+
+/* Wedstrijden: aanvinken bij welke thuiswedstrijden je bent, voor je eigen agenda-link (2.32.0). */
+.wedstrijd-regel { scroll-margin-top: 5rem; }
+.aanwezig-form { display: inline; margin: 0; }
+.aanwezig-vink { position: relative; width: 1.35rem; height: 1.35rem; padding: 0; border: 2px solid #b9b3a4; border-radius: 0.3rem; background: var(--kaart); cursor: pointer; vertical-align: -0.35em; margin: 0.1rem 0.3rem 0.1rem 0; }
+.aanwezig-vink:hover, .aanwezig-vink:focus-visible { border-color: var(--blauw); }
+.aanwezig-vink[aria-pressed="true"] { background: var(--blauw-donker); border-color: var(--blauw-donker); }
+.aanwezig-vink[aria-pressed="true"]::after { content: ""; position: absolute; left: 50%; top: 45%; width: 0.3rem; height: 0.62rem; border: solid var(--geel); border-width: 0 2.5px 2.5px 0; transform: translate(-50%, -50%) rotate(45deg); }
+.wedstrijd-aanvang { font-weight: 600; font-variant-numeric: tabular-nums; }
+.agenda-link-veld { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.6rem 0; }
+.agenda-link-veld input { flex: 1 1 18rem; min-width: 0; font-size: 0.85rem; }
+.agenda-uitleg { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.agenda-uitleg li { margin: 0.2rem 0; }

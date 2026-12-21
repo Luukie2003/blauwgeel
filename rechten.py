@@ -81,6 +81,9 @@ OPEN_ENDPOINTS = {
     "privacyverklaring",
     # Het vergrendel-scherm op de tv vraagt hier na of de noodstop nog actief is (zie noodstop.py).
     "noodstop_status",
+    # Je eigen wedstrijden als agenda (2.32.0, zie wedstrijd_agenda.py): een agenda-app kan niet inloggen, dus werkt de
+    # link met een geheim token van één account. Aanvinken en de link maken of vervangen gaan wel met inloggen.
+    "wedstrijden_agenda_ics",
 }
 
 # Tijdens een noodstop (zie noodstop.py en noodstop_bewaken in app.py) blijven alleen deze bereikbaar voor iedereen:
@@ -195,6 +198,8 @@ GEBRUIK_NIET_LOGGEN = {
     "kiosk_tvs_status",
     "timer_stand",
     "api_app_timers",
+    # Een agenda-app haalt de wedstrijden van iemand elk uur op (2.32.0): geen bezoek aan een pagina.
+    "wedstrijden_agenda_ics",
 }
 
 # Pagina's die de database van begin tot eind in één keer lezen (de bundel, zie database.Verbinding): op de server scheelt
@@ -205,7 +210,7 @@ GEBRUIK_NIET_LOGGEN = {
 KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
     "login", "noodstop_status", "dashboard", "help_pagina", "tips_pagina", "rapporten_overzicht", "zoeken", "zoeken_live",
     "agenda", "bijzonderheden", "eigen_taken_pagina", "account_voorkeuren", "wedstrijden_overzicht",
-    "feesten_overzicht", "feest_nieuw", "feest_detail",
+    "wedstrijden_agenda_ics", "feesten_overzicht", "feest_nieuw", "feest_detail",
     # Voorraad en producten
     "producten_lijst", "product_detail", "product_bewerken", "product_nieuw", "product_zoeken", "producten_prijzen",
     "producten_bulk_bewerken", "producten_minimumvoorraad", "voorraadoverzicht", "prijslijst_pagina", "boeken", "geschiedenis", "barcodes_overzicht",

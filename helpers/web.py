@@ -36,6 +36,17 @@ def csrf_token():
     return session["csrf_token"]
 
 
+LOKALE_HOSTS = ("localhost", "127.0.0.1")
+
+
+def externe_url(endpoint, **waarden):
+    """Een volledige URL voor buiten de site, zoals een agenda-link. Live altijd https: de site bestaat alleen via https
+    (HSTS, zie app.py), ook als de proxy het verzoek als http doorgeeft. Lokaal (de testserver) zoals het verzoek binnenkwam."""
+    if request.host.split(":")[0] not in LOKALE_HOSTS:
+        waarden["_scheme"] = "https"
+    return url_for(endpoint, _external=True, **waarden)
+
+
 def is_ajax_verzoek():
     """Detecteert of dit verzoek via de JS-laag (fetch, zie base.html) is
     verstuurd i.p.v. een gewone formulier-submit -- zulke routes geven dan

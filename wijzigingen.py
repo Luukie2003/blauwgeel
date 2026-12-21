@@ -6,8 +6,16 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.31.2"
+HUIDIGE_VERSIE = "2.32.0"
 WIJZIGINGEN = [
+    {
+        "versie": "2.32.0",
+        "datum": "22 december 2026",
+        "punten": [
+            "Je wedstrijden in je telefoonagenda: vink op de Wedstrijden-pagina (via de Agenda) het vakje aan bij de thuiswedstrijden waar je bij bent, en zet onder 'In je agenda' je eigen link in Apple Agenda of Google Agenda. Per dag staat er één afspraak, van 1 u 15 vóór de eerste thuiswedstrijd van de dag tot een uur na de laatste als je daar ook bij bent, en anders van de aftrap tot het eind van je wedstrijd. Verschuift een wedstrijd, wordt hij afgelast of verzet naar een andere dag, dan past je agenda zich vanzelf aan. Iedereen heeft zijn eigen vinkjes en link; is je link uitgelekt, maak dan een nieuwe.",
+            "Bij de komende thuiswedstrijden op de Wedstrijden-pagina staat nu ook de aanvangstijd.",
+        ],
+    },
     {
         "versie": "2.31.2",
         "datum": "21 december 2026",
@@ -1764,12 +1772,14 @@ MODULES = [
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
     {"naam": "Back-ups & beheer", "versie": "1.11.0", "sinds": "0.2.0", "laatst": "2.29.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.16.0", "sinds": "0.2.0", "laatst": "2.31.0",
+    {"naam": "Overzicht & prikbord", "versie": "1.16.1", "sinds": "0.2.0", "laatst": "2.32.0",
      "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (ook de plek voor open en dicht, evenementen en de verkoopdagen), prikbord, zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
     {"naam": "Feesten", "versie": "0.1.1", "sinds": "2.30.0", "laatst": "2.30.1",
      "inhoud": "Een feest klaarzetten met dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging"},
+    {"naam": "Wedstrijdagenda", "versie": "0.1.0", "sinds": "2.32.0", "laatst": "2.32.0",
+     "inhoud": "Aanvinken bij welke thuiswedstrijden je bent en ze met je eigen link in je telefoonagenda zetten: per dag één afspraak die meeschuift als een wedstrijd verschuift, afgelast of verzet wordt"},
     {"naam": "Techniek & beveiliging", "versie": "1.10.5", "sinds": "1.1.0", "laatst": "2.31.0",
      "inhoud": "Geautomatiseerde tests, beveiligingsheaders, de noodstop, bereikbaarheidscontrole, systeemstatus, snelheid"},
 ]

@@ -8,7 +8,8 @@
 {% block inhoud %}
 <p class="subtitel">
     Uit de gekoppelde teamagenda's en de weersverwachting. Ververst automatisch elke nacht. Staat een thuiswedstrijd
-    (nog) niet in de agenda? Voeg 'm hieronder zelf toe.
+    (nog) niet in de agenda? Voeg 'm hieronder zelf toe. Vink het vakje aan bij de wedstrijden waar jij bij bent: dan
+    staan ze in je eigen agenda (zie <a href="#in-je-agenda">In je agenda</a>).
 </p>
 
 <div class="kaart">
@@ -17,7 +18,7 @@
     <div class="tabel-wrap">
         <table>
             <thead>
-                <tr><th>Datum</th><th>Teams thuis</th><th>Weer</th><th></th></tr>
+                <tr><th>Datum</th><th>Teams thuis <span class="tekst-zacht" style="font-weight:400">(vinkje: jij bent erbij)</span></th><th>Weer</th><th></th></tr>
             </thead>
             <tbody>
                 {% for dag in komende_thuiswedstrijden %}
@@ -25,6 +26,15 @@
                     <td>{{ dag.datum_weergave }}</td>
                     <td>
                         {% for w in dag.wedstrijden %}
+                        {% set erbij = w.id in mijn_wedstrijden %}
+                        <span class="wedstrijd-regel" id="wedstrijd-{{ w.id }}">
+                        <form method="post" action="{{ url_for('wedstrijd_aanwezig_wisselen', wedstrijd_id=w.id) }}" class="aanwezig-form js-ajax-form js-aanwezig"{% if w.afgelast %} data-afgelast="1"{% endif %}>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="aanwezig" value="{{ 0 if erbij else 1 }}">
+                            <button type="submit" class="aanwezig-vink" aria-pressed="{{ 'true' if erbij else 'false' }}"
+                                    title="Ben je bij deze wedstrijd? Dan staat hij in je agenda"><span class="visueel-verborgen">Ik ben bij {{ w.omschrijving }}</span></button>
+                        </form>
+                        {% if w.tijd %}<span class="wedstrijd-aanvang">{{ w.tijd }}</span>{% endif %}
                         <span style="{{ 'text-decoration:line-through; opacity:0.6' if w.afgelast else '' }}">{{ w.omschrijving }}</span>
                         {% if w.afgelast %}<span class="badge badge-neutraal">afgelast</span>{% endif %}
                         {% if w.handmatig %}<span class="badge badge-neutraal" title="Zelf toegevoegd, niet uit de teamagenda">zelf toegevoegd</span>{% endif %}
@@ -44,6 +54,7 @@
                         </form>
                         {% endif %}
                         {% endif %}
+                        </span>
                         {% if not loop.last %}<br>{% endif %}
                         {% endfor %}
                     </td>
@@ -70,6 +81,84 @@
     <p class="leeg">Geen komende thuiswedstrijden bekend.</p>
     {% endif %}
 </div>
+
+<div class="kaart" id="in-je-agenda">
+    <h2>In je agenda</h2>
+    <p class="tekst-zacht" style="margin-top:-0.4rem">
+        De thuiswedstrijden die je hierboven aanvinkt, komen met je eigen link in de agenda op je telefoon of computer.
+        Per dag staat er één afspraak: van 1 u 15 vóór de eerste thuiswedstrijd van de dag tot een uur na de laatste,
+        als je daar ook bij bent; anders van de aftrap tot het eind van je wedstrijd (een wedstrijd duurt 1 u 45).
+        Verschuift of vervalt een wedstrijd, dan past je agenda zich vanzelf aan. Je vinkjes zijn alleen van jou.
+    </p>
+    <p id="mijn-aantal" data-dagen="{{ vooruit_dagen }}">
+        {% if mijn_komende %}Je bent bij {{ mijn_komende }} {{ 'thuiswedstrijd' if mijn_komende == 1 else 'thuiswedstrijden' }} in de komende {{ vooruit_dagen }} dagen.
+        {% else %}Je hebt nog geen thuiswedstrijd aangevinkt.{% endif %}
+    </p>
+    {% if agenda_link %}
+    <div class="agenda-link-veld">
+        <input type="text" id="agenda-link" value="{{ agenda_link }}" readonly aria-label="Je eigen agenda-link" onfocus="this.select()">
+        <button type="button" class="btn btn-rand btn-klein" data-kopieer-link="agenda-link">Link kopiëren</button>
+        <a class="btn btn-geel btn-klein" href="{{ agenda_webcal }}">Abonneren</a>
+    </div>
+    <ul class="agenda-uitleg tekst-zacht">
+        <li><strong>iPhone:</strong> tik op Abonneren en kies Abonneer.</li>
+        <li><strong>Mac:</strong> klik op Abonneren, of kies in Agenda Archief &rarr; Nieuw agenda-abonnement en plak de link. Zet daarna <em>Werk automatisch bij</em> op <em>Elk uur</em> (standaard is het elke week). Kies je bij Locatie iCloud, dan staat hij ook op je iPhone.</li>
+        <li><strong>Google Agenda:</strong> op een computer bij calendar.google.com: Andere agenda's &rarr; + &rarr; Via URL, plak de link. Google haalt hem zelf op, vaak maar een paar keer per dag.</li>
+        <li>Deel de link niet: wie hem heeft, ziet bij welke wedstrijden je bent.</li>
+    </ul>
+    <form method="post" action="{{ url_for('wedstrijden_agenda_link') }}" style="margin-top:0.7rem"
+          data-vraag="Een nieuwe link maken? De oude werkt daarna niet meer: zet de nieuwe in je agenda-app en haal de oude agenda daar weg."
+          onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag);">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-tekstlink">Nieuwe link maken</button>
+        <span class="tekst-zacht" style="font-size:0.85rem">(als hij is uitgelekt)</span>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('wedstrijden_agenda_link') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-geel">Maak mijn agenda-link</button>
+    </form>
+    {% endif %}
+</div>
+<script>
+(function () {
+    // Het vakje bij een wedstrijd: meteen opslaan, zonder dat de pagina opnieuw laadt (js-ajax-form, zie gedeeld.js).
+    document.querySelectorAll('.js-aanwezig').forEach(function (form) {
+        form.addEventListener('ajax-form:success', function (e) {
+            var erbij = !!e.detail.aanwezig;
+            form.querySelector('button').setAttribute('aria-pressed', erbij ? 'true' : 'false');
+            form.querySelector('input[name="aanwezig"]').value = erbij ? '0' : '1';
+            telOpnieuw();
+        });
+    });
+    function telOpnieuw() {
+        var aantal = document.querySelectorAll('.js-aanwezig:not([data-afgelast]) button[aria-pressed="true"]').length;
+        var regel = document.getElementById('mijn-aantal');
+        regel.textContent = aantal
+            ? 'Je bent bij ' + aantal + (aantal === 1 ? ' thuiswedstrijd' : ' thuiswedstrijden') + ' in de komende ' + regel.dataset.dagen + ' dagen.'
+            : 'Je hebt nog geen thuiswedstrijd aangevinkt.';
+    }
+    document.querySelectorAll('[data-kopieer-link]').forEach(function (knop) {
+        knop.addEventListener('click', function () {
+            var veld = document.getElementById(knop.dataset.kopieerLink);
+            var klaar = function () {
+                knop.textContent = 'Gekopieerd ✓';
+                setTimeout(function () { knop.textContent = 'Link kopiëren'; }, 2000);
+            };
+            var oudeManier = function () {
+                veld.select();
+                try { document.execCommand('copy'); } catch (e) { /* de link staat dan in elk geval geselecteerd */ }
+                klaar();
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(veld.value).then(klaar, oudeManier);
+            } else {
+                oudeManier();
+            }
+        });
+    });
+})();
+</script>
 
 {% if sectie_toegang.voorraad %}
 <div class="kaart" id="toevoegen">
