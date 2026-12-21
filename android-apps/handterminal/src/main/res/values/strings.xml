@@ -117,15 +117,10 @@
     <!-- De app werkt zichzelf bij (Bijwerken.kt, 3.4.0). -->
     <string name="update_bijwerken">Er is een nieuwe versie van de app (%1$s). Tik hier om bij te werken.</string>
     <string name="bijwerken_titel">Bijwerken naar %1$s</string>
-    <string name="bijwerken_downloaden">Downloaden… %1$d%%</string>
-    <string name="bijwerken_installeren">Android vraagt zo of de nieuwe versie geïnstalleerd mag worden. Tik op Installeren; daarna start de app vanzelf weer.</string>
+    <string name="bijwerken_uitleg">De browser downloadt de nieuwe versie. Tik daarna op de download (of op de melding ‘Download voltooid’) en kies Installeren. Waarschuwt de browser voor het bestand, kies dan toch downloaden: het is de app van de kantine.</string>
+    <string name="bijwerken_downloaden">Downloaden</string>
     <string name="bijwerken_weg">De nieuwe versie staat niet meer klaar op de website.</string>
-    <string name="bijwerken_kapot">De download kwam niet goed binnen. Probeer het nog eens.</string>
-    <string name="bijwerken_mislukt">Bijwerken is niet gelukt (%1$s).</string>
-    <string name="bijwerken_afgebroken">Bijwerken afgebroken. Tik op het startscherm op de melding om het opnieuw te proberen.</string>
-    <string name="bijwerken_toestemming_titel">Eerst toestemming</string>
-    <string name="bijwerken_toestemming">Android moet deze app één keer toestaan om apps te installeren. Zet op het volgende scherm het schuifje aan, ga terug en tik nog eens op de melding.</string>
-    <string name="naar_instellingen">Naar de instellingen</string>
+    <string name="bijwerken_geen_browser">Er is geen browser op dit toestel om de nieuwe versie te downloaden.</string>
     <!-- Vóór een nieuwe telling de dagen nalopen (NalopenActivity, 3.4.0); zoals op de site. -->
     <string name="titel_nalopen">Dagen nalopen</string>
     <string name="nalopen_vraag">Op welke dagen is er verkocht?</string>

@@ -13,8 +13,8 @@ Wat het doet:
      en de web-app te herstarten;
   5. wacht tot /status laat zien dat de nieuwe versie echt draait;
   6. zet de gebouwde handterminal-app op de server als die nieuwer is (POST /uitrollen/app/handterminal, ondertekend),
-     zodat de Zebra zichzelf kan bijwerken (zie app_updates.py). Alleen een release-APK met de vaste sleutel, van de
-     versie die de site de nieuwste noemt (HANDTERMINAL_APP_VERSIE).
+     zodat de Zebra hem met een tik kan binnenhalen (zie app_updates.py). Alleen een release-APK met de vaste
+     sleutel, van de versie die de site de nieuwste noemt (HANDTERMINAL_APP_VERSIE).
 
 Valt de verbinding met de server weg voordat er een antwoord is (dat gebeurt soms als de server na een gelukte uitrol
 al herstart), dan kijkt het script via /status of de nieuwe versie draait, in plaats van te stoppen met een fout.
@@ -201,7 +201,7 @@ def zet_app_klaar(geheim, status):
         return f"! De handterminal-app {versie} kon niet op de server (HTTP {e.code}{': ' + reden if reden else ''})."
     except (OSError, http.client.HTTPException, ValueError) as e:
         return f"! De handterminal-app {versie} kon niet op de server ({e})."
-    return f"✓ Handterminal-app {versie} staat op de server: de Zebra (vanaf 3.4.0) werkt zichzelf bij."
+    return f"✓ Handterminal-app {versie} staat op de server: de Zebra (vanaf 3.4.1) haalt hem met een tik binnen."
 
 
 def lees_status():

@@ -387,37 +387,20 @@ class StartActivity : BasisActivity(), Uitverkocht.Luisteraar {
         b.updateMelding.isClickable = download != null
     }
 
-    /** De nieuwe versie ophalen en installeren (zie Bijwerken.kt), met de voortgang in een venster. */
+    /** De nieuwe versie downloaden in de browser (zie Bijwerken.kt); eerst zeggen wat er gaat gebeuren. */
     private fun bijwerken(d: Bijwerken.Download) {
-        if (!Bijwerken.magInstalleren(this)) {
-            AlertDialog.Builder(this)
-                .setCustomTitle(dialoogTitel(getString(R.string.bijwerken_toestemming_titel)))
-                .setMessage(R.string.bijwerken_toestemming)
-                .setPositiveButton(R.string.naar_instellingen) { _, _ -> Bijwerken.naarToestemming(this) }
-                .setNegativeButton(R.string.annuleren, null)
-                .show()
-            return
-        }
-        val venster = AlertDialog.Builder(this)
+        AlertDialog.Builder(this)
             .setCustomTitle(dialoogTitel(getString(R.string.bijwerken_titel, d.versie)))
-            .setMessage(getString(R.string.bijwerken_downloaden, 0))
-            .setCancelable(false)
+            .setMessage(R.string.bijwerken_uitleg)
+            .setPositiveButton(R.string.bijwerken_downloaden) { _, _ ->
+                bezig {
+                    if (!Bijwerken.inDeBrowser(this, Bijwerken.link(this))) {
+                        melding(getString(R.string.bijwerken_geen_browser), lang = true)
+                    }
+                }
+            }
             .setNegativeButton(R.string.annuleren, null)
             .show()
-        val taak = bezig {
-            try {
-                val apk = Bijwerken.haalOp(this, d) { procent -> venster.setMessage(getString(R.string.bijwerken_downloaden, procent)) }
-                venster.setMessage(getString(R.string.bijwerken_installeren))
-                Bijwerken.installeer(this, apk)
-                melding(getString(R.string.bijwerken_installeren), lang = true)
-            } finally {
-                venster.dismiss()
-            }
-        }
-        venster.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-            taak.cancel()
-            venster.dismiss()
-        }
     }
 
     /** Een schermpje van de app onder een onderwerp, met eventueel een [stand] ("4 in te boeken", rood als [rood]). */

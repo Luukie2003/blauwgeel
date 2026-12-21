@@ -26,6 +26,9 @@ OPEN_ENDPOINTS = {
     "uitrollen_endpoint",
     "uitrollen_app",
     "status_pagina",
+    # Een nieuwe versie van de handterminal-app, gedownload in de browser van de Zebra: die kent de inlog van de app
+    # niet, dus werkt de link alleen met een token dat de app net heeft gekregen, een half uur (app_updates.maak_link).
+    "app_download",
     # De publieke stempagina's hebben geen account nodig, bezoekers scannen
     # 'm via een QR-code of stemmen.kantineblauwgeel.nl, ze loggen nergens in.
     "stem_pagina",
@@ -117,9 +120,11 @@ TABLET_CODE_UITGEZONDERD = {"tablet_code_instellen", "logout"}
 GEBRUIK_NIET_LOGGEN = {
     "static",
     "status_pagina",
-    # Een nieuwe versie van de app: klaarzetten vanaf het script dat live zet, en ophalen in de app (2.31.0).
+    # Een nieuwe versie van de app: klaarzetten vanaf het script dat live zet (2.31.0), en de downloadlink en de download
+    # in de browser van de Zebra (2.31.1).
     "uitrollen_app",
-    "api_app_download",
+    "api_app_download_link",
+    "app_download",
     # De webpagina in een dia (1.81.0): een onderdeel van het scherm, geen eigen bezoek.
     "kiosk_webpagina_scherm",
     "kiosk_webpagina_voorbeeld",

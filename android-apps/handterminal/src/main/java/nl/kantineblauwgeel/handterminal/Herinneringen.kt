@@ -155,11 +155,7 @@ class HerinneringOntvanger : BroadcastReceiver() {
                     // Een kapotte herinnering: overslaan.
                 }
             }
-            Intent.ACTION_BOOT_COMPLETED -> Herinneringen.planOpnieuw(context)
-            Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                Herinneringen.planOpnieuw(context)
-                Bijwerken.herstart(context)  // net zelf bijgewerkt (Bijwerken.kt): de app weer openen
-            }
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Herinneringen.planOpnieuw(context)
         }
     }
 }

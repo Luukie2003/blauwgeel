@@ -24,8 +24,8 @@ android {
         // De Zebra TC51 kwam uit met Android 6.0 (API 23).
         minSdk = 23
         targetSdk = 34
-        versionCode = 31
-        versionName = "3.4.0"
+        versionCode = 32
+        versionName = "3.4.1"
     }
 
     signingConfigs {

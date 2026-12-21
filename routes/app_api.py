@@ -55,9 +55,9 @@ from routes.tellen.tellingen import _later_geteld, corrigeer_regel
 from routes.tellen.verwerken import verwerk_telling
 from voorspelling import verwachte_verkoop_sinds_telling, verwachte_voorraad
 
-# De nieuwste versie van de app. Draait er een oudere, dan meldt de app dat er een nieuwe is; vanaf 3.4.0 werkt hij zich
-# daarna zelf bij met de APK die scripts/zet_live.py op de server zet (zie app_updates.py).
-HANDTERMINAL_APP_VERSIE = "3.4.0"
+# De nieuwste versie van de app. Draait er een oudere, dan meldt de app dat er een nieuwe is; vanaf 3.4.1 haalt een tik
+# op die melding de APK die scripts/zet_live.py op de server zet binnen in de browser (zie app_updates.py).
+HANDTERMINAL_APP_VERSIE = "3.4.1"
 # De tablet-app ("Kantine Beheer", android-apps/tablet) bouwt sinds 3.0 op dezelfde schermen; zijn startscherm kijkt hier
 # of er een nieuwere is (App.versieSleutel in de app).
 TABLET_APP_VERSIE = "3.3"
@@ -303,23 +303,36 @@ def register_routes(app):
                    ORDER BY naam COLLATE NOCASE""").fetchall()] if toegang["voorraad"] else None,
             "app_versie": HANDTERMINAL_APP_VERSIE,
             "tablet_versie": TABLET_APP_VERSIE,
-            # De APK die de app zelf kan ophalen en installeren (app_updates.py), of null: dan alleen de melding.
+            # De APK die de app in de browser kan laten downloaden (app_updates.py), of null: dan alleen de melding.
             "app_download": app_updates.info(current_app.config["DATABASE"], "handterminal"),
         })
 
-    @app.route("/api/app/download/<naam>.apk")
-    def api_app_download(naam):
-        """De nieuwste versie van de app (zie app_updates.py), voor iedereen die in de app is ingelogd: installeren
-        vraagt Android daarna zelf nog. Met de sha256 als ETag; de app controleert die ook zelf na het downloaden."""
+    @app.route("/api/app/download/<naam>/link")
+    def api_app_download_link(naam):
+        """Een downloadlink voor de nieuwste versie van de app (zie app_updates.py), voor iedereen die in de app is
+        ingelogd. De app opent hem in de browser van het toestel; die kent de inlog van de app niet, dus zit er een token
+        in dat een half uur werkt. Het pad zonder de website ervoor: dat zet de app er zelf voor."""
         gegevens = app_updates.info(current_app.config["DATABASE"], naam)
         if gegevens is None:
             return _fout("Er staat geen nieuwe versie van de app klaar.", 404)
-        antwoord = send_file(
+        token = app_updates.maak_link(current_app.config["SECRET_KEY"], naam)
+        return jsonify({"pad": url_for("app_download", naam=naam, t=token), "versie": gegevens["versie"]})
+
+    @app.route("/app/download/<naam>.apk")
+    def app_download(naam):
+        """De APK zelf, voor de browser op het toestel: met het token uit api_app_download_link en zonder inlog (staat in
+        OPEN_ENDPOINTS). Wie dit ziet is een mens in een browser, dus bij een verlopen link gewone tekst."""
+        if not app_updates.link_klopt(current_app.config["SECRET_KEY"], naam, request.args.get("t")):
+            return Response("Deze downloadlink is verlopen. Tik in de app op de melding over de nieuwe versie, dan krijg je "
+                            "een nieuwe.", 403, mimetype="text/plain")
+        gegevens = app_updates.info(current_app.config["DATABASE"], naam)
+        if gegevens is None:
+            return Response("Er staat geen nieuwe versie van de app klaar.", 404, mimetype="text/plain")
+        return send_file(
             app_updates.apk_pad(current_app.config["DATABASE"], naam), mimetype="application/vnd.android.package-archive",
-            as_attachment=True, download_name=f"{naam}-{gegevens['versie']}.apk", etag=gegevens["sha256"], max_age=0,
+            as_attachment=True, download_name=f"Kantine-{naam.capitalize()}-{gegevens['versie']}.apk",
+            etag=gegevens["sha256"], max_age=0,
         )
-        antwoord.headers["X-App-Sha256"] = gegevens["sha256"]
-        return antwoord
 
     @app.route("/api/app/producten")
     def api_app_producten():

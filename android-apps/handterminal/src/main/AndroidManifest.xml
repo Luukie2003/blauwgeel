@@ -10,8 +10,8 @@
     <!-- De herinnering om te bestellen (Herinneringen.kt): een notificatie, ook na een herstart van het toestel. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- De app werkt zichzelf bij (Bijwerken.kt): Android vraagt bij elke installatie zelf nog om toestemming. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Geen REQUEST_INSTALL_PACKAGES: daarmee blokkeerde Google Play Protect app 3.4.0 als schadelijk. Bijwerken gaat
+         via de browser (Bijwerken.kt). -->
 
     <uses-feature
         android:name="android.hardware.touchscreen"
@@ -264,10 +264,5 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-
-        <!-- De uitkomst van het bijwerken van de app (Bijwerken.kt). Niet exported: alleen Android, namens deze app. -->
-        <receiver
-            android:name=".BijwerkenOntvanger"
-            android:exported="false" />
     </application>
 </manifest>

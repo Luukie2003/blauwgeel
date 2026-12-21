@@ -1,5 +1,6 @@
-"""2.31.0: de handterminal-app werkt zichzelf bij (app_updates.py), en loopt net als de site vóór het tellen de dagen
-sinds de vorige telling na (api_app_tellen_dagen)."""
+"""2.31.0: een nieuwe versie van de handterminal-app staat op de server (app_updates.py) en komt sinds 2.31.1 met een
+downloadlink in de browser van de Zebra; en de app loopt net als de site vóór het tellen de dagen sinds de vorige telling
+na (api_app_tellen_dagen)."""
 
 import hashlib
 import importlib.util
@@ -105,29 +106,51 @@ def test_klaarzetten_zonder_geldige_handtekening_lukt_niet(client, app, geheim_a
 # ---------- In de app ----------
 
 
-def test_de_app_ziet_de_nieuwe_versie_en_haalt_hem_op(app, db):
+def test_de_app_ziet_de_nieuwe_versie_en_krijgt_een_downloadlink(app, db):
     _maak_vrijwilliger(db, "hulp", "")  # ook zonder secties: iedereen die de Zebra gebruikt
     client = app.test_client()
     _login(client, "hulp")
     assert client.get("/api/app/start").get_json()["app_download"] is None
-    assert client.get("/api/app/download/handterminal.apk").status_code == 404
+    assert client.get("/api/app/download/handterminal/link").status_code == 404
 
-    app_updates.bewaar(app.config["DATABASE"], "handterminal", "3.4.0", 31, APK)
+    app_updates.bewaar(app.config["DATABASE"], "handterminal", "3.4.1", 32, APK)
     download = client.get("/api/app/start").get_json()["app_download"]
-    assert download["versie"] == "3.4.0" and download["code"] == 31 and download["grootte"] == len(APK)
-    antwoord = client.get("/api/app/download/handterminal.apk")
+    assert download["versie"] == "3.4.1" and download["code"] == 32
+    link = client.get("/api/app/download/handterminal/link").get_json()
+    assert link["versie"] == "3.4.1" and link["pad"].startswith("/app/download/handterminal.apk?t=")
+    # De browser van het toestel heeft de inlog van de app niet: de link werkt zonder.
+    antwoord = app.test_client().get(link["pad"])
     assert antwoord.status_code == 200 and antwoord.data == APK
     assert antwoord.mimetype == "application/vnd.android.package-archive"
-    assert antwoord.headers["X-App-Sha256"] == download["sha256"]
-    assert client.get("/api/app/download/tablet.apk").status_code == 404
-    # Een download is geen bezoek aan een pagina.
-    assert not db.execute("SELECT COUNT(*) FROM paginabezoeken WHERE endpoint = 'api_app_download'").fetchone()[0]
+    assert "Kantine-Handterminal-3.4.1.apk" in antwoord.headers["Content-Disposition"]
+    assert client.get("/api/app/download/tablet/link").status_code == 404
+    # Een link vragen of downloaden is geen bezoek aan een pagina.
+    assert not db.execute("SELECT COUNT(*) FROM paginabezoeken WHERE endpoint IN ('api_app_download_link', 'app_download')"
+                          ).fetchone()[0]
 
 
-def test_niet_ingelogd_geen_download(app):
-    app_updates.bewaar(app.config["DATABASE"], "handterminal", "3.4.0", 31, APK)
-    antwoord = app.test_client().get("/api/app/download/handterminal.apk")
-    assert antwoord.status_code == 401 and antwoord.data != APK
+def test_niet_ingelogd_geen_downloadlink(app):
+    app_updates.bewaar(app.config["DATABASE"], "handterminal", "3.4.1", 32, APK)
+    antwoord = app.test_client().get("/api/app/download/handterminal/link")
+    assert antwoord.status_code == 401 and b"?t=" not in antwoord.data
+
+
+def test_een_downloadlink_werkt_alleen_voor_die_app_en_een_half_uur(app, monkeypatch):
+    app_updates.bewaar(app.config["DATABASE"], "handterminal", "3.4.1", 32, APK)
+    client = app.test_client()
+    token = app_updates.maak_link(app.config["SECRET_KEY"], "handterminal")
+    assert client.get(f"/app/download/handterminal.apk?t={token}").data == APK
+    for pad in (
+        "/app/download/handterminal.apk",
+        "/app/download/handterminal.apk?t=rommel",
+        f"/app/download/tablet.apk?t={token}",
+        f"/app/download/handterminal.apk?t={app_updates.maak_link('een ander geheim', 'handterminal')}",
+    ):
+        antwoord = client.get(pad)
+        assert antwoord.status_code == 403 and antwoord.data != APK, pad
+        assert "verlopen" in antwoord.get_data(as_text=True)
+    monkeypatch.setattr(app_updates, "LINK_GELDIG", -1)  # het half uur is om
+    assert client.get(f"/app/download/handterminal.apk?t={token}").status_code == 403
 
 
 # ---------- Het script dat live zet ----------
