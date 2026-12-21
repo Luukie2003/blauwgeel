@@ -1639,15 +1639,16 @@ def dagen_sinds_laatste_telling(db, nu=None):
     laatste = (nu - timedelta(hours=DAG_BEGIN_UUR)).date()
     kalender = lees_kalender(db, eerste, max(eerste, laatste))
     evenementen = lees_evenementen(db, eerste, max(eerste, laatste))
-    # Een dag die met de hand dicht is gezet, blijft erbij staan (uitgevinkt), zodat je hem nog terug kunt zetten.
+    # Een dag die met de hand dicht is gezet, blijft erbij staan (uitgevinkt), zodat je hem nog terug kunt zetten. Met
+    # dezelfde woorden als op de agenda: tot 2.31.2 stond er bij een woensdag "training", ook in de winterstop.
     dicht_gezet = {date.fromisoformat(iso) for iso in lees_bevestigd_dicht(db)}
     dagen = []
     for d in _periode_dagen(max(telling, _dag_venster(eerste)[0]), nu, kalender, _team_kort(_team_namen(db)), evenementen,
                             dicht_gezet):
         d["wat"] = [w for w in d["wat"] if w not in ("mooi weer", "regen")]
-        if d["datum"] in dicht_gezet and d["datum"].weekday() == TRAININGSDAG and "training" not in d["wat"]:
-            d["wat"].insert(0, "training")
-        if d["open"] or d["wat"] or d["datum"] in dicht_gezet:
+        if d["datum"] in dicht_gezet:
+            d["wat"].append("er is niets verkocht")
+        if d["open"] or d["wat"]:
             dagen.append({**d, "iso": d["datum"].isoformat(), "eerste": d["datum"] == telling.date()})
     keuzedagen = [
         {"iso": dag.isoformat(), "label": f"{_WEEKDAG[dag.weekday()]} {dag.day}-{dag.month}"}

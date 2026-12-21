@@ -6,8 +6,15 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.31.1"
+HUIDIGE_VERSIE = "2.31.2"
 WIJZIGINGEN = [
+    {
+        "versie": "2.31.2",
+        "datum": "21 december 2026",
+        "punten": [
+            "Bij het nalopen vóór het tellen staat bij een dag die je zelf op dicht hebt gezet nu 'er is niets verkocht', zoals op de Agenda. Eerst stond er bij een woensdag 'training', ook in de winterstop.",
+        ],
+    },
     {
         "versie": "2.31.1",
         "datum": "21 december 2026",
@@ -1729,7 +1736,7 @@ MODULES_UITLEG = (
     "derde de versies met een kleine verbetering of fix."
 )
 MODULES = [
-    {"naam": "Voorraad & tellen", "versie": "1.21.0", "sinds": "0.1.0", "laatst": "2.31.0",
+    {"naam": "Voorraad & tellen", "versie": "1.21.1", "sinds": "0.1.0", "laatst": "2.31.2",
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst, en eerst de dagen sinds de vorige telling nalopen), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
     {"naam": "Bestellen & prognose", "versie": "1.30.0", "sinds": "0.4.0", "laatst": "2.31.0",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},

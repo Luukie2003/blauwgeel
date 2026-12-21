@@ -84,6 +84,22 @@ def test_ook_in_de_winterstop_vraagt_het_naar_een_feest(ingelogde_client, db):
     assert '<details class="nalopen-erbij" open>' in tekst
 
 
+def test_een_dag_die_je_dicht_zette_heet_niet_training(ingelogde_client, db):
+    """2.31.2: een woensdag die op de agenda dicht was gezet, heette bij het nalopen 'training', ook in de winterstop."""
+    _telling(db)
+    woensdag = _laatste(2)
+    winterstop = [(VANDAAG - timedelta(days=i)).isoformat() for i in range(10)]
+    db.executemany("INSERT INTO verkoop_uitzonderingen (datum, open, opmerking, bevestigd) VALUES (?, 0, ?, ?)",
+                   [(iso, "Winterstop", 0) for iso in winterstop if iso != woensdag.isoformat()]
+                   + [(woensdag.isoformat(), "Op de agenda dicht gezet", 1)])
+    db.commit()
+    dagen = nalopen_nodig(db)["dagen"]
+    assert [(d["iso"], d["open"], d["wat"]) for d in dagen] == [(woensdag.isoformat(), False, ["er is niets verkocht"])]
+    assert '<span class="tekst-zacht">er is niets verkocht</span>' in ingelogde_client.get("/tellen/dagen").data.decode()
+    app = ingelogde_client.get("/api/app/tellen/dagen").get_json()["dagen"]  # op de Zebra net zo
+    assert [(d["open"], d["wat"]) for d in app] == [(False, "er is niets verkocht")]
+
+
 def test_net_geteld_dan_valt_er_niets_na_te_lopen(ingelogde_client, db):
     db.execute("INSERT INTO tellingen (datum, naam) VALUES (?, 'Test')", (datetime.now().strftime("%Y-%m-%d %H:%M"),))
     db.commit()
