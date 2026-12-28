@@ -185,6 +185,27 @@ def _dicht_sinds(db, datum):
     return sluitperiode.dicht_sinds(db, datum)
 
 
+# Minder dan een halve cent: de la is leeg (de stand is een REAL; na optellen en aftrekken kan er een restje blijven).
+LEGE_LA = 0.005
+
+
+def _gevuld_uit_lege_la(db, telling):
+    """Wanneer er na deze (laatste afgesloten) telling geld in een lege kassalade is gedaan, zoals wisselgeld na een
+    winterstop, of None. Vanaf dat moment is precies bekend wat er in de la zit, net als na een telling (2.32.1).
+    Teruggerekend vanaf de stand van nu, de nieuwste overboeking eerst: alleen tellingen en overboekingen veranderen de
+    stand, de verkoop niet."""
+    stand = bereken_kassalade_stand(db)["stand"]
+    for m in db.execute(
+        "SELECT type, bedrag, datum FROM kassa_mutaties WHERE datum > ? ORDER BY datum DESC, id DESC",
+        (telling["datum"],),
+    ).fetchall():
+        ervoor = round(stand - (m["bedrag"] if m["type"] == "toevoeging" else -m["bedrag"]), 2)
+        if m["type"] == "toevoeging" and abs(ervoor) < LEGE_LA:
+            return m["datum"]
+        stand = ervoor
+    return None
+
+
 def bereken_kassa_telling_status(db):
     """Status van het statusblokje 'Kassa tellen'. Twee regels:
     - Algemeen: minstens 1x per 7 dagen geteld -> groen.
@@ -196,6 +217,11 @@ def bereken_kassa_telling_status(db):
 
     Is de kantine sinds de laatste telling dicht geweest (een winterstop),
     dan is er niets bijgekomen en blijft het groen (2.29.0).
+
+    Staat de kassalade op € 0 (alles is naar de kluis), dan valt er niets te tellen: 'leeg', geen herinnering, ook niet
+    na een wedstrijd of een open dag (2.32.1). Gaat er daarna geld in de lege la (wisselgeld), dan is dat een nieuw
+    begin, net als een telling: de regels hierboven rekenen dan vanaf dat moment, en tot er iets te tellen is staat er
+    'neutraal' in plaats van 'groen' (geteld is er niet).
 
     Staat de allerlaatste telling nog open (concept, nog niet afgesloten),
     dan gaat dat voor alle andere regels: oranje."""
@@ -217,18 +243,19 @@ def bereken_kassa_telling_status(db):
     laatste_kassatelling = db.execute(
         "SELECT * FROM kassa_tellingen WHERE afgesloten = 1 ORDER BY datum DESC, id DESC LIMIT 1"
     ).fetchone()
+    # Nooit geteld: dan is de stand (€ 0) niet bekend maar alleen nog niet ingevuld, en blijft het 'Nog nooit geteld'.
+    leeg = laatste_kassatelling is not None and abs(bereken_kassalade_stand(db)["stand"]) < LEGE_LA
+    gevuld_op = _gevuld_uit_lege_la(db, laatste_kassatelling) if laatste_kassatelling is not None and not leeg else None
+    # Vanaf wanneer bekend is wat er in de la zit: de laatste telling, of het moment dat de lege la weer gevuld werd.
+    sinds = gevuld_op or (laatste_kassatelling["datum"] if laatste_kassatelling is not None else None)
 
-    dagen_sinds_telling = dagen_geleden(laatste_kassatelling["datum"]) if laatste_kassatelling is not None else None
+    dagen_sinds_telling = dagen_geleden(sinds) if sinds is not None else None
 
     wedstrijd_datum = None
     geteld_na_wedstrijd = False
     if laatste_wedstrijd is not None:
         wedstrijd_datum = datetime.strptime(laatste_wedstrijd["datum"], "%Y-%m-%d").date()
-        geteld_na_wedstrijd = (
-            laatste_kassatelling is not None
-            and datetime.strptime(laatste_kassatelling["datum"], "%Y-%m-%d %H:%M").date()
-            >= wedstrijd_datum
-        )
+        geteld_na_wedstrijd = sinds is not None and date.fromisoformat(sinds[:10]) >= wedstrijd_datum
         wedstrijd_deadline_gemist = (
             not geteld_na_wedstrijd and (vandaag - wedstrijd_datum).days > 3
         )
@@ -247,12 +274,18 @@ def bereken_kassa_telling_status(db):
         deadline = wedstrijd_datum + timedelta(days=3)
         status = "neutraal"
         tekst = f"Nog tijd tot {deadline.strftime('%d-%m')}"
-    elif laatste_kassatelling is not None and _dicht_sinds(db, laatste_kassatelling["datum"]):
+    elif sinds is not None and _dicht_sinds(db, sinds):
         status = "groen"
         tekst = "Sinds de telling is de kantine dicht"
     else:
         status = "rood"
         tekst = "Meer dan 7 dagen niet geteld" if laatste_kassatelling else "Nog nooit geteld"
+
+    if leeg and status in ("rood", "neutraal"):
+        status, tekst = "leeg", "De kassalade is leeg, er valt niets te tellen"
+    elif gevuld_op is not None and status == "groen":
+        status = "neutraal"
+        tekst = f"Sinds {date.fromisoformat(gevuld_op[:10]).strftime('%d-%m')} weer geld in de la, nog niet geteld"
 
     return {"status": status, "tekst": tekst, "laatste_kassatelling": laatste_kassatelling}
 

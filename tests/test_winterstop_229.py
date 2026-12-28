@@ -221,7 +221,8 @@ def nu_dicht(db):
     t = db.execute("INSERT INTO tellingen (datum, naam) VALUES (?, 'Luuk')", (_tijd(11),)).lastrowid
     db.execute("""INSERT INTO telling_regels (telling_id, product_id, voorraad_voor, geteld_aantal, verkocht, verkoopprijs)
                   VALUES (?, ?, 21, 21, 0, 2)""", (t, pid))
-    db.execute("INSERT INTO kassa_tellingen (datum, naam, afgesloten) VALUES (?, 'Luuk', 1)", (_tijd(11),))
+    db.execute("INSERT INTO kassa_tellingen (datum, naam, afgesloten, geteld_bedrag) VALUES (?, 'Luuk', 1, 80)", (_tijd(11),))
+    db.execute("UPDATE instellingen SET kassalade_stand = 80 WHERE id = 1")  # er zit geld in de la, anders is hij leeg
     db.execute("INSERT INTO frituurvet_vervangingen (datum, naam) VALUES (?, 'Luuk')", (_tijd(20),))
     db.execute("INSERT INTO bestellingen (status, aangemaakt_op, ontvangen_op) VALUES ('ontvangen', ?, ?)", (_tijd(16), _tijd(14)))
     db.commit()

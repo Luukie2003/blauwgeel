@@ -92,7 +92,7 @@
                 <tr>
                     <td>Kassa</td>
                     <td class="cs-verberg-smal">{% if k.laatste_kassatelling %}{{ k.laatste_kassatelling.datum|dag_maand }}<div class="cs-zacht">{{ k.laatste_kassatelling.naam or '' }}</div>{% else %}nooit{% endif %}</td>
-                    <td class="cs-getal"><span class="cs-punt {{ {'groen': 'cs-groen', 'rood': 'cs-rood', 'oranje': 'cs-oranje'}.get(k.status, 'cs-zacht') }}" title="{{ k.tekst }}">{{ {'groen': 'Geteld', 'rood': 'Te laat', 'oranje': 'Concept'}.get(k.status, 'Nog niet nodig') }}</span></td>
+                    <td class="cs-getal"><span class="cs-punt {{ {'groen': 'cs-groen', 'rood': 'cs-rood', 'oranje': 'cs-oranje'}.get(k.status, 'cs-zacht') }}" title="{{ k.tekst }}">{{ {'groen': 'Geteld', 'rood': 'Te laat', 'oranje': 'Concept', 'leeg': 'Leeg'}.get(k.status, 'Nog niet nodig') }}</span></td>
                 </tr>
                 {% set b = bestelling_status %}
                 <tr>

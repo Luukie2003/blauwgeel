@@ -6,8 +6,15 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.32.0"
+HUIDIGE_VERSIE = "2.32.1"
 WIJZIGINGEN = [
+    {
+        "versie": "2.32.1",
+        "datum": "28 december 2026",
+        "punten": [
+            "Staat de kassalade op € 0, bijvoorbeeld omdat alles naar de kluis is, dan vraagt het overzicht niet meer om de kassa te tellen, ook niet na een wedstrijd of feest; bij de vaste klussen staat dan 'Leeg'. Doe je er later wisselgeld in, dan rekent de site vanaf dat moment, net als na een telling, zodat er na een stop niet meteen 'Te laat' staat.",
+        ],
+    },
     {
         "versie": "2.32.0",
         "datum": "22 december 2026",
@@ -1750,7 +1757,7 @@ MODULES = [
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
     {"naam": "Producten & prijzen", "versie": "1.19.2", "sinds": "0.1.0", "laatst": "2.31.0",
      "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie), en de minimums naast de verkoop"},
-    {"naam": "Geld (kassa & kluis)", "versie": "1.6.2", "sinds": "1.0.0", "laatst": "2.29.0",
+    {"naam": "Geld (kassa & kluis)", "versie": "1.6.3", "sinds": "1.0.0", "laatst": "2.32.1",
      "inhoud": "Kassa tellen met vier-ogen-goedkeuring en kaartbetalingen, omzet en kassa naast elkaar, afdracht en toevoeging, kluis, geschiedenis"},
     {"naam": "Keuken", "versie": "1.8.0", "sinds": "1.6.0", "laatst": "2.30.0",
      "inhoud": "Keukenvoorraad met een eigen, blinde telling (ook als looplijst met dozen scannen, en een begintelling), inboeken per verpakking (per merk, ook door te scannen), weggooien en bijstellen, prijzen, de boodschappenlijst bij een tekort, en de herinnering voor het frituurvet, plus de keuken opzetten of opnieuw laten beginnen"},
@@ -1772,7 +1779,7 @@ MODULES = [
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
     {"naam": "Back-ups & beheer", "versie": "1.11.0", "sinds": "0.2.0", "laatst": "2.29.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.16.1", "sinds": "0.2.0", "laatst": "2.32.0",
+    {"naam": "Overzicht & prikbord", "versie": "1.16.2", "sinds": "0.2.0", "laatst": "2.32.1",
      "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (ook de plek voor open en dicht, evenementen en de verkoopdagen), prikbord, zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
