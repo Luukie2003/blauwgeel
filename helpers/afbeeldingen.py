@@ -61,6 +61,37 @@ def _verkleind(bestand, extensie):
     return buffer.getvalue()
 
 
+def foto_uit_bytes(inhoud, grens=AFBEELDING_MAX_AFMETING):
+    """Een foto van een camera als nette JPEG (bytes): rechtop, hooguit [grens] px, en zonder wat een telefoon er zelf
+    bij zet, zoals de plek waar hij is gemaakt. None als het geen foto is die de site kan lezen."""
+    from PIL import Image, ImageOps
+
+    try:
+        with Image.open(io.BytesIO(inhoud)) as origineel:
+            if origineel.format not in ("JPEG", "PNG", "WEBP"):
+                return None
+            plaatje = ImageOps.exif_transpose(origineel)
+            plaatje.thumbnail((grens, grens), Image.LANCZOS)
+            if plaatje.mode in ("RGBA", "LA", "P"):  # doorzichtig wordt wit, niet zwart
+                plaatje = plaatje.convert("RGBA")
+                wit = Image.new("RGB", plaatje.size, "white")
+                wit.paste(plaatje, mask=plaatje.getchannel("A"))
+                plaatje = wit
+            buffer = io.BytesIO()
+            plaatje.convert("RGB").save(buffer, format="JPEG", quality=85, optimize=True)
+    except Exception:  # geen foto, een kapotte, of een absurd grote
+        return None
+    return buffer.getvalue()
+
+
+def bewaar_foto(jpeg, doelmap):
+    """Zet een foto uit foto_uit_bytes onder een nieuwe naam in doelmap; geeft de bestandsnaam terug."""
+    doelmap.mkdir(parents=True, exist_ok=True)
+    naam = f"{secrets.token_hex(16)}.jpg"
+    (doelmap / naam).write_bytes(jpeg)
+    return naam
+
+
 def sla_afbeelding_op(bestand, doelmap):
     """Slaat een geuploade afbeelding veilig op in doelmap (een willekeurige
     bestandsnaam, alleen bekende afbeeldingsextensies) en geeft de

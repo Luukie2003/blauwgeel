@@ -14,12 +14,16 @@
 
 
 <div class="kaart">
-    <form method="post">
+    <form method="post" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="veld">
             <label for="tekst">Nieuwe mededeling</label>
             <textarea id="tekst" name="tekst" rows="3" required data-tag-autocomplete
                       placeholder="Bijv. 'Tapkraan lekt een beetje, graag even naar kijken'. Typ @ om iemand te taggen."></textarea>
+        </div>
+        <div class="veld">
+            <label for="foto">Foto erbij (mag leeg)</label>
+            <input type="file" id="foto" name="foto" accept="image/jpeg,image/png,image/webp">
         </div>
         <label style="display:flex; align-items:center; gap:0.5rem; font-weight:400; cursor:pointer; margin-bottom:0.8rem">
             <input type="checkbox" id="urgent" name="urgent" style="width:auto">
@@ -40,6 +44,12 @@
         <span class="badge badge-laag" style="margin-bottom:0.5rem">Urgent</span>
         {% endif %}
         <p>{{ m.tekst|met_tags }}</p>
+        {% set foto = foto_url(m) %}
+        {% if foto %}
+        <a class="prikbriefje-foto" href="{{ foto }}" target="_blank" rel="noopener" title="Foto groot bekijken">
+            <img src="{{ foto }}" alt="Foto bij deze mededeling" loading="lazy">
+        </a>
+        {% endif %}
         <div class="prikbriefje-voet" style="flex-direction:column; align-items:stretch; gap:0.5rem">
             <span>
                 {{ m.naam or 'Onbekend' }} &middot; {{ m.datum|datum_nl }}

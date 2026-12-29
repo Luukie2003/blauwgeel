@@ -156,6 +156,8 @@ GEBRUIK_NIET_LOGGEN = {
     "api_app_tellen",
     "api_app_tellen_verwachting",
     "api_app_product_verkoop",
+    # De foto's bij de mededelingen laden met het prikbord mee.
+    "mededeling_foto",
     # Delen van een pagina die na het laden apart worden opgehaald (zie data-lazy-bron in gedeeld.js), en het
     # voorverwarmen van het voorspelmodel: dat is geen bezoek aan een pagina.
     "dashboard_omzettrend",
@@ -214,8 +216,8 @@ KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
     # Voorraad en producten
     "producten_lijst", "product_detail", "product_bewerken", "product_nieuw", "product_zoeken", "producten_prijzen",
     "producten_bulk_bewerken", "producten_minimumvoorraad", "voorraadoverzicht", "prijslijst_pagina", "boeken", "geschiedenis", "barcodes_overzicht",
-    "barcode_zoeken", "levering_inboeken", "tellen", "tellen_lopen", "tellen_lopen_controleren", "tellingen_overzicht",
-    "telling_detail", "telling_regels", "verbruiksvoorwerpen_lijst", "gegevenscontrole",
+    "barcode_zoeken", "levering_inboeken", "tellen", "tellen_lopen", "tellen_lopen_controleren", "looproute_pagina",
+    "tellingen_overzicht", "telling_detail", "telling_regels", "verbruiksvoorwerpen_lijst", "gegevenscontrole",
     # Bestellen
     "bestellijst", "bestellijst_nalopen", "bestellijst_zoek", "bestellingen_overzicht", "besteloverzicht_pagina",
     "bestelling_nieuw", "bestelling_bewerken", "facturen_overzicht", "leveranciers_lijst", "boodschappenlijst",
@@ -238,7 +240,7 @@ KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
     "systeemstatus",
     # De apps op de handterminal en de tablet
     "api_app_start", "api_app_producten", "api_app_product", "api_app_bestellijst", "api_app_bestelling",
-    "api_app_boodschappen", "api_app_tellen", "api_app_tellingen", "api_app_telling", "api_app_geschiedenis",
+    "api_app_boodschappen", "api_app_tellen", "api_app_looproute", "api_app_tellingen", "api_app_telling", "api_app_geschiedenis",
     "api_app_kassa", "api_app_kluis", "api_app_keuken", "api_app_keuken_stand", "api_app_keuken_prijzen",
     "api_app_kantine_tv", "api_app_tv_dias", "api_app_tv_producten", "api_app_prijzenscherm", "api_app_timers",
     "api_app_agenda", "api_app_prikbord", "api_app_aanmeldingen", "api_app_barcodes", "api_app_koppelronde", "api_barcode",
@@ -341,6 +343,7 @@ BEHEERDER_ENDPOINTS = {
     "product_oude_tellingen",
     "api_app_product_instellingen",
     "api_app_product_bewerken",
+    "api_app_product_foto",
     "product_verwijderen",
     "product_archiveren",
     "producten_archiveren",
@@ -401,6 +404,7 @@ SECTIE_ENDPOINTS = {
         "api_app_tellen_controleren",
         "api_app_tellen_bevestigen",
         "api_app_tellen_stoppen",
+        "api_app_looproute",
         "api_app_geschiedenis",
         "api_app_tellingen",
         "api_app_telling",
@@ -493,6 +497,8 @@ SECTIE_ENDPOINTS = {
         "tellen_lopen_afbreken",
         "tellen_lopen",
         "tellen_lopen_controleren",
+        "looproute_pagina",
+        "looproute_wissen",
         "tellingen_overzicht",
         "tellingen_telfouten",
         "tellingen_cijfers",

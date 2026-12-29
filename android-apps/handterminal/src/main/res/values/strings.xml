@@ -243,7 +243,8 @@
     <string name="titel_tellen">Tellen</string>
     <string name="titel_controleren">Controleren</string>
     <string name="bar_klaar_titel">De bar is klaar</string>
-    <string name="bar_klaar_tekst">Nu het voorraadhok: dezelfde producten nog een keer. Het totaal telt de app straks zelf op.</string>
+    <string name="bar_klaar_tekst">Nu het voorraadhok, daar gaat hij alles nog een keer langs. Het totaal telt de app straks zelf op.</string>
+    <string name="bar_klaar_tekst_route">Nu het voorraadhok, in de volgorde van je route. Het totaal telt de app straks zelf op.</string>
     <string name="verder_tellen_titel">Verder tellen?</string>
     <string name="verder_tellen_vraag">Er loopt nog een telling: %1$s, product %2$d van %3$d. Verder waar je was?</string>
     <string name="fase_bar">De bar</string>
@@ -290,7 +291,7 @@
     <string name="aantal_erin">aantal</string>
     <string name="geen_besteleenheid">Geen (los)</string>
     <string name="nieuw_verkoopprijs">Verkoopprijs in € (mag leeg)</string>
-    <string name="nieuw_product_uitleg">Daarna koppel je de barcode eraan. Foto, leverancier, minimum en het prijzenscherm vul je later op de computer aan.</string>
+    <string name="nieuw_product_uitleg">Daarna koppel je de barcode eraan. Leverancier, minimum en het prijzenscherm vul je later op de computer aan. Een beheerder kan bij het product meteen een foto maken.</string>
     <string name="aanmaken">Aanmaken</string>
     <string name="nieuw_naam_nodig">Vul de naam van het product in.</string>
     <string name="wat_heb_je_gescand_nieuw">%1$s is aangemaakt. Wat heb je gescand?</string>
@@ -1165,4 +1166,79 @@
     <string name="rapport_bardiensten">Omzet per bardienst</string>
     <string name="uitleg_rapport_bardiensten">De omzet per persoon achter de bar</string>
     <string name="rapporten">Rapporten</string>
+
+    <!-- De looproute (LooprouteActivity, TellenActivity) -->
+    <string name="looproute">Looproute</string>
+    <string name="uitleg_looproute">De volgorde waarin je telt</string>
+    <string name="looproute_vastleggen">Looproute vastleggen</string>
+    <string name="looproute_bar">Route van de bar</string>
+    <string name="looproute_hok">Route van het hok</string>
+    <string name="looproute_welke">Welke route?</string>
+    <string name="looproute_geen">Nog geen route: alles, op naam</string>
+    <plurals name="looproute_vastgelegd">
+        <item quantity="one">%d product op volgorde</item>
+        <item quantity="other">%d producten op volgorde</item>
+    </plurals>
+    <plurals name="looproute_bezig">
+        <item quantity="one">%d product gescand, nog niet opgeslagen</item>
+        <item quantity="other">%d producten gescand, nog niet opgeslagen</item>
+    </plurals>
+    <string name="looproute_nieuw_bar">Nieuw, nog zonder plek aan de bar</string>
+    <string name="looproute_nieuw_hok">Nieuw, nog zonder plek in het hok</string>
+    <string name="looproute_uitleg">Loop je ronde één keer en scan alles in de volgorde waarin je telt. De looplijst volgt dat daarna, en slaat over wat er niet staat. Schuiven kan hier, of op de site bij Voorraad tellen.</string>
+    <string name="looproute_verder_titel">Verder met je route?</string>
+    <string name="looproute_eerst_kiezen">Kies eerst de bar of het voorraadhok.</string>
+    <string name="looproute_scan_eerste">Scan het eerste product</string>
+    <string name="looproute_scan_uitleg">Loop zoals je altijd telt en scan van elk product er één, of het schaplabel. Wat hier niet staat, scan je niet.</string>
+    <string name="looproute_uit_lijst">Geen barcode? Kies uit de lijst…</string>
+    <string name="looproute_kies_titel">Welk product staat hier?</string>
+    <string name="looproute_alles_erin">Alle producten staan al in deze route.</string>
+    <string name="looproute_hier">De volgende scan komt hier</string>
+    <string name="looproute_plek_van">Plek %1$d van %2$d</string>
+    <string name="looproute_hierna">Hierna invoegen</string>
+    <string name="looproute_hierna_uitleg">Wat je nu scant, komt na %1$s</string>
+    <string name="looproute_andere_plek">Andere plek</string>
+    <string name="looproute_andere_plek_uitleg">Typ het nieuwe nummer</string>
+    <string name="looproute_welk_nummer">%1$s: op welke plek?</string>
+    <string name="looproute_weghalen">Uit de route halen</string>
+    <string name="looproute_weg_bar">Staat niet aan de bar</string>
+    <string name="looproute_weg_hok">Staat niet in het voorraadhok</string>
+    <string name="looproute_staat_al">%1$s staat al op plek %2$d.</string>
+    <string name="looproute_onbekend">Onbekende barcode. Kies het product uit de lijst, onderaan.</string>
+    <string name="looproute_opslaan">Route opslaan</string>
+    <plurals name="looproute_niet_gescand">
+        <item quantity="one">%d product niet gescand</item>
+        <item quantity="other">%d producten niet gescand</item>
+    </plurals>
+    <string name="looproute_over_bar">Dit slaat de looplijst aan de bar voortaan over. Klopt dat?</string>
+    <string name="looproute_over_hok">Dit slaat de looplijst in het voorraadhok voortaan over. Klopt dat?</string>
+    <string name="klopt_opslaan">Klopt, opslaan</string>
+    <string name="opnieuw_lopen">Opnieuw lopen</string>
+    <string name="looproute_aanpassen">Aanpassen</string>
+    <string name="looproute_weggooien">Weggooien</string>
+    <string name="looproute_klaar">Klaar</string>
+    <string name="en_nog_n">en nog %1$d</string>
+    <string name="niet_in_route">niet in je route</string>
+    <string name="niet_in_route_hier">Niet in je route hier</string>
+    <plurals name="n_nog_niet_ingevuld">
+        <item quantity="one">%d product nog niet ingevuld</item>
+        <item quantity="other">%d producten nog niet ingevuld</item>
+    </plurals>
+    <string name="alsnog_tellen">Alsnog tellen</string>
+    <string name="leeg_laten">Leeg laten</string>
+
+    <!-- Foto's met de camera (Camera.kt): een productfoto, of een foto bij een mededeling op het prikbord -->
+    <string name="foto_maken">Foto maken</string>
+    <string name="andere_foto_maken">Andere foto maken</string>
+    <string name="foto_bekijken">Foto groter bekijken</string>
+    <string name="foto_opnieuw">Opnieuw</string>
+    <string name="foto_op_maat">Zoom in met twee vingers en schuif hem goed. Wat je in het vak ziet, wordt de foto.</string>
+    <string name="foto_vervangt">Hij komt in de plaats van de foto van nu.</string>
+    <string name="foto_erbij">Foto erbij</string>
+    <string name="andere_foto">Andere foto</string>
+    <string name="foto_onleesbaar">Deze foto is niet te lezen. Maak hem nog eens.</string>
+    <string name="foto_niet_geladen">De foto is nu niet op te halen. Controleer de wifi.</string>
+    <string name="geen_camera">Op dit toestel is geen camera-app gevonden.</string>
+    <string name="mededeling_leeg">Zet er even bij wat er is.</string>
+    <string name="bezig_kort">Bezig…</string>
 </resources>

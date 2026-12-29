@@ -96,6 +96,7 @@ NAV_ITEMS = [
             "tellen_lopen_starten",
             "tellen_lopen_hervatten",
             "tellen_lopen_controleren",
+            "looproute_pagina",
         ],
         "url_endpoint": "tellen",
         "label": "Voorraad tellen",

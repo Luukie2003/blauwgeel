@@ -6,8 +6,18 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.32.1"
+HUIDIGE_VERSIE = "2.33.0"
 WIJZIGINGEN = [
+    {
+        "versie": "2.33.0",
+        "datum": "29 december 2026",
+        "punten": [
+            "Tellen in je eigen looproute. Kies op de Zebra bij Tellen in het menu 'Looproute vastleggen' en scan alles één keer in de volgorde waarin je telt, apart voor de bar en het voorraadhok. Daarna volgt de looplijst die volgorde, op de Zebra en op de site, en slaat hij over wat ergens niet staat. Verschuiven kan ook op de computer: Voorraad tellen, en dan Looproute.",
+            "Een foto op het prikbord, bijvoorbeeld als er iets kapot is: op de site met 'Foto erbij', op de Zebra met de camera. Alleen wie is ingelogd ziet de foto, en hij verdwijnt als het bericht wordt verwijderd.",
+            "Productfoto's maken met de Zebra: open als beheerder een product, tik op het cameraatje, zoom met twee vingers in tot het goed in het vak staat en tik op Gebruiken.",
+            "Voor het scannen van je route en voor de camera is handterminal-app 3.5.0 nodig. Tik op de melding op het startscherm van de Zebra om bij te werken.",
+        ],
+    },
     {
         "versie": "2.32.1",
         "datum": "28 december 2026",
@@ -1751,12 +1761,12 @@ MODULES_UITLEG = (
     "derde de versies met een kleine verbetering of fix."
 )
 MODULES = [
-    {"naam": "Voorraad & tellen", "versie": "1.21.1", "sinds": "0.1.0", "laatst": "2.31.2",
-     "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst, en eerst de dagen sinds de vorige telling nalopen), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
+    {"naam": "Voorraad & tellen", "versie": "1.22.0", "sinds": "0.1.0", "laatst": "2.33.0",
+     "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst, in je eigen looproute, en eerst de dagen sinds de vorige telling nalopen), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
     {"naam": "Bestellen & prognose", "versie": "1.30.0", "sinds": "0.4.0", "laatst": "2.31.0",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
-    {"naam": "Producten & prijzen", "versie": "1.19.2", "sinds": "0.1.0", "laatst": "2.31.0",
-     "inhoud": "Assortiment, categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie), en de minimums naast de verkoop"},
+    {"naam": "Producten & prijzen", "versie": "1.20.0", "sinds": "0.1.0", "laatst": "2.33.0",
+     "inhoud": "Assortiment, productfoto's (ook gemaakt met de Zebra), categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie), en de minimums naast de verkoop"},
     {"naam": "Geld (kassa & kluis)", "versie": "1.6.3", "sinds": "1.0.0", "laatst": "2.32.1",
      "inhoud": "Kassa tellen met vier-ogen-goedkeuring en kaartbetalingen, omzet en kassa naast elkaar, afdracht en toevoeging, kluis, geschiedenis"},
     {"naam": "Keuken", "versie": "1.8.0", "sinds": "1.6.0", "laatst": "2.30.0",
@@ -1773,14 +1783,14 @@ MODULES = [
      "inhoud": "Alle rapporten op één pagina, verkooprapport, weekoverzicht, omzet per seizoen en bardienst, seizoen in cijfers, inkoop en verkoop, merkanalyse, compacte uitdraai, omzettrend"},
     {"naam": "Handterminal", "versie": "1.7.0", "sinds": "1.5.0", "laatst": "2.24.0",
      "inhoud": "De weergave voor de handterminal op de site: boeken, inboeken, tellen en een startscherm met wat aandacht nodig heeft (staat sinds 2.4.0 tijdelijk uit; op de Zebra werkt de app)"},
-    {"naam": "Handterminal-app", "versie": "0.29.1", "sinds": "1.53.0", "laatst": "2.31.1",
-     "inhoud": "De zelfstandige Android-app voor de Zebra: zoeken, productinformatie (ook door een schaplabel te scannen), boeken, tellen (met eerst de dagen nalopen), factuur inboeken (ook een klaargezette bestelling), barcodes (aanpassen en de koppelronde), artikelen en nieuwe producten, prikbord, bestellijst (nalopen met vinkjes, klaarzetten met het besteloverzicht, verbruiksvoorwerpen melden), boodschappen, prognose, agenda, kassa en kluis, keuken (inboeken per verpakking, blind tellen, weggooien), Club van 20-aanmeldingen en taken, uitverkocht op de tv, de timer en de kantine-tv (tv's koppelen en beheren, specials, bardienst, momenten met de schijnwerper, mappen en dia's aan of uit, en het Halloween-thema), plus inloggen met je code, de scanner, verbindingsbewaking, het vergrendel-scherm bij een noodstop en bijwerken via de browser"},
+    {"naam": "Handterminal-app", "versie": "0.30.0", "sinds": "1.53.0", "laatst": "2.33.0",
+     "inhoud": "De zelfstandige Android-app voor de Zebra: zoeken, productinformatie (ook door een schaplabel te scannen), productfoto's maken, boeken, tellen (met eerst de dagen nalopen, en in je eigen looproute), factuur inboeken (ook een klaargezette bestelling), barcodes (aanpassen en de koppelronde), artikelen en nieuwe producten, prikbord (ook met foto's), bestellijst (nalopen met vinkjes, klaarzetten met het besteloverzicht, verbruiksvoorwerpen melden), boodschappen, prognose, agenda, kassa en kluis, keuken (inboeken per verpakking, blind tellen, weggooien), Club van 20-aanmeldingen en taken, uitverkocht op de tv, de timer en de kantine-tv (tv's koppelen en beheren, specials, bardienst, momenten met de schijnwerper, mappen en dia's aan of uit, en het Halloween-thema), plus inloggen met je code, de scanner, verbindingsbewaking, het vergrendel-scherm bij een noodstop en bijwerken via de browser"},
     {"naam": "Accounts & rechten", "versie": "1.11.1", "sinds": "0.1.0", "laatst": "2.7.0",
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
     {"naam": "Back-ups & beheer", "versie": "1.11.0", "sinds": "0.2.0", "laatst": "2.29.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.16.2", "sinds": "0.2.0", "laatst": "2.32.1",
-     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (ook de plek voor open en dicht, evenementen en de verkoopdagen), prikbord, zoekbalk en de tips-pagina"},
+    {"naam": "Overzicht & prikbord", "versie": "1.17.0", "sinds": "0.2.0", "laatst": "2.33.0",
+     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (ook de plek voor open en dicht, evenementen en de verkoopdagen), prikbord (ook met foto's), zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
     {"naam": "Feesten", "versie": "0.1.1", "sinds": "2.30.0", "laatst": "2.30.1",

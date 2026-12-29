@@ -110,7 +110,8 @@ CREATE TABLE IF NOT EXISTS mededelingen (
     urgent INTEGER NOT NULL DEFAULT 0,
     afgehandeld INTEGER NOT NULL DEFAULT 0,
     afgehandeld_door TEXT,
-    afgehandeld_op TEXT
+    afgehandeld_op TEXT,
+    afbeelding TEXT  -- een foto erbij (2.33.0): de bestandsnaam in prikbord_fotos/, zie prikbord_fotos.py
 );
 
 -- Losse inkopen buiten de vaste voorraad om (bijv. schoonmaakspullen),
@@ -752,6 +753,16 @@ CREATE TABLE IF NOT EXISTS loop_voortgang (
     hok TEXT NOT NULL DEFAULT '{}',
     review TEXT,
     bijgewerkt_op TEXT NOT NULL
+);
+
+-- De looproute (2.33.0, zie looproute.py): in welke volgorde je bij het tellen langs de producten loopt, per plek ('bar'
+-- of 'hok'). volgorde NULL: het product staat daar niet, de looplijst slaat het op die plek over. Geen regel voor een
+-- product terwijl er wel een route is: het kwam er later bij en komt achteraan. Helemaal geen regels: nog geen route.
+CREATE TABLE IF NOT EXISTS looproute (
+    plek TEXT NOT NULL,
+    product_id INTEGER NOT NULL REFERENCES producten(id) ON DELETE CASCADE,
+    volgorde INTEGER,
+    PRIMARY KEY (plek, product_id)
 );
 
 -- Schrijfacties van de handterminal-app (boeken, een telling bevestigen, een barcode koppelen) met het antwoord

@@ -20,3 +20,5 @@ static/product_afbeeldingen/klein/
 static/product_afbeeldingen/middel/
 # De nieuwste versie van de handterminal-app op de server (app_updates.py): groot, en de repository is openbaar
 app_updates/
+# Foto's bij mededelingen op het prikbord (prikbord_fotos.py): alleen voor wie is ingelogd
+prikbord_fotos/

@@ -4,7 +4,7 @@ from flask import flash, redirect, render_template, request, session, url_for
 
 from database import get_db
 from helpers import now_datetime_local, now_str
-from productkaart import TELLEN_VOORWAARDE
+from looproute import indeling, lijsten, tel_producten
 from routes.tellen.looplijst import eerder_geteld
 from routes.tellen.looplijst_opslag import loop_bijwerken, loop_onderbroken
 from routes.tellen.nalopen import nalopen_nodig
@@ -22,12 +22,8 @@ def register_routes(app):
             datum_input = request.form.get("datum", "").strip()
             datum = datum_input.replace("T", " ") if datum_input else now_str()
 
-            producten = db.execute(
-                f"SELECT * FROM producten WHERE {TELLEN_VOORWAARDE} ORDER BY categorie, naam"
-            ).fetchall()
-
             waarden = {}
-            for p in producten:
+            for p in tel_producten(db):
                 waarde = request.form.get(f"geteld_{p['id']}", "").strip()
                 if waarde == "":
                     continue
@@ -50,9 +46,8 @@ def register_routes(app):
             )
             return redirect(url_for("telling_detail", telling_id=telling_id))
 
-        producten = db.execute(
-            f"SELECT * FROM producten WHERE {TELLEN_VOORWAARDE} ORDER BY categorie, naam"
-        ).fetchall()
+        producten = tel_producten(db)
+        ingedeeld = indeling(db, producten)  # de looproute, zie looproute.py
         loop_bijwerken(db)  # wat er in de app of op een ander toestel is afgebroken, staat hier ook niet meer
         nalopen = nalopen_nodig(db)  # eerst: op welke dagen is er sinds de vorige telling verkocht? (2.31.0)
         if nalopen:
@@ -63,7 +58,8 @@ def register_routes(app):
             evenement_groepen=bekende_groepen(db) if nalopen else [],
             producten=producten,
             nu_datetime_local=now_datetime_local(),
-            loop_onderbroken=loop_onderbroken(db, len(producten)),
+            loop_onderbroken=loop_onderbroken(db, lijsten(ingedeeld)),
+            route_vastgelegd=any(d["vastgelegd"] for d in ingedeeld.values()),
             eerder=eerder_geteld(db),  # alleen daar waarschuwt het formulier bij meer dan kon
             # Voor de titel: wanneer en door wie er voor het laatst geteld is.
             laatste_telling=db.execute("SELECT datum, naam FROM tellingen ORDER BY datum DESC, id DESC LIMIT 1").fetchone(),

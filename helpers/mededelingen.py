@@ -1,10 +1,13 @@
-"""@-vermeldingen op het prikbord."""
+"""Mededelingen op het prikbord: plaatsen (met een foto erbij) en de @-vermeldingen."""
 
 import re
 
+from flask import current_app, url_for
 from markupsafe import Markup, escape
 
 import mail
+import prikbord_fotos
+from helpers.tijd import now_str
 
 
 # Voor het @taggen van gebruikers in mededelingen/opmerkingen op het
@@ -44,6 +47,30 @@ def stuur_tag_notificaties(db, tekst, wie_plaatste, omschrijving, link):
             f"\"{tekst}\"\n\nBekijk het op {link}",
             naar=gebruiker["email"],
         )
+
+
+def plaats_mededeling(db, tekst, naam, urgent=False, foto=None):
+    """Een nieuwe mededeling, op de site of in de app. foto: JPEG-bytes (zie foto_uit_bytes), of None. Wie erin getagd
+    is, krijgt een mail."""
+    database = current_app.config["DATABASE"]
+    afbeelding = prikbord_fotos.bewaar(database, foto) if foto else None
+    try:
+        db.execute(
+            "INSERT INTO mededelingen (tekst, naam, datum, urgent, afbeelding) VALUES (?, ?, ?, ?, ?)",
+            (tekst, naam, now_str(), 1 if urgent else 0, afbeelding),
+        )
+        db.commit()
+    except Exception:
+        prikbord_fotos.verwijder(database, afbeelding)
+        raise
+    stuur_tag_notificaties(db, tekst, naam, "nieuwe mededeling", url_for("bijzonderheden", _external=True))
+
+
+def mededeling_foto_url(mededeling):
+    """Waar de foto van een mededeling staat, of None: zonder foto, of als het bestand er niet meer is."""
+    if prikbord_fotos.pad(current_app.config["DATABASE"], mededeling["afbeelding"]) is None:
+        return None
+    return url_for("mededeling_foto", naam=mededeling["afbeelding"])
 
 
 def met_tags_filter(tekst):

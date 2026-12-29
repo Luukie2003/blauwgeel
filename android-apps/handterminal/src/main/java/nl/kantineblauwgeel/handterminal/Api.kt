@@ -37,6 +37,20 @@ object Api {
 
     fun nieuwVerzoekId(): String = UUID.randomUUID().toString()
 
+    /** Voor een venster dat openblijft als het versturen mislukt: dezelfde [inhoud] nog een keer houdt zijn verzoek_id,
+     * zodat de site het herkent als het de eerste keer toch was aangekomen. Is er iets veranderd, dan is het een nieuw
+     * verzoek. */
+    class Verzoek {
+        private var inhoud: String? = null
+        private var id = ""
+
+        fun id(inhoud: String): String {
+            if (inhoud != this.inhoud) id = nieuwVerzoekId()
+            this.inhoud = inhoud
+            return id
+        }
+    }
+
     suspend fun get(context: Context, pad: String, etag: String? = null, pogingen: Int = 3): Antwoord = withContext(Dispatchers.IO) {
         herhaal(pogingen) { verzoek(context, "GET", pad, null, etag) }
     }

@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.text.InputType
 import android.widget.ArrayAdapter
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -18,6 +19,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.appcompat.widget.AppCompatEditText
+import androidx.appcompat.widget.AppCompatImageView
 import androidx.appcompat.widget.AppCompatTextView
 import nl.kantineblauwgeel.handterminal.databinding.ActivityProductBinding
 import nl.kantineblauwgeel.handterminal.databinding.DialogNieuwArtikelBinding
@@ -54,6 +56,8 @@ class ProductActivity : BasisActivity(), Uitverkocht.Luisteraar {
     /** Na de vraag bij een los gescand artikel: tellen volgende losse scans als volle doos (true) of als los (false). */
     private var losAlsVolle: Boolean? = null
     private var alleenInfo = false
+    private val camera = Camera(this, "product") { maakFotoOpMaat() }
+    private var fotoVenster: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +88,12 @@ class ProductActivity : BasisActivity(), Uitverkocht.Luisteraar {
         toonProduct()
         if (!alleenInfo) intent.getStringExtra(EXTRA_SCAN)?.let { gescand(it, eerste = true) }
         werkBoekKnopBij()
+        if (savedInstanceState?.getBoolean(FOTO_OPEN) == true) maakFotoOpMaat()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(FOTO_OPEN, fotoVenster?.isShowing == true)
     }
 
     /** Boeken (het paneel met zijn kop) naar het eind van de pagina, onder de laatste tellingen. */
@@ -112,7 +122,7 @@ class ProductActivity : BasisActivity(), Uitverkocht.Luisteraar {
     private fun toonProduct() {
         val p = product ?: return
         b.productNaam.text = p.naam
-        Fotos.toon(b.productFoto, p.foto)
+        toonFoto(p)
         // De stand onder de naam: onder het minimum (rood) of inactief (grijs); anders waar hij bij hoort.
         when {
             !p.actief -> Lijst.zetStand(b.laagLabel, getString(R.string.stand_inactief), getColor(R.color.grijs))
@@ -127,6 +137,99 @@ class ProductActivity : BasisActivity(), Uitverkocht.Luisteraar {
         bouwSnelKnoppen(p)
         toonBarcodes(p)
         toonAantal()
+    }
+
+    /** De foto bovenaan; tik om hem groter te zien. Is er nog geen, dan ziet een beheerder daar een camera: tik om er een
+     * te maken. */
+    private fun toonFoto(p: Catalogus.Product) {
+        val beeld = b.productFoto
+        val maken = p.foto == null && inst.beheerder
+        val rand = dp(this, if (maken) 18 else 4)
+        beeld.setPadding(rand, rand, rand, rand)
+        beeld.contentDescription = getString(if (maken) R.string.foto_maken else R.string.foto_bekijken)
+        beeld.setOnClickListener { if (maken) camera.open() else toonFotoGroter(p) }
+        if (maken) {
+            beeld.tag = null
+            beeld.setImageResource(R.drawable.ic_camera)
+            beeld.setColorFilter(getColor(R.color.blauw))
+            beeld.isVisible = true
+        } else {
+            beeld.clearColorFilter()
+            Fotos.toon(beeld, p.foto)
+        }
+    }
+
+    private fun toonFotoGroter(p: Catalogus.Product) {
+        val beeld = AppCompatImageView(this)
+        Fotos.toon(beeld, p.fotoGroot ?: p.foto)
+        val vraag = AlertDialog.Builder(this)
+            .setCustomTitle(dialoogTitel(p.naam))
+            .setView(FrameLayout(this).apply {
+                setPadding(dp(context, 20), dp(context, 8), dp(context, 20), 0)
+                addView(beeld, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 240)))
+            })
+            .setPositiveButton(R.string.sluiten, null)
+        if (inst.beheerder) vraag.setNegativeButton(R.string.andere_foto_maken) { _, _ -> camera.open() }
+        vraag.show()
+    }
+
+    /** (Beheerders) De foto die net is gemaakt: inzoomen op het product, en dan gebruiken of opnieuw. Het venster gaat pas
+     * dicht als de site de foto heeft. */
+    private fun maakFotoOpMaat() {
+        val p = product ?: return
+        bezig {
+            val foto = camera.lees(FOTO_GRENS)
+            if (foto == null) {
+                camera.wis()
+                return@bezig melding(getString(R.string.foto_onleesbaar), lang = true)
+            }
+            val vak = ZoomFoto(this, foto, vierkant = true)
+            vak.setBackgroundResource(R.drawable.foto_kader)
+            val uitleg = getString(R.string.foto_op_maat) + if (p.foto != null) " " + getString(R.string.foto_vervangt) else ""
+            val venster = AlertDialog.Builder(this)
+                .setCustomTitle(dialoogTitel(p.naam))
+                .setView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(context, 20), 0, dp(context, 20), 0)
+                    addView(regel(uitleg, zacht = true))
+                    addView(vak)
+                })
+                .setNegativeButton(R.string.foto_opnieuw) { _, _ ->
+                    camera.wis()
+                    camera.open()
+                }
+                .setPositiveButton(R.string.gebruiken, null)
+                .setOnCancelListener { camera.wis() }
+                .create()
+            venster.setCanceledOnTouchOutside(false)
+            fotoVenster = venster
+            venster.show()
+            val verzoek = Api.Verzoek()
+            val knop = venster.getButton(AlertDialog.BUTTON_POSITIVE)
+            knop.setOnClickListener {
+                knop.isEnabled = false
+                knop.setText(R.string.bezig_kort)
+                bezig {
+                    try {
+                        val jpeg = Camera.base64(foto, FOTO_GRENS, vak.uitsnede())
+                        val antwoord = Api.post(this, "/api/app/producten/$productId/foto", JSONObject().put("foto", jpeg), verzoekId = verzoek.id(jpeg))
+                        val nieuw = Catalogus.product(antwoord.getJSONObject("product"))
+                        Catalogus.werkBij(this, nieuw)
+                        product = nieuw
+                        toonProduct()
+                        camera.wis()
+                        venster.dismiss()
+                        tril(60)
+                        melding(antwoord.optString("melding"))
+                        laadDetail()
+                    } finally {
+                        knop.isEnabled = true
+                        knop.setText(R.string.gebruiken)
+                    }
+                }
+            }
+        }
     }
 
     /** Het aantal om te boeken in de smalle letter, met de eenheid erachter ("24 blik"). */
@@ -422,13 +525,14 @@ class ProductActivity : BasisActivity(), Uitverkocht.Luisteraar {
         if (inst.beheerder) {
             Lijst.knop(beheer, getString(R.string.minimum_en_besteleenheid)) { instellingenAanpassen() }
             Lijst.knop(beheer, getString(R.string.product_bewerken_rest)) { productBewerken() }
+            Lijst.knop(beheer, getString(if (p.foto == null) R.string.foto_maken else R.string.andere_foto_maken)) { camera.open() }
         }
         Lijst.knop(beheer, getString(R.string.schaplabel_printen)) { nietInApp(getString(R.string.wat_schaplabel)) }
     }
 
     /** (Beheerders) De naam, de verkoopprijs, het minimum en de besteleenheid aanpassen, wat je juist aan de bar of in
-     * het hok ziet. Een andere prijs komt in de prijsgeschiedenis, net als op de site. De rest van het product
-     * (categorie, foto, ...) blijft op de computer. */
+     * het hok ziet. Een andere prijs komt in de prijsgeschiedenis, net als op de site. De rest staat in
+     * [productBewerken]. */
     private fun instellingenAanpassen() {
         val p = product ?: return
         val dp = { n: Int -> dp(this, n) }
@@ -989,6 +1093,8 @@ class ProductActivity : BasisActivity(), Uitverkocht.Luisteraar {
     // ---------------------------------------------------------------- scannen en koppelen
 
     override fun bijScan(code: String) {
+        // Met de foto in beeld is een scan een vergissing (de scanknop zit onder je vingers): anders ging de foto weg.
+        if (fotoVenster?.isShowing == true) return
         // Staat "Artikel toevoegen" open, dan is een scan de barcode voor dat artikel.
         artikelDialoog?.let { d ->
             val veld = when {
@@ -1168,6 +1274,8 @@ class ProductActivity : BasisActivity(), Uitverkocht.Luisteraar {
         private const val EXTRA_ID = "product_id"
         private const val EXTRA_SCAN = "scan"
         private const val EXTRA_INFO = "alleen_info"
+        private const val FOTO_OPEN = "foto_open"
+        private const val FOTO_GRENS = 1600 // px, zoals op de site (AFBEELDING_MAX_AFMETING)
 
         fun open(activity: Activity, productId: Int, scan: String? = null, alleenInfo: Boolean = true) {
             activity.startActivity(Intent(activity, ProductActivity::class.java).putExtra(EXTRA_ID, productId).putExtra(EXTRA_SCAN, scan)

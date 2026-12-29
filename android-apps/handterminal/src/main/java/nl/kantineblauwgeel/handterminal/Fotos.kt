@@ -1,10 +1,15 @@
 package nl.kantineblauwgeel.handterminal
 
+import android.app.Dialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Typeface
 import android.util.LruCache
+import android.view.Gravity
 import android.widget.ImageView
+import android.widget.LinearLayout
+import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.view.isVisible
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +20,10 @@ import java.io.File
 
 /** Productfoto's: één keer downloaden, daarna van het toestel (en de laatst gebruikte uit het geheugen). Zo staan
  * ze er bij het tellen meteen, ook bij een slechte verbinding. De site geeft verkleinde foto's (zie _foto in
- * routes/app_api.py); een foto met een nieuwe naam is een nieuwe foto, dus verversen hoeft nooit. */
+ * routes/app_api.py); een foto met een nieuwe naam is een nieuwe foto, dus verversen hoeft nooit.
+ *
+ * Ook de foto's bij de mededelingen op het prikbord. Die staan op de site achter het inloggen, dus daar gaat de sessie
+ * mee; op het toestel blijven ze niet langer staan dan op het prikbord ([ruimPrikbordOp]). */
 object Fotos {
 
     private val geheugen = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
@@ -23,8 +31,16 @@ object Fotos {
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /** Zo groot leest de app een foto hooguit in voor in een lijst (een productfoto is al kleiner). */
+    private const val IN_LIJST = 600
+
+    /** Productfoto's kan iedereen op de site openen, foto's van het prikbord niet. */
+    private fun isOpen(pad: String) = pad.startsWith("/static/")
+
+    private fun prikbordMap(context: Context) = File(context.cacheDir, "fotos-prikbord")
+
     private fun bestand(context: Context, pad: String) =
-        File(File(context.cacheDir, "fotos").apply { mkdirs() }, pad.substringAfterLast('/'))
+        File((if (isOpen(pad)) File(context.cacheDir, "fotos") else prikbordMap(context)).apply { mkdirs() }, pad.substringAfterLast('/'))
 
     /** De foto in [beeld] zetten; zonder foto (of als hij niet te laden is) wordt [beeld] verborgen. */
     fun toon(beeld: ImageView, pad: String?, verbergZonder: Boolean = true) {
@@ -83,6 +99,10 @@ object Fotos {
             try {
                 verbinding.connectTimeout = 8_000
                 verbinding.readTimeout = 15_000
+                if (!isOpen(pad)) {
+                    verbinding.setRequestProperty("Cookie", Sessie.cookieKop())
+                    verbinding.instanceFollowRedirects = false // niet meer ingelogd: dan is het antwoord geen foto
+                }
                 if (verbinding.responseCode !in 200..299) return false
                 val tijdelijk = File(f.parentFile, f.name + ".tmp")
                 verbinding.inputStream.use { invoer -> tijdelijk.outputStream().use { invoer.copyTo(it) } }
@@ -98,9 +118,49 @@ object Fotos {
     private suspend fun laad(context: Context, pad: String): Bitmap? = withContext(Dispatchers.IO) {
         try {
             if (!download(context, pad)) return@withContext null
-            BitmapFactory.decodeFile(bestand(context, pad).path)?.also { geheugen.put(pad, it) }
+            lees(bestand(context, pad), IN_LIJST)?.also { geheugen.put(pad, it) }
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Een foto inlezen, niet groter dan nodig om [grens] px te halen: een hele camerafoto kost te veel geheugen. */
+    fun lees(bestand: File, grens: Int): Bitmap? {
+        val opties = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(bestand.path, opties)
+        val langste = maxOf(opties.outWidth, opties.outHeight)
+        opties.inJustDecodeBounds = false
+        opties.inSampleSize = 1
+        while (langste / (opties.inSampleSize * 2) >= grens) opties.inSampleSize *= 2
+        return BitmapFactory.decodeFile(bestand.path, opties)
+    }
+
+    /** Een foto van het prikbord over het hele scherm, om op in te zoomen. */
+    fun groot(scherm: BasisActivity, pad: String) {
+        scherm.bezig {
+            val foto = withContext(Dispatchers.IO) { if (download(scherm, pad)) lees(bestand(scherm, pad), 1000) else null }
+                ?: return@bezig scherm.melding(scherm.getString(R.string.foto_niet_geladen), lang = true)
+            val dialoog = Dialog(scherm, android.R.style.Theme_Black_NoTitleBar)
+            dialoog.setContentView(LinearLayout(scherm).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(ZoomFoto(context, foto), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                addView(AppCompatTextView(context).apply {
+                    setText(R.string.sluiten)
+                    textSize = 16f
+                    setTextColor(context.getColor(R.color.wit))
+                    setTypeface(Letters.tekst(context), Typeface.BOLD)
+                    gravity = Gravity.CENTER
+                    setOnClickListener { dialoog.dismiss() }
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, BasisActivity.dp(context, 56)))
+            })
+            dialoog.show()
+        }
+    }
+
+    /** Alleen wat er nu op het prikbord hangt ([paden]), blijft op het toestel staan. */
+    fun ruimPrikbordOp(context: Context, paden: List<String?>) {
+        val namen = paden.filterNotNull().map { it.substringAfterLast('/') }.toSet()
+        val map = prikbordMap(context)
+        scope.launch(Dispatchers.IO) { map.listFiles()?.filter { it.name.removeSuffix(".tmp") !in namen }?.forEach { it.delete() } }
     }
 }

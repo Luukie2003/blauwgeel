@@ -4,23 +4,27 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
-import android.widget.CheckBox
-import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.isVisible
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.appcompat.widget.AppCompatEditText
+import androidx.appcompat.widget.AppCompatImageView
 import androidx.appcompat.widget.AppCompatTextView
+import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
+import androidx.core.widget.TextViewCompat
 import nl.kantineblauwgeel.handterminal.databinding.ActivityLijstBinding
 import org.json.JSONObject
 
-/** Het prikbord (Bijzonderheden op de site): wat er openstaat (urgent bovenaan), een nieuwe mededeling plaatsen,
- * reageren en afhandelen. Hetzelfde prikbord als op de site. */
+/** Het prikbord (Bijzonderheden op de site): wat er openstaat (urgent bovenaan), een nieuwe mededeling plaatsen (met een
+ * foto erbij, bijvoorbeeld van iets wat kapot is), reageren en afhandelen. Hetzelfde prikbord als op de site. */
 class PrikbordActivity : BasisActivity() {
 
     private lateinit var b: ActivityLijstBinding
+    private val camera = Camera(this, "prikbord") { schrijven?.toonFoto() }
+    private var schrijven: Schrijven? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,9 +35,15 @@ class PrikbordActivity : BasisActivity() {
         b.verversen.setOnRefreshListener { laad() }
         b.onderKnop.isVisible = true
         b.onderKnop.setText(R.string.nieuwe_mededeling)
-        b.onderKnop.setOnClickListener { schrijf(getString(R.string.nieuwe_mededeling), metUrgent = true) { tekst, urgent ->
-            post("/api/app/prikbord", JSONObject().put("tekst", tekst).put("urgent", urgent))
-        } }
+        b.onderKnop.setOnClickListener { schrijven = Schrijven(getString(R.string.nieuwe_mededeling), "/api/app/prikbord", nieuw = true) }
+        savedInstanceState?.getBundle(SCHRIJVEN)?.let {
+            schrijven = Schrijven(it.getString(TITEL, ""), it.getString(PAD, ""), it.getBoolean(NIEUW), bewaard = it)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        schrijven?.let { outState.putBundle(SCHRIJVEN, it.bewaar()) }
     }
 
     override fun onResume() {
@@ -53,11 +63,6 @@ class PrikbordActivity : BasisActivity() {
         }
     }
 
-    private fun post(pad: String, body: JSONObject) {
-        val verzoekId = Api.nieuwVerzoekId()
-        bezig { toon(Api.post(this, pad, body, verzoekId = verzoekId)) }
-    }
-
     private fun toon(data: JSONObject) {
         val inhoud = b.inhoud
         inhoud.removeAllViews()
@@ -71,6 +76,7 @@ class PrikbordActivity : BasisActivity() {
             Lijst.kop(inhoud, getString(R.string.afgehandeld))
             klaar.forEach { mededeling(inhoud, it) }
         }
+        Fotos.ruimPrikbordOp(this, alle.map { it.tekstOfNull("foto") })
     }
 
     private fun mededeling(inhoud: LinearLayout, m: JSONObject) {
@@ -80,6 +86,13 @@ class PrikbordActivity : BasisActivity() {
         kaart.alpha = if (afgehandeld) 0.6f else 1f
         if (m.optBoolean("urgent") && !afgehandeld) kaart.addView(tekst(getString(R.string.urgent), 11f, R.color.rood, vet = true))
         kaart.addView(tekst(m.optString("tekst"), 15f, R.color.tekst))
+        m.tekstOfNull("foto")?.let { foto ->
+            kaart.addView(fotoVak(170).apply {
+                contentDescription = getString(R.string.foto_bekijken)
+                setOnClickListener { Fotos.groot(this@PrikbordActivity, foto) }
+                Fotos.toon(this, foto)
+            })
+        }
         val wie = listOfNotNull(m.tekstOfNull("naam"), Lijst.datum(m.tekstOfNull("datum"))).joinToString(" · ")
         kaart.addView(tekst(if (afgehandeld) "$wie · " + getString(R.string.afgehandeld_door, m.tekstOfNull("afgehandeld_door") ?: "?") else wie, 12f, R.color.tekst_zacht))
         m.optJSONArray("reacties")?.objecten()?.forEach { r ->
@@ -90,9 +103,7 @@ class PrikbordActivity : BasisActivity() {
         if (afgehandeld) return
         val knoppen = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         knoppen.addView(knop(getString(R.string.reageren)) {
-            schrijf(getString(R.string.reageren)) { tekst, _ ->
-                post("/api/app/prikbord/${m.getInt("id")}/reactie", JSONObject().put("tekst", tekst))
-            }
+            schrijven = Schrijven(getString(R.string.reageren), "/api/app/prikbord/${m.getInt("id")}/reactie", nieuw = false)
         })
         knoppen.addView(knop(getString(R.string.afhandelen)) {
             AlertDialog.Builder(this)
@@ -124,37 +135,146 @@ class PrikbordActivity : BasisActivity() {
         setOnClickListener { actie() }
     }
 
-    /** Een tekst schrijven (nieuwe mededeling of reactie). Met @naam tag je iemand, net als op de site. */
-    private fun schrijf(titel: String, metUrgent: Boolean = false, klaar: (String, Boolean) -> Unit) {
-        val veld = AppCompatEditText(this).apply {
+    /** Een foto over de breedte van de kaart (of het venster), met ronde hoeken. */
+    private fun fotoVak(hoogte: Int) = AppCompatImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        setBackgroundResource(R.drawable.foto_kader)
+        clipToOutline = true
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, hoogte)).apply {
+            topMargin = dp(context, 6)
+            bottomMargin = dp(context, 6)
+        }
+    }
+
+    /** Het venster waarin je schrijft: een [nieuw]e mededeling (met "urgent" en een foto erbij) of een reactie. Met @naam
+     * tag je iemand, net als op de site. Het gaat pas dicht als de site het heeft: valt de verbinding weg, dan is er niets
+     * weg. [bewaard]: Android gooide dit scherm weg terwijl de camera open was; dan staat alles er zo weer. */
+    private inner class Schrijven(private val titel: String, private val pad: String, private val nieuw: Boolean, bewaard: Bundle? = null) {
+
+        private val scherm = this@PrikbordActivity
+        private val verzoek = Api.Verzoek()
+        private val veld = AppCompatEditText(scherm).apply {
             hint = getString(R.string.mededeling_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 3
             maxLines = 6
+            setText(bewaard?.getString(TEKST))
         }
-        val urgent = AppCompatCheckBox(this).apply {
+        private val urgent = AppCompatCheckBox(scherm).apply {
             text = getString(R.string.urgent_vraag)
-            isVisible = metUrgent
+            isVisible = nieuw
+            isChecked = bewaard?.getBoolean(URGENT) == true
         }
-        val vorm = LinearLayout(this).apply {
+        private val foto = LinearLayout(scherm).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(context, 20), dp(context, 6), dp(context, 20), 0)
-            addView(veld)
-            addView(urgent)
+            isVisible = nieuw
         }
-        AlertDialog.Builder(this)
+        private val venster = AlertDialog.Builder(scherm)
             .setTitle(titel)
-            .setView(vorm)
+            .setView(ScrollView(scherm).apply {
+                addView(LinearLayout(scherm).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(context, 20), dp(context, 6), dp(context, 20), 0)
+                    addView(veld)
+                    addView(urgent)
+                    addView(foto)
+                })
+            })
             .setNegativeButton(R.string.annuleren, null)
-            .setPositiveButton(R.string.plaatsen) { _, _ ->
-                val tekst = veld.text.toString().trim()
-                if (tekst.isNotEmpty()) klaar(tekst, urgent.isChecked)
+            .setPositiveButton(R.string.plaatsen, null)
+            .create()
+
+        init {
+            if (bewaard == null) camera.wis() // na het herstellen niet: de foto die de camera net maakte, staat er dan al
+            toonFoto()
+            venster.setCanceledOnTouchOutside(false)
+            venster.setOnDismissListener {
+                schrijven = null
+                camera.wis()
             }
-            .show()
-        veld.requestFocus()
+            venster.show()
+            venster.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { verstuur() }
+            veld.requestFocus()
+            veld.setSelection(veld.length())
+        }
+
+        fun bewaar() = bundleOf(TITEL to titel, PAD to pad, NIEUW to nieuw, TEKST to veld.text.toString(),
+            URGENT to urgent.isChecked)
+
+        /** De foto die erbij gaat, of de knop om er een te maken. */
+        fun toonFoto() {
+            foto.removeAllViews()
+            if (!camera.heeftFoto) {
+                foto.addView(knop(getString(R.string.foto_erbij)) { camera.open() }.apply {
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_camera, 0, 0, 0)
+                    TextViewCompat.setCompoundDrawableTintList(this, textColors)
+                    compoundDrawablePadding = dp(context, 10)
+                })
+                return
+            }
+            val beeld = fotoVak(150)
+            foto.addView(beeld)
+            foto.addView(LinearLayout(scherm).apply {
+                addView(knop(getString(R.string.andere_foto)) { camera.open() })
+                addView(knop(getString(R.string.weghalen)) { haalFotoWeg() })
+            })
+            bezig { camera.lees(600)?.let(beeld::setImageBitmap) ?: onleesbaar() }
+        }
+
+        private fun haalFotoWeg() {
+            camera.wis()
+            toonFoto()
+        }
+
+        private fun onleesbaar() {
+            melding(getString(R.string.foto_onleesbaar), lang = true)
+            haalFotoWeg()
+        }
+
+        private fun verstuur() {
+            val tekst = veld.text.toString().trim()
+            if (tekst.isEmpty()) {
+                veld.error = getString(R.string.mededeling_leeg)
+                return
+            }
+            onderweg(true)
+            bezig {
+                try {
+                    val body = JSONObject().put("tekst", tekst)
+                    if (nieuw) body.put("urgent", urgent.isChecked)
+                    if (nieuw && camera.heeftFoto) {
+                        val beeld = camera.lees(FOTO_GRENS) ?: return@bezig onleesbaar()
+                        body.put("foto", Camera.base64(beeld, FOTO_GRENS))
+                    }
+                    val bord = Api.post(scherm, pad, body, verzoekId = verzoek.id(body.toString()))
+                    venster.dismiss()
+                    toon(bord)
+                } finally {
+                    onderweg(false)
+                }
+            }
+        }
+
+        private fun onderweg(ja: Boolean) {
+            veld.isEnabled = !ja
+            venster.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                isEnabled = !ja
+                setText(if (ja) R.string.bezig_kort else R.string.plaatsen)
+            }
+        }
     }
 
     companion object {
+        private const val FOTO_GRENS = 1280 // px, zoals op de site (prikbord_fotos.GRENS)
+
+        // Wat er van het venster bewaard blijft als Android dit scherm weggooit (Schrijven.bewaar).
+        private const val SCHRIJVEN = "schrijven"
+        private const val TITEL = "titel"
+        private const val PAD = "pad"
+        private const val NIEUW = "nieuw"
+        private const val TEKST = "tekst"
+        private const val URGENT = "urgent"
+
         fun open(context: Context) = context.startActivity(Intent(context, PrikbordActivity::class.java))
     }
 }

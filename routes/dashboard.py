@@ -1,8 +1,9 @@
 from datetime import date, datetime, timedelta
 
-from flask import Response, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Response, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 
 import backup as backup_module
+import prikbord_fotos
 import sluitperiode
 import wedstrijd_agenda
 from club_van_20 import bereken_club_van_20_status
@@ -28,6 +29,8 @@ from helpers import (
     now_str,
     stuur_tag_notificaties,
 )
+from helpers.afbeeldingen import foto_uit_bytes
+from helpers.mededelingen import mededeling_foto_url, plaats_mededeling
 from helpers.omzet import netto_verkocht
 from helpers.status import BESTELD_SQL
 from helpers.tijd import dagen_geleden, datum_lang, vandaag_amsterdam
@@ -482,15 +485,11 @@ def register_routes(app):
             if not tekst:
                 flash("Vul een tekst in.", "error")
                 return redirect(url_for("bijzonderheden"))
-            naam = session.get("gebruiker_naam")
-            db.execute(
-                "INSERT INTO mededelingen (tekst, naam, datum, urgent) VALUES (?, ?, ?, ?)",
-                (tekst, naam, now_str(), 1 if request.form.get("urgent") else 0),
-            )
-            db.commit()
-            stuur_tag_notificaties(
-                db, tekst, naam, "nieuwe mededeling", url_for("bijzonderheden", _external=True)
-            )
+            bestand = request.files.get("foto")
+            foto = foto_uit_bytes(bestand.read(), prikbord_fotos.GRENS) if bestand and bestand.filename else None
+            plaats_mededeling(db, tekst, session.get("gebruiker_naam"), request.form.get("urgent"), foto)
+            if bestand and bestand.filename and foto is None:
+                flash("Je mededeling staat erop, maar zonder de foto: die kan de site niet lezen. Kies een JPG of PNG.", "error")
             return redirect(url_for("bijzonderheden"))
 
         # Nog niet afgehandeld eerst (urgent bovenaan), afgehandelde
@@ -513,7 +512,19 @@ def register_routes(app):
             mededelingen=mededelingen,
             opmerkingen_per_mededeling=opmerkingen_per_mededeling,
             gebruikersnamen=gebruikersnamen,
+            foto_url=mededeling_foto_url,
         )
+
+    @app.route("/bijzonderheden/foto/<naam>")
+    def mededeling_foto(naam):
+        """De foto bij een mededeling, voor wie is ingelogd (de app haalt hem hier ook op)."""
+        bestand = prikbord_fotos.pad(current_app.config["DATABASE"], naam)
+        if bestand is None or get_db().execute("SELECT 1 FROM mededelingen WHERE afbeelding = ?", (naam,)).fetchone() is None:
+            abort(404)
+        antwoord = send_file(bestand, mimetype="image/jpeg", max_age=24 * 3600)
+        antwoord.cache_control.private = True  # alleen in de browser van wie hem mocht zien
+        antwoord.cache_control.public = None
+        return antwoord
 
     @app.route("/bijzonderheden/<int:mededeling_id>/opmerking", methods=["POST"])
     def mededeling_opmerking_toevoegen(mededeling_id):
@@ -544,12 +555,13 @@ def register_routes(app):
     def mededeling_verwijderen(mededeling_id):
         """Weg is weg: alleen wie de mededeling schreef, of een beheerder. Anderen kunnen hem afhandelen."""
         db = get_db()
-        mededeling = db.execute("SELECT naam FROM mededelingen WHERE id = ?", (mededeling_id,)).fetchone()
+        mededeling = db.execute("SELECT naam, afbeelding FROM mededelingen WHERE id = ?", (mededeling_id,)).fetchone()
         if mededeling is not None and (
             session.get("gebruiker_rol") == "beheerder" or mededeling["naam"] == session.get("gebruiker_naam")
         ):
             db.execute("DELETE FROM mededelingen WHERE id = ?", (mededeling_id,))
             db.commit()
+            prikbord_fotos.verwijder(current_app.config["DATABASE"], mededeling["afbeelding"])
         elif mededeling is not None:
             flash("Alleen wie de mededeling schreef of een beheerder kan hem verwijderen. Handel hem af als hij klaar is.",
                   "error")

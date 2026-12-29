@@ -11,6 +11,7 @@ object Schermen {
         if (App.metLooplijst) for (e in listOf("tellen", "tellen_lopen", "tellen_lopen_starten", "tellen_lopen_hervatten", "tellen_lopen_controleren")) {
             put(e) { it.startActivity(Intent(it, TellenActivity::class.java)) }
         }
+        if (App.metLooplijst) put("looproute_pagina") { LooprouteActivity.open(it) }
         for (e in listOf("kassa_tellen", "kassa_geschiedenis")) put(e) { GeldActivity.open(it, GeldActivity.KASSA) }
         for (e in listOf("kluis_tellen", "kluis_geschiedenis")) put(e) { GeldActivity.open(it, GeldActivity.KLUIS) }
         for (e in listOf("keuken_voorraad", "keuken_tellen", "keuken_inboeken", "keuken_tellingen_overzicht", "frituurvet_vervangen")) {

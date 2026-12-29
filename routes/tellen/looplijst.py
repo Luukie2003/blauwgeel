@@ -1,11 +1,12 @@
-"""De looplijst: product voor product tellen, met controlescherm."""
+"""De looplijst: product voor product tellen, in je eigen looproute (zie looproute.py), met controlescherm."""
 
 from flask import flash, redirect, render_template, request, session, url_for
 
 import verwisseld
 from database import get_db
 from helpers import now_str
-from productkaart import TELLEN_VOORWAARDE
+from looproute import indeling, plaats, tel_producten
+from looproute import lijsten as loop_lijsten
 from voorspelling import (
     telling_ver_van_verwachting,
     verwachte_verkoop_sinds_telling,
@@ -50,13 +51,11 @@ def register_routes(app):
     @app.route("/tellen/lopen", methods=["GET", "POST"])
     def tellen_lopen():
         db = get_db()
-        producten = db.execute(
-            f"SELECT * FROM producten WHERE {TELLEN_VOORWAARDE} ORDER BY categorie, naam"
-        ).fetchall()
+        producten = tel_producten(db)
         if not producten:
             flash("Geen actieve producten om te tellen.", "error")
             return redirect(url_for("tellen"))
-        totaal = len(producten)
+        lijsten = loop_lijsten(indeling(db, producten))  # per plek wat daar staat, op volgorde van de looproute
 
         # De bewaarde stand is de waarheid: pak die op (sessie kwijt, of in de app of op een ander toestel verder
         # geteld), en is de looplijst daar intussen afgebroken of opgeslagen, dan stopt hij hier ook.
@@ -74,31 +73,33 @@ def register_routes(app):
                 return redirect(url_for("tellen"))
 
             fase = session.get("loop_fase", "bar")
-            index = session.get("loop_index", 0)
+            index = plaats(lijsten[fase], session.get("loop_product"), session.get("loop_index", 0))
             # Het product dat op dit scherm stond: de stand kan intussen in de app of op een ander toestel verder zijn,
-            # en dan hoort het aantal toch bij dit product.
+            # en dan hoort het aantal toch bij dit product. Ook als het daar net uit de looproute is gehaald.
             getoond = request.form.get("product_id", type=int)
-            if getoond is not None:
-                gevonden = next((i for i, p in enumerate(producten) if p["id"] == getoond), None)
-                if gevonden is not None:
-                    index = gevonden
-                    fase = "hok" if request.form.get("fase") == "hok" else "bar"
+            if getoond is None:
+                getoond = lijsten[fase][index]["id"]
+            elif any(p["id"] == getoond for p in producten):
+                fase = "hok" if request.form.get("fase") == "hok" else "bar"
+                index = plaats(lijsten[fase], getoond, index)
+            else:
+                getoond = None  # telt intussen niet meer mee: het aantal hoort dan nergens bij
             bar_waarden = session.get("loop_bar", {})
             hok_waarden = session.get("loop_hok", {})
             huidige_dict = bar_waarden if fase == "bar" else hok_waarden
 
-            if 0 <= index < totaal:
-                product_id = str(producten[index]["id"])
+            if getoond is not None:
                 waarde = request.form.get("geteld", "").strip()
                 if waarde != "":
-                    huidige_dict[product_id] = waarde
-                elif product_id in huidige_dict:
-                    del huidige_dict[product_id]
+                    huidige_dict[str(getoond)] = waarde
+                else:
+                    huidige_dict.pop(str(getoond), None)
 
             if actie == "pauzeren":
                 # Wat er is ingevuld bewaren en later verder: de stand blijft staan.
                 session["loop_fase"] = fase
                 session["loop_index"] = index
+                session["loop_product"] = lijsten[fase][index]["id"]
                 session["loop_bar"] = bar_waarden
                 session["loop_hok"] = hok_waarden
                 session.modified = True
@@ -111,12 +112,14 @@ def register_routes(app):
                 if index < 0:
                     if fase == "hok":
                         fase = "bar"
-                        index = totaal - 1
+                        index = len(lijsten["bar"]) - 1
                     else:
                         index = 0
             else:
-                index += 1
-                if index >= totaal:
+                # Is het product van dit scherm net uit de looproute gehaald, dan staat op zijn plaats nu al het volgende.
+                if lijsten[fase][index]["id"] == getoond:
+                    index += 1
+                if index >= len(lijsten[fase]):
                     if fase == "bar":
                         fase = "hok"
                         index = 0
@@ -132,14 +135,15 @@ def register_routes(app):
                         session["loop_review"] = geparsed
                         session["loop_bar"] = bar_waarden
                         session["loop_hok"] = hok_waarden
-                        session.pop("loop_fase", None)
-                        session.pop("loop_index", None)
+                        for sleutel in ("loop_fase", "loop_index", "loop_product"):
+                            session.pop(sleutel, None)
                         session.modified = True
                         loop_bewaren(db)
                         return redirect(url_for("tellen_lopen_controleren"))
 
             session["loop_fase"] = fase
             session["loop_index"] = index
+            session["loop_product"] = lijsten[fase][index]["id"]
             session["loop_bar"] = bar_waarden
             session["loop_hok"] = hok_waarden
             session.modified = True
@@ -147,18 +151,17 @@ def register_routes(app):
             return redirect(url_for("tellen_lopen"))
 
         fase = session.get("loop_fase", "bar")
-        index = session.get("loop_index", 0)
-        if index >= totaal:
-            index = 0
+        lijst = lijsten[fase]
+        index = plaats(lijst, session.get("loop_product"), session.get("loop_index", 0))
         bar_waarden = session.get("loop_bar", {})
         hok_waarden = session.get("loop_hok", {})
-        huidig = producten[index]
+        huidig = lijst[index]
         huidige_dict = bar_waarden if fase == "bar" else hok_waarden
         huidige_waarde = huidige_dict.get(str(huidig["id"]), "")
         bar_waarde_hint = bar_waarden.get(str(huidig["id"]), "") if fase == "hok" else None
 
-        stap_nu = (0 if fase == "bar" else totaal) + index
-        voortgang_percentage = round(stap_nu / (totaal * 2) * 100, 1)
+        stap_nu = (0 if fase == "bar" else len(lijsten["bar"])) + index
+        voortgang_percentage = round(stap_nu / (len(lijsten["bar"]) + len(lijsten["hok"])) * 100, 1)
 
         # Wat er ongeveer in het schap hoort te staan (bar en voorraadhok samen),
         # als hulp om een telfout meteen op te merken. Mag de looplijst nooit stuk maken.
@@ -175,7 +178,7 @@ def register_routes(app):
             product=huidig,
             verwacht=verwacht,
             index=index,
-            totaal=totaal,
+            totaal=len(lijst),
             fase=fase,
             bar_waarde_hint=bar_waarde_hint,
             huidige_waarde=huidige_waarde,

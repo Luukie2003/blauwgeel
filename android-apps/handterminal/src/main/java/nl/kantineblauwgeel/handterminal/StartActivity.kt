@@ -313,6 +313,7 @@ class StartActivity : BasisActivity(), Uitverkocht.Luisteraar {
             voorraadMeer += Meer(getString(R.string.boodschappen), getString(R.string.uitleg_boodschappen), R.drawable.ic_boodschappen) { BoodschappenActivity.open(this) }
             voorraadMeer += Meer(getString(R.string.prognose), getString(R.string.uitleg_prognose), R.drawable.ic_prognose) { PrognoseActivity.open(this) }
             voorraadMeer += Meer(getString(R.string.tellingen), getString(R.string.uitleg_tellingen), R.drawable.ic_tellingen) { TellingenActivity.open(this) }
+            if (App.metLooplijst) voorraadMeer += Meer(getString(R.string.looproute), getString(R.string.uitleg_looproute), R.drawable.ic_looproute) { LooprouteActivity.open(this) }
             voorraadMeer += Meer(getString(R.string.geschiedenis), getString(R.string.uitleg_geschiedenis), R.drawable.ic_geschiedenis) { GeschiedenisActivity.open(this) }
             voorraadMeer += Meer(getString(R.string.barcodes), getString(R.string.uitleg_barcodes), R.drawable.ic_barcodes) { BarcodesActivity.open(this) }
         }

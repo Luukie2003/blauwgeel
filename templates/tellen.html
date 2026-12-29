@@ -9,7 +9,10 @@
 <div class="cs-titel">
     <h1>Voorraad tellen</h1>
     {% if laatste_telling %}<span class="cs-titel-tekst">Laatste telling op {{ laatste_telling.datum|dag_lang }}{% if laatste_telling.naam %}, door {{ laatste_telling.naam }}{% endif %}</span>{% endif %}
-    <div class="cs-rechts"><a href="{{ url_for('tellingen_overzicht') }}" class="btn btn-rand">Eerdere tellingen en omzet</a></div>
+    <div class="cs-rechts">
+        <a href="{{ url_for('looproute_pagina') }}" class="btn btn-rand">Looproute</a>
+        <a href="{{ url_for('tellingen_overzicht') }}" class="btn btn-rand">Eerdere tellingen en omzet</a>
+    </div>
 </div>
 {% endblock %}
 {% block inhoud %}
@@ -53,7 +56,8 @@
     {{ icoon('telefoon') }}
     <div class="cs-melding-tekst">
         <strong>Tellen met je telefoon?</strong>
-        <p>Loop met de looplijst product voor product eerst de bar langs en daarna het voorraadhok; aan het eind telt de app beide plekken bij elkaar op.</p>
+        <p>Loop met de looplijst product voor product eerst de bar langs en daarna het voorraadhok; aan het eind telt de app beide plekken bij elkaar op.
+            {% if route_vastgelegd %}De producten staan op de volgorde van je looproute.{% else %}Leg één keer je <a href="{{ url_for('looproute_pagina') }}">looproute</a> vast, dan staan ze in de volgorde waarin je loopt.{% endif %}</p>
     </div>
     <div class="cs-rechts"><a href="{{ url_for('tellen_lopen_starten') }}" class="btn btn-rand">Looplijst starten</a></div>
 </div>

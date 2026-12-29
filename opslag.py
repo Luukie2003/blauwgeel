@@ -29,6 +29,7 @@ ONDERDELEN = [
     ("Video's (kantine-tv)", ["static/kiosk_videos"]),
     ("Foto's kantine-tv (sponsors, achtergronden)", ["static/kiosk_afbeeldingen"]),
     ("Productfoto's", ["static/product_afbeeldingen"]),
+    ("Foto's op het prikbord", ["prikbord_fotos"]),
     ("Clublogo's", ["static/club_logos"]),
     ("Stemfoto's", ["static/stem_afbeeldingen"]),
 ]

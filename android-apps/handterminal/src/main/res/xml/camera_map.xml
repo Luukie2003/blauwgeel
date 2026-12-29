@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- De enige map waar de camera-app van het toestel een foto in mag zetten (Camera.kt). -->
+<paths>
+    <cache-path
+        name="camera"
+        path="camera/" />
+</paths>

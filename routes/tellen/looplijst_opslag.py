@@ -12,9 +12,10 @@ from datetime import datetime, timedelta
 from flask import session
 
 from helpers import now_str
+from looproute import plaats
 
 
-LOOP_SESSIE_SLEUTELS = ("loop_fase", "loop_index", "loop_bar", "loop_hok")
+LOOP_SESSIE_SLEUTELS = ("loop_fase", "loop_index", "loop_product", "loop_bar", "loop_hok")
 # Daarnaast in de sessie: loop_review (bij het controleren), loop_id en loop_op_site (de stand is al eens bewaard).
 LOOP_ALLE_SESSIE_SLEUTELS = LOOP_SESSIE_SLEUTELS + ("loop_review", "loop_id", "loop_op_site")
 
@@ -34,16 +35,18 @@ def nieuw_loop_id():
     return uuid.uuid4().hex
 
 
-def bewaar_stand(db, gebruiker_id, fase, index, bar, hok, review=None, loop_id=None):
+def bewaar_stand(db, gebruiker_id, fase, index, bar, hok, review=None, loop_id=None, product_id=None):
     """De stand van iemands looplijst in de database: {product_id (tekst): ingevuld aantal (tekst)} voor de bar en het
     voorraadhok, en bij het controleren de opgetelde totalen (review). Ook voor de handterminal-app, die zelf telt en
-    alleen de stand doorgeeft (zie routes/app_api.py); zo kun je op de app pauzeren en op de site verder, of andersom."""
+    alleen de stand doorgeeft (zie routes/app_api.py); zo kun je op de app pauzeren en op de site verder, of andersom.
+    Waar je bent, is het product (product_id); index is zijn plaats in de lijst van die plek (zie looproute.lijsten), voor
+    als het product er bij het hervatten niet meer in staat."""
     db.execute(
         """INSERT OR REPLACE INTO loop_voortgang
-               (gebruiker_id, fase, indx, bar, hok, review, bijgewerkt_op, loop_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+               (gebruiker_id, fase, indx, bar, hok, review, bijgewerkt_op, loop_id, product_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (gebruiker_id, fase, index, json.dumps(bar), json.dumps(hok),
-         json.dumps(review) if review is not None else None, now_str(), loop_id),
+         json.dumps(review) if review is not None else None, now_str(), loop_id, product_id),
     )
     db.commit()
 
@@ -81,7 +84,8 @@ def loop_bewaren(db):
     if not session.get("loop_id"):
         session["loop_id"] = nieuw_loop_id()
     bewaar_stand(db, gebruiker_id, session.get("loop_fase", "bar"), session.get("loop_index", 0),
-                 session.get("loop_bar", {}), session.get("loop_hok", {}), review, session["loop_id"])
+                 session.get("loop_bar", {}), session.get("loop_hok", {}), review, session["loop_id"],
+                 session.get("loop_product"))
     session["loop_op_site"] = True
 
 
@@ -113,11 +117,12 @@ def loop_bijwerken(db):
 
 
 def bewaarde_stand(db, gebruiker_id):
-    """{"fase", "index", "bar", "hok", "review", "bijgewerkt_op"} van iemands bewaarde looplijst, of None."""
+    """{"fase", "index", "product_id", "bar", "hok", "review", "bijgewerkt_op"} van iemands bewaarde looplijst, of None."""
     rij = _bewaarde_loop(db, gebruiker_id)
     if rij is None:
         return None
-    return {"fase": rij["fase"], "index": rij["indx"], "bar": json.loads(rij["bar"]), "hok": json.loads(rij["hok"]),
+    return {"fase": "hok" if rij["fase"] == "hok" else "bar", "index": rij["indx"], "product_id": rij["product_id"],
+            "bar": json.loads(rij["bar"]), "hok": json.loads(rij["hok"]),
             "review": json.loads(rij["review"]) if rij["review"] is not None else None,
             "bijgewerkt_op": rij["bijgewerkt_op"], "loop_id": rij["loop_id"]}
 
@@ -152,27 +157,34 @@ def loop_herstellen(db):
     session["loop_op_site"] = True
     if rij["review"] is not None:
         session["loop_review"] = json.loads(rij["review"])
-        session.pop("loop_fase", None)
-        session.pop("loop_index", None)
+        for sleutel in ("loop_fase", "loop_index", "loop_product"):
+            session.pop(sleutel, None)
     else:
         session.pop("loop_review", None)
         session["loop_fase"] = rij["fase"]
         session["loop_index"] = rij["indx"]
+        session["loop_product"] = rij["product_id"]
     session.modified = True
     return True
 
 
-def loop_onderbroken(db, totaal):
+def waar_gebleven(lijsten, fase, product_id, index):
+    """{"fase", "nummer", "totaal"}: bij het hoeveelste product je was, van hoeveel op die plek (zie looproute.lijsten)."""
+    lijst = lijsten["hok" if fase == "hok" else "bar"]
+    return {"fase": fase, "nummer": plaats(lijst, product_id, index) + 1, "totaal": len(lijst)}
+
+
+def loop_onderbroken(db, lijsten):
     """Beschrijving van een lopende of onderbroken looplijst voor de
     tellen-pagina, of None."""
     rij = _bewaarde_loop(db)
     bijgewerkt = rij["bijgewerkt_op"] if rij else None
     if session.get("loop_review") is not None:
-        return {"in_controle": True, "fase": None, "nummer": None, "totaal": totaal, "bijgewerkt_op": bijgewerkt}
+        return {"in_controle": True, "fase": None, "nummer": None, "totaal": None, "bijgewerkt_op": bijgewerkt}
     if "loop_fase" in session:
-        return {"in_controle": False, "fase": session.get("loop_fase", "bar"),
-                "nummer": session.get("loop_index", 0) + 1, "totaal": totaal, "bijgewerkt_op": bijgewerkt}
+        waar = waar_gebleven(lijsten, session["loop_fase"], session.get("loop_product"), session.get("loop_index", 0))
+        return {"in_controle": False, **waar, "bijgewerkt_op": bijgewerkt}
     if rij is None:
         return None
-    return {"in_controle": rij["review"] is not None, "fase": rij["fase"], "nummer": rij["indx"] + 1,
-            "totaal": totaal, "bijgewerkt_op": bijgewerkt}
+    return {"in_controle": rij["review"] is not None, "bijgewerkt_op": bijgewerkt,
+            **waar_gebleven(lijsten, rij["fase"], rij["product_id"], rij["indx"])}

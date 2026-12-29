@@ -282,25 +282,39 @@ abstract class BasisActivity : AppCompatActivity() {
 
     private var scanZoeken: Job? = null
 
+    /** Het pad van een QR-code die naar de site verwijst (zoals /scan/12 op een schaplabel); null bij iets anders. */
+    private fun padOpSite(code: String): String? {
+        val link = Uri.parse(code)
+        if (link.scheme != "https" && link.scheme != "http") return null
+        return if (link.host?.endsWith(inst.siteHost.removePrefix("www.")) == true) link.path ?: "" else null
+    }
+
+    private fun productVanPad(pad: String): Int? =
+        Regex("^/(?:scan|producten)/(\\d+)").find(pad)?.groupValues?.get(1)?.toIntOrNull()
+
+    /** Welk product (id) is dit: van de barcode op een verpakking of doos, of van de QR-code op het schaplabel. Null als
+     * het toestel hem niet kent. */
+    protected fun productVanScan(code: String): Int? =
+        padOpSite(code)?.let { productVanPad(it) } ?: Catalogus.opBarcode(code)?.product?.id
+
     /** [alleenInfo]: het product openen om te bekijken, met boeken onderaan (zo opent een scan overal, behalve bij
      * Boeken). */
     fun openScan(code: String, alleenInfo: Boolean = true) {
         tril()
         // Een QR-code van de site (zoals op een schaplabel: /scan/12): het product openen in de app.
-        val link = Uri.parse(code)
-        if ((link.scheme == "https" || link.scheme == "http") && link.host?.endsWith(inst.siteHost.removePrefix("www.")) == true) {
+        padOpSite(code)?.let { pad ->
             // De QR-code op een nieuwe tv (/kiosk/koppel/123456): de tv koppelen.
-            Regex("^/kiosk/koppel/(\\d{6})").find(link.path ?: "")?.groupValues?.get(1)?.let { code ->
+            Regex("^/kiosk/koppel/(\\d{6})").find(pad)?.groupValues?.get(1)?.let { code ->
                 if (inst.toegang("kantine_tv")) KantineTvActivity.open(this, koppelcode = code)
                 else melding(getString(R.string.geen_rechten_tv), lang = true)
                 return
             }
             // Het schaplabel van een verbruiksvoorwerp (toiletpapier, schoonmaakmiddel): op de bestellijst zetten?
-            Regex("^/scan/verbruiksvoorwerp/(\\d+)").find(link.path ?: "")?.groupValues?.get(1)?.toIntOrNull()?.let {
+            Regex("^/scan/verbruiksvoorwerp/(\\d+)").find(pad)?.groupValues?.get(1)?.toIntOrNull()?.let {
                 verbruiksvoorwerpGescand(it)
                 return
             }
-            val id = Regex("^/(?:scan|producten)/(\\d+)").find(link.path ?: "")?.groupValues?.get(1)?.toIntOrNull()
+            val id = productVanPad(pad)
             if (id != null) ProductActivity.open(this, id, alleenInfo = alleenInfo) else melding(getString(R.string.qr_niet_voor_app))
             return
         }

@@ -20,6 +20,7 @@ from werkzeug.datastructures import MultiDict
 import barcodes
 import kiosk_timers
 import bestelvoorstel
+import looproute
 import productinfo
 from activiteiten import bouw_agenda, kies_dagen
 from aanmeldingen import aanmelden_status, bestaand_lid_voor, keur_goed, ruim_op, splits_naam, wijs_af
@@ -66,6 +67,7 @@ from routes.kluis import boek_kluis_mutatie, keur_kluis_telling_goed, maak_kluis
 from voorspelling.basis import lees_verkoopdagen, lees_wedstrijddagen
 from routes.logboek import logboek_overslaan, schrijf_logboek, toestel
 from routes.tellen.nalopen import nalopen_melding, nalopen_nodig, sla_nalopen_op
+from routes.tellen.route import opgeslagen_melding
 
 RECENTE_GELDTELLINGEN = 6
 RECENTE_GELDBEWEGINGEN = 5
@@ -620,6 +622,39 @@ def register_routes(app):
             "keuzedagen": gegevens["keuzedagen"],
             "groepen": bekende_groepen(db),
         })
+
+    @app.route("/api/app/looproute", methods=["GET", "POST"])
+    def api_app_looproute():
+        """De looproute van het tellen (2.33.0, zie looproute.py). GET: {"plekken": {"bar"|"hok": {"vastgelegd", "route"
+        (de id's op volgorde), "nieuw" (kwam er later bij, nog geen plek), "niet" (staat daar niet)}}, "producten": alles
+        wat je telt, met naam, categorie en foto}. POST {"plek", "producten": [id's in de volgorde waarin je liep],
+        "verzoek_id"}: de route van die plek vastleggen; wat er niet in staat, slaat de looplijst daar over."""
+        def gegevens(db):
+            producten = looproute.tel_producten(db)
+            return {
+                "plekken": {plek: {"vastgelegd": d["vastgelegd"],
+                                   **{soort: [p["id"] for p in d[soort]] for soort in ("route", "nieuw", "niet")}}
+                            for plek, d in looproute.indeling(db, producten).items()},
+                "producten": [{"id": p["id"], "naam": p["naam"], "categorie": p["categorie"] or "",
+                               "foto": _foto(p["afbeelding"], "klein"), "foto_groot": _foto(p["afbeelding"], "middel")}
+                              for p in producten],
+            }
+
+        if request.method == "GET":
+            return jsonify(gegevens(get_db()))
+        data = _data()
+        plek = data.get("plek")
+        if plek not in looproute.PLEKKEN:
+            return _fout("Kies de bar of het voorraadhok.")
+
+        def bewaar(db):
+            ids = data.get("producten") if isinstance(data.get("producten"), list) else []
+            aantal = looproute.bewaar(db, plek, [_getal(i) for i in ids])
+            if not aantal:
+                return {"fout": "fout", "melding": "Er staat nog niets in de route."}, 400
+            return {"status": "bewaard", "melding": opgeslagen_melding(plek, aantal), **gegevens(db)}, 200
+
+        return eenmalig(bewaar)
 
     # ------------------------------------------------------------ keuken
 

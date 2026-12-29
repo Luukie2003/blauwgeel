@@ -50,7 +50,7 @@ de sessie-cookie zelf (`Sessie.kt`) en stuurt bij een POST het csrf_token mee in
 - **Schermen**: `InlogActivity` (code), `StartActivity` (tegels, "Let op", "Meer"), `ProductenActivity`
   (zoeken/voorraad/boeken), `ProductActivity` (voorraad, boeken en alles van de productpagina van de site, met
   `WeekGrafiek`), `KoppelenActivity` (onbekende barcode), `TellenActivity` (looplijst zoals op de site, met rekenmachine,
-  en de controle), `FacturenActivity`/`FactuurActivity` (factuur inboeken), `PrikbordActivity`, `BestellijstActivity`,
+  en de controle), `LooprouteActivity` (de looproute van de bar en het hok vastleggen, door alles één keer te scannen), `FacturenActivity`/`FactuurActivity` (factuur inboeken), `PrikbordActivity`, `BestellijstActivity`,
   `KlaarzettenActivity` (een bestelling klaarzetten), `TellingenActivity`, `GeschiedenisActivity`, `BoodschappenActivity`, `PrognoseActivity`, `AgendaActivity`,
   `UitverkochtActivity` (producten op het prijzenscherm op uitverkocht zetten), `TimerActivity` (de timer op de tv's),
   `KantineTvActivity` (tv's: koppelen met de QR-code of de code, aan of uit, wat ze tonen, opnieuw laden, de wisselknop; specials; bardienst van vandaag en
@@ -61,6 +61,14 @@ de sessie-cookie zelf (`Sessie.kt`) en stuurt bij een POST het csrf_token mee in
   pagina van de site hoort) en `VergrendeldActivity` (de noodstop). Gedeeld gedrag (kopbalk, scanner, automatisch uitloggen, fouten, "Niet mogelijk in de
   app", de vraag "Taak afgerond?") zit in `BasisActivity`; lijsten en kaarten in `Lijst.kt`, productfoto's in
   `Fotos.kt`, het koppelen van een barcode in `Koppelvraag.kt`.
+- **Looproute** (vanaf 3.5.0): `/api/app/tellen` geeft per plek (`route`) de volgorde; `TellenActivity` volgt die en slaat
+  over wat er niet staat. Vastleggen gaat met `/api/app/looproute` (`looproute.py` op de site); een half afgemaakte route
+  blijft op het toestel staan tot je hem opslaat of weggooit.
+- **Foto's maken** (vanaf 3.5.0, `Camera.kt`): de camera-app van het toestel maakt de foto, via een `FileProvider`
+  (`res/xml/camera_map.xml`). Zet de toestemming `CAMERA` níét in het manifest: dan moet de app er zelf om vragen, en zonder
+  werkt het gewoon. De foto wordt op het toestel verkleind en rechtop gezet; een productfoto maak je daarna op maat
+  (`ZoomFoto.kt`). Foto's van het prikbord staan niet in `/static/` maar achter de inlog; `Fotos.kt` stuurt daarvoor de
+  sessie mee.
 - **Snel**: de hele productlijst met barcodes staat op het toestel (`Catalogus.kt`, ververst met een ETag); zoeken en
   een scan opzoeken wachten dus niet op de site. Tellen gebeurt helemaal op het toestel; de stand gaat elke paar
   producten naar de site (zelfde vorm als de looplijst van de site, dus verder gaan kan ook daar).

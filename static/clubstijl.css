@@ -716,3 +716,44 @@ details.fe-uitklap:not([open]) > summary { border-bottom: 0; }
     .fe-taak { grid-template-columns: 1fr 1fr; padding-bottom: 0.5rem; border-bottom: 1px solid var(--rand-licht); }
     .fe-taak > :first-child { grid-column: 1 / -1; }
 }
+
+/* ---------- De looproute (2.33.0, templates/looproute.html) ---------- */
+/* Per plek de producten op volgorde: een greep om te slepen, het nummer (typ een ander om te verplaatsen), de foto en de
+   naam. Wat daar niet staat, komt zonder greep en nummer in de lijst eronder. */
+.lr-raster { margin-bottom: 0; }
+.lr-lijst { list-style: none; margin: 0; padding: 0; }
+.lr-rij { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 1.1rem 0.4rem 0.6rem; border-top: 1px solid var(--rand-licht); background: var(--kaart); }
+.cs-paneel-kop + .lr-lijst > .lr-rij:first-child { border-top: 0; }
+.lr-rij.sleept { opacity: 0.45; }
+.lr-greep { flex: none; box-sizing: content-box; width: 14px; height: 21px; padding: 0.35rem 0.2rem; margin: 0 -0.2rem; cursor: grab; background: radial-gradient(circle, #b9b2a1 1.6px, transparent 2px) 0 0 / 7px 7px content-box; }
+.lr-greep:active { cursor: grabbing; }
+.lr-nummer { flex: none; width: 3.1rem; padding: 0.2rem 0.3rem; text-align: center; font: 700 1.15rem/1.2 var(--cs-koppen); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.lr-nummer::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.lr-foto { flex: none; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; }
+.lr-foto img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.lr-wat { flex: 1; min-width: 0; line-height: 1.2; }
+.lr-wat strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.lr-wat small { color: var(--tekst-zacht); font-size: 0.85rem; }
+.lr-wat small b { color: var(--oranje); font-weight: 600; }
+.lr-rij .cs-tekstknop { flex: none; padding: 0.35rem 0; }
+.lr-weg { color: var(--tekst-zacht); font-weight: 500; }
+ol.lr-lijst .lr-erbij, ul.lr-lijst .lr-weg, ul.lr-lijst .lr-greep, ul.lr-lijst .lr-nummer { display: none; }
+ul.lr-lijst .lr-rij { padding-left: 1.1rem; }
+.lr-niet { border-top: 1px solid var(--rand); background: #fbfaf6; border-radius: 0 0 var(--radius) var(--radius); }
+.lr-niet[hidden] { display: none; }
+.lr-niet h3 { padding: 0.85rem 1.1rem 0; }
+.lr-niet > p { margin: 0; padding: 0 1.1rem 0.7rem; font-size: 0.9rem; }
+.lr-niet .lr-rij { background: none; }
+.lr-net { animation: lr-net 1.6s ease-out; }
+@keyframes lr-net { from { background: var(--selectie-bg); } }
+.lr-plek { container-type: inline-size; }
+@container (max-width: 480px) {  /* smalle kolom: de knop op twee regels, dan past de naam er heel in */
+    .lr-rij { gap: 0.5rem; }
+    .lr-nummer { width: 2.7rem; }
+    .lr-rij .cs-tekstknop { width: 4.4rem; white-space: normal; text-align: right; line-height: 1.15; }
+}
+#looproute-form .cs-verzendbalk { margin-top: 1.4rem; border-radius: var(--radius); }
+@media (max-width: 720px) {
+    .lr-greep, .lr-foto:empty { display: none; }  /* op een telefoon verplaats je met het nummer */
+    .lr-rij { padding-left: 0.9rem; padding-right: 0.9rem; gap: 0.6rem; }
+}

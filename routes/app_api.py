@@ -14,6 +14,8 @@ Schrijfacties (boeken, een telling bevestigen, koppelen) mogen een verzoek_id me
 geeft het bewaarde antwoord terug zonder het opnieuw te doen (zie eenmalig): zo kan de app een actie veilig opnieuw
 sturen als de verbinding wegviel voordat het antwoord binnen was."""
 
+import base64
+import binascii
 import hashlib
 import json
 
@@ -23,7 +25,9 @@ import app_updates
 import barcodes
 import bestelvoorstel
 import kiosk_timers
+import looproute
 import manco
+import prikbord_fotos
 from bestellen import bestel_tekst, bestelling_gegevens, klaargezet_melding, maak_bestellingen
 from database import get_db
 from derving import DERVING_REDENEN, kies_reden
@@ -44,12 +48,13 @@ from helpers import (
     stuur_tag_notificaties,
     tv_melding,
 )
-from helpers.afbeeldingen import kleine_afbeelding
+from helpers.afbeeldingen import PRODUCT_AFBEELDINGEN_MAP, bewaar_foto, foto_uit_bytes, kleine_afbeelding
+from helpers.mededelingen import mededeling_foto_url, plaats_mededeling
 from keukenbeheer import KEUKEN_NIET_BESTELLEN
-from productkaart import KEUKEN_CATEGORIE, TELLEN_VOORWAARDE, artikelcode_in_gebruik
+from productkaart import KEUKEN_CATEGORIE, artikelcode_in_gebruik
 from routes.logboek import logboek_overslaan, schrijf_logboek, toestel
 from routes.tellen.looplijst import controle_regels, optellen
-from routes.tellen.looplijst_opslag import bewaar_stand, bewaarde_stand, stand_verlopen, wis_stand
+from routes.tellen.looplijst_opslag import bewaar_stand, bewaarde_stand, stand_verlopen, waar_gebleven, wis_stand
 from routes.tellen.nalopen import nalopen_nodig
 from routes.tellen.tellingen import _later_geteld, corrigeer_regel
 from routes.tellen.verwerken import verwerk_telling
@@ -57,7 +62,7 @@ from voorspelling import verwachte_verkoop_sinds_telling, verwachte_voorraad
 
 # De nieuwste versie van de app. Draait er een oudere, dan meldt de app dat er een nieuwe is; vanaf 3.4.1 haalt een tik
 # op die melding de APK die scripts/zet_live.py op de server zet binnen in de browser (zie app_updates.py).
-HANDTERMINAL_APP_VERSIE = "3.4.1"
+HANDTERMINAL_APP_VERSIE = "3.5.0"
 # De tablet-app ("Kantine Beheer", android-apps/tablet) bouwt sinds 3.0 op dezelfde schermen; zijn startscherm kijkt hier
 # of er een nieuwere is (App.versieSleutel in de app).
 TABLET_APP_VERSIE = "3.3"
@@ -79,6 +84,17 @@ def _getal(waarde, standaard=None):
         return int(str(waarde).strip())
     except (TypeError, ValueError):
         return standaard
+
+
+GEEN_FOTO = {"fout": "fout", "melding": "Deze foto is niet te lezen. Maak hem nog eens."}
+
+
+def _camerafoto(tekst, **grens):
+    """De foto die de app meestuurt (JPEG in base64) als nette JPEG (zie foto_uit_bytes), of None."""
+    try:
+        return foto_uit_bytes(base64.b64decode(str(tekst or ""), validate=True), **grens)
+    except (binascii.Error, ValueError):
+        return None
 
 
 def _barcodes_per_product(db, product_id=None):
@@ -190,14 +206,6 @@ def taak_vragen(db, endpoint):
         return []
 
 
-def _tel_producten(db):
-    # Dezelfde volgorde als de looplijst op de site: de opgeslagen stand gaat per positie.
-    return db.execute(
-        f"""SELECT id, naam, categorie, eenheid, voorraad, afbeelding, besteleenheid, besteleenheid_factor
-            FROM producten WHERE {TELLEN_VOORWAARDE} ORDER BY categorie, naam"""
-    ).fetchall()
-
-
 def _invoer(waarden):
     """De ingevulde aantallen van de looplijst: {product_id: aantal} als tekst, zoals de site ze ook bewaart."""
     if not isinstance(waarden, dict):
@@ -268,8 +276,8 @@ def register_routes(app):
                        "dagen_geleden": pda["telling_status"]["dagen_geleden"], "ok": pda["telling_status"]["ok"]}
         looplijst = None
         if toegang["voorraad"] and (stand := bewaarde_stand(db, gebruiker_id)):
-            looplijst = {"fase": stand["fase"], "nummer": stand["index"] + 1, "in_controle": stand["review"] is not None,
-                         "totaal": len(_tel_producten(db)), "bijgewerkt_op": stand["bijgewerkt_op"]}
+            looplijst = {**waar_gebleven(looproute.lijsten(looproute.indeling(db)), stand["fase"], stand["product_id"], stand["index"]),
+                         "in_controle": stand["review"] is not None, "bijgewerkt_op": stand["bijgewerkt_op"]}
         return jsonify({
             "naam": session.get("gebruiker_naam"),
             "groet": dagdeel_groet(),
@@ -431,11 +439,21 @@ def register_routes(app):
 
     @app.route("/api/app/tellen")
     def api_app_tellen():
-        """De producten van de looplijst, in volgorde, en de bewaarde stand (of null). Meteen, zonder het voorspelmodel:
-        wat er ongeveer hoort te staan haalt de app daarna apart op (api_app_tellen_verwachting), zodat je niet hoeft te
-        wachten tot het model is doorgerekend. Het tellen zelf gebeurt op de handterminal; die geeft de stand af en toe
-        door."""
+        """Alle producten die je telt, de looproute (per plek de id's op volgorde, zie looproute.py) en de bewaarde stand
+        (of null). Meteen, zonder het voorspelmodel: wat er ongeveer hoort te staan haalt de app daarna apart op
+        (api_app_tellen_verwachting), zodat je niet hoeft te wachten tot het model is doorgerekend. Het tellen zelf
+        gebeurt op de handterminal; die geeft de stand af en toe door.
+
+        Waar je was, staat er op twee manieren in: 'product_id' met 'plaats' (zijn plek in de route, voor als het product
+        er niet meer in staat), en 'index' in 'producten' voor de app van vóór 3.5.0, die alles op die volgorde langsgaat."""
         db = get_db()
+        producten = looproute.tel_producten(db)
+        ingedeeld = looproute.indeling(db, producten)
+        lijsten = looproute.lijsten(ingedeeld)
+        stand = bewaarde_stand(db, session.get("gebruiker_id"))
+        if stand is not None:
+            stand["plaats"] = looproute.plaats(lijsten[stand["fase"]], stand["product_id"], stand["index"])
+            stand["index"] = looproute.plaats(producten, stand["product_id"], stand["index"])
         return jsonify({
             "producten": [{"id": p["id"], "naam": p["naam"], "categorie": p["categorie"] or "", "eenheid": p["eenheid"],
                            "voorraad": p["voorraad"],
@@ -443,8 +461,10 @@ def register_routes(app):
                            "foto_groot": _foto(p["afbeelding"], "middel"),
                            "besteleenheid": besteleenheid_naam(p) if besteleenheid_factor(p) > 1 else None,
                            "per_besteleenheid": besteleenheid_factor(p)}
-                          for p in _tel_producten(db)],
-            "stand": bewaarde_stand(db, session.get("gebruiker_id")),
+                          for p in producten],
+            "route": {plek: [p["id"] for p in lijst] for plek, lijst in lijsten.items()},
+            "route_vastgelegd": {plek: d["vastgelegd"] for plek, d in ingedeeld.items()},
+            "stand": stand,
             # Begin je opnieuw, dan eerst de dagen sinds de vorige telling nalopen (api_app_tellen_dagen, 2.31.0).
             "nalopen": nalopen_nodig(db) is not None,
         })
@@ -460,7 +480,7 @@ def register_routes(app):
             print(f"[voorspelling] verwachte voorraad mislukt: {fout}")
             verwachting = {}
         uitkomst = {}
-        for p in _tel_producten(db):
+        for p in looproute.tel_producten(db):
             v = verwachte_voorraad(verwachting.get(p["id"]), p["voorraad"])
             if v is not None:
                 uitkomst[str(p["id"])] = v
@@ -474,16 +494,24 @@ def register_routes(app):
 
     @app.route("/api/app/tellen/stand", methods=["POST"])
     def api_app_tellen_stand():
-        """{fase: 'bar'|'hok', index, bar: {product_id: aantal}, hok: {...}, loop_id, nieuw}: de stand bewaren
-        (pauzeren, of gewoon tussendoor), zodat je later verder kunt, ook op een ander toestel of op de site. Is de
-        looplijst intussen ergens anders afgebroken of opgeslagen, dan een 409 (fout: afgebroken)."""
+        """{fase: 'bar'|'hok', product_id, plaats, bar: {product_id: aantal}, hok: {...}, loop_id, nieuw}: de stand
+        bewaren (pauzeren, of gewoon tussendoor), zodat je later verder kunt, ook op een ander toestel of op de site. Is
+        de looplijst intussen ergens anders afgebroken of opgeslagen, dan een 409 (fout: afgebroken). Een app van vóór
+        3.5.0 stuurt 'index' in plaats van product_id en plaats (zie api_app_tellen)."""
         db = get_db()
         data = _data()
         if (fout := _afgebroken(db, data)) is not None:
             return fout
         fase = "hok" if data.get("fase") == "hok" else "bar"
-        bewaar_stand(db, session.get("gebruiker_id"), fase, max(0, _getal(data.get("index"), 0)),
-                     _invoer(data.get("bar")), _invoer(data.get("hok")), loop_id=data.get("loop_id") or None)
+        if "product_id" in data:
+            product_id, plaats = _getal(data.get("product_id")), max(0, _getal(data.get("plaats"), 0))
+        else:
+            producten = looproute.tel_producten(db)
+            index = max(0, _getal(data.get("index"), 0))
+            product_id = producten[index]["id"] if index < len(producten) else None
+            plaats = looproute.plaats(looproute.lijsten(looproute.indeling(db, producten))[fase], product_id, index)
+        bewaar_stand(db, session.get("gebruiker_id"), fase, plaats, _invoer(data.get("bar")), _invoer(data.get("hok")),
+                     loop_id=data.get("loop_id") or None, product_id=product_id)
         return jsonify({"status": "bewaard"})
 
     @app.route("/api/app/tellen/controleren", methods=["POST"])
@@ -495,7 +523,7 @@ def register_routes(app):
         if (fout := _afgebroken(db, data)) is not None:
             return fout
         bar, hok = _invoer(data.get("bar")), _invoer(data.get("hok"))
-        review = optellen(_tel_producten(db), bar, hok)
+        review = optellen(looproute.tel_producten(db), bar, hok)
         if not review:
             return _fout("Er is nog niets ingevuld.")
         bewaar_stand(db, session.get("gebruiker_id"), "hok", 0, bar, hok, review, loop_id=data.get("loop_id") or None)
@@ -559,14 +587,14 @@ def register_routes(app):
         return {"mededelingen": [
             {"id": m["id"], "tekst": m["tekst"], "naam": m["naam"], "datum": m["datum"], "urgent": bool(m["urgent"]),
              "afgehandeld": bool(m["afgehandeld"]), "afgehandeld_door": m["afgehandeld_door"],
-             "reacties": reacties.get(m["id"], [])}
+             "foto": mededeling_foto_url(m), "reacties": reacties.get(m["id"], [])}
             for m in mededelingen
         ]}
 
     @app.route("/api/app/prikbord", methods=["GET", "POST"])
     def api_app_prikbord():
-        """GET: wat er openstaat (urgent eerst) en de laatste tien afgehandelde. POST {tekst, urgent, verzoek_id}: een
-        nieuwe mededeling, net als op de site (Bijzonderheden)."""
+        """GET: wat er openstaat (urgent eerst) en de laatste tien afgehandelde. POST {tekst, urgent, foto, verzoek_id}: een
+        nieuwe mededeling, net als op de site (Bijzonderheden); foto (JPEG in base64) mag ontbreken."""
         if request.method == "GET":
             return jsonify(_prikbord(get_db()))
         data = _data()
@@ -575,11 +603,10 @@ def register_routes(app):
             tekst = str(data.get("tekst") or "").strip()[:2000]
             if not tekst:
                 return {"fout": "fout", "melding": "Vul een tekst in."}, 400
-            naam = session.get("gebruiker_naam")
-            db.execute("INSERT INTO mededelingen (tekst, naam, datum, urgent) VALUES (?, ?, ?, ?)",
-                       (tekst, naam, now_str(), 1 if data.get("urgent") else 0))
-            db.commit()
-            stuur_tag_notificaties(db, tekst, naam, "nieuwe mededeling", url_for("bijzonderheden", _external=True))
+            foto = _camerafoto(data["foto"], grens=prikbord_fotos.GRENS) if data.get("foto") else None
+            if data.get("foto") and foto is None:
+                return GEEN_FOTO, 400
+            plaats_mededeling(db, tekst, session.get("gebruiker_naam"), data.get("urgent"), foto)
             return _prikbord(db), 200
 
         return eenmalig(plaats)
@@ -890,7 +917,7 @@ def register_routes(app):
         categorie, de leverancier, het artikelnummer, de inkoopprijs, de vaste bestelhoeveelheid, of hij op het
         prijzenscherm staat, of hij actief is, en de opmerking. GET geeft de stand en de keuzelijsten. Een andere
         inkoopprijs komt in de prijsgeschiedenis; rekent de site hem uit de artikelen (Barcodes), dan telt het veld niet,
-        net als op de site. De foto en de prijsopties blijven op de computer."""
+        net als op de site. De foto gaat apart (api_app_product_foto); de prijsopties blijven op de computer."""
         db = get_db()
         p = db.execute("SELECT * FROM producten WHERE id = ?", (product_id,)).fetchone()
         if p is None:
@@ -967,6 +994,25 @@ def register_routes(app):
         db.commit()
         return jsonify({"product": _product(db, product_id), **stand(db.execute("SELECT * FROM producten WHERE id = ?", (product_id,)).fetchone()),
                         "melding": "Opgeslagen." if wijzigingen else "Er was niets veranderd."})
+
+    @app.route("/api/app/producten/<int:product_id>/foto", methods=["POST"])
+    def api_app_product_foto(product_id):
+        """(Beheerders, 2.33.0) {foto, verzoek_id}: de foto van een product, gemaakt met de camera van de handterminal
+        (JPEG in base64). Hij komt in de plaats van de vorige, net als bij Bewerken op de site."""
+        data = _data()
+
+        def bewaar(db):
+            p = db.execute("SELECT naam FROM producten WHERE id = ?", (product_id,)).fetchone()
+            if p is None:
+                return {"fout": "niet_gevonden", "melding": "Dit product bestaat niet meer."}, 404
+            foto = _camerafoto(data.get("foto"))
+            if foto is None:
+                return GEEN_FOTO, 400
+            db.execute("UPDATE producten SET afbeelding = ? WHERE id = ?",
+                       (bewaar_foto(foto, PRODUCT_AFBEELDINGEN_MAP), product_id))
+            return {"melding": f"De foto van {p['naam']} is opgeslagen.", "product": _product(db, product_id)}, 200
+
+        return eenmalig(bewaar)
 
     @app.route("/api/app/bestellijst/gemeld/<int:product_id>/afhandelen", methods=["POST"])
     def api_app_bestellijst_melding_afhandelen(product_id):

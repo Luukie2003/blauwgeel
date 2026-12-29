@@ -1,0 +1,185 @@
+{% extends basis_template %}
+{# De looproute (2.33.0, zie looproute.py en routes/tellen/route.py): per plek de producten in de volgorde waarin je
+   erlangs loopt. Slepen aan de greep, of het nieuwe nummer intypen (dat werkt ook op een telefoon). Wat er niet staat,
+   gaat naar de lijst eronder. Eén knop bewaart beide plekken; alleen een plek waar iets aan veranderde wordt opgeslagen. #}
+{% from '_iconen.html' import icoon %}
+{% block titel %}Looproute{% endblock %}
+{% macro rij(p, plek, in_route, nieuw=False) %}
+<li class="lr-rij" data-naam="{{ p.naam|lower }}">
+    <input type="hidden" name="{{ plek }}" value="{{ p.id }}"{{ '' if in_route else ' disabled' }}>
+    <span class="lr-greep" title="Slepen" aria-hidden="true"></span>
+    <input type="number" class="lr-nummer" min="1" inputmode="numeric" value="{{ in_route or '' }}" aria-label="Plaats van {{ p.naam }} in de route">
+    <span class="lr-foto">{% if p.afbeelding %}<img src="{{ url_for('static', filename='product_afbeeldingen/' + (p.afbeelding|foto_klein)) }}" alt="" loading="lazy" draggable="false">{% endif %}</span>
+    <span class="lr-wat"><strong>{{ p.naam }}</strong><small>{{ p.categorie }}{% if nieuw %} &middot; <b>nieuw, nog geen plek</b>{% endif %}</small></span>
+    <button type="button" class="cs-tekstknop lr-weg" aria-label="{{ p.naam }} staat hier niet">Staat hier niet</button>
+    <button type="button" class="cs-tekstknop lr-erbij" aria-label="{{ p.naam }} aan de route toevoegen">Toevoegen</button>
+</li>
+{% endmacro %}
+{% block venster_titel %}
+<div class="cs-titel">
+    <div>
+        <a href="{{ url_for('tellen') }}" class="cs-terug">{{ icoon('terug') }}Voorraad tellen</a>
+        <h1>Looproute</h1>
+    </div>
+</div>
+{% endblock %}
+{% block inhoud %}
+<div class="cs-melding info">
+    {{ icoon('telefoon') }}
+    <div class="cs-melding-tekst">
+        <strong>De looplijst volgt deze volgorde, op de site en op de Zebra.</strong>
+        <p>Het snelst leg je hem vast met de Zebra: kies bij Tellen in het menu ‘Looproute vastleggen’ en scan alles één keer in de volgorde waarin je loopt. Hier schuif je er daarna mee: typ het nieuwe nummer van een product, of sleep het op de computer naar zijn plek.</p>
+    </div>
+</div>
+{% if nergens %}
+<div class="cs-melding let-op">
+    {{ icoon('let-op') }}
+    <div class="cs-melding-tekst">
+        <strong>{{ nergens|length }} product{{ '' if nergens|length == 1 else 'en' }} in geen van beide routes.</strong>
+        <p>{{ nergens|map(attribute='naam')|join(', ') }}. {{ 'Dat komt' if nergens|length == 1 else 'Die komen' }} achteraan bij het voorraadhok, zodat je {{ 'het' if nergens|length == 1 else 'ze' }} toch telt.</p>
+    </div>
+</div>
+{% endif %}
+
+<form method="post" id="looproute-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="cs-raster gelijk lr-raster">
+        {% for plek, d in indeling.items() %}
+        <section class="cs-paneel lr-plek" data-plek="{{ plek }}" data-zin="{{ in_een_zin[plek] }}">
+            {# Staat er een nieuw product bij, dan krijgt het met opslaan een plek, ook als je er verder niets aan doet. #}
+            <input type="hidden" name="gewijzigd_{{ plek }}" value="{{ '1' if d.nieuw else '' }}">
+            <div class="cs-paneel-kop">
+                <h2>{{ plekken[plek] }}</h2>
+                <span class="cs-aantal lr-aantal">{{ d.route|length + d.nieuw|length }}</span>
+                {% if d.vastgelegd %}<div class="cs-rechts"><button type="submit" form="wis-{{ plek }}" class="cs-tekstknop">Route wissen</button></div>{% endif %}
+            </div>
+            {% if not d.vastgelegd %}
+            <p class="cs-paneel-tekst cs-zacht">Nog geen route: je gaat hier alle producten langs, per categorie op naam.</p>
+            {% endif %}
+            <ol class="lr-lijst">
+                {% for p in d.route %}{{ rij(p, plek, loop.index) }}{% endfor %}
+                {% for p in d.nieuw %}{{ rij(p, plek, d.route|length + loop.index, True) }}{% endfor %}
+            </ol>
+            <div class="lr-niet"{{ '' if d.niet else ' hidden' }}>
+                <h3>Staat hier niet</h3>
+                <p class="cs-zacht">De looplijst slaat {{ in_een_zin[plek] }} voor deze producten over.</p>
+                <ul class="lr-lijst">{% for p in d.niet %}{{ rij(p, plek, 0) }}{% endfor %}</ul>
+            </div>
+        </section>
+        {% endfor %}
+    </div>
+    <div class="cs-verzendbalk">
+        <span class="lr-stand" role="status">Typ een nieuw nummer<span class="cs-verberg-smal">, of sleep een product</span>.</span>
+        <button type="submit" class="btn btn-geel">Route opslaan</button>
+    </div>
+</form>
+{% for plek, d in indeling.items() if d.vastgelegd %}
+<form method="post" id="wis-{{ plek }}" action="{{ url_for('looproute_wissen', plek=plek) }}"
+      data-vraag="De looproute van {{ in_een_zin[plek] }} wissen? Je gaat daar dan weer alle producten langs, per categorie op naam."
+      onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag, {ja: 'Ja, wissen', nee: 'Nee'});">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+{% endfor %}
+
+<script>
+(function () {
+    var form = document.getElementById('looproute-form');
+    var stand = form.querySelector('.lr-stand');
+    var bewaard = true;
+
+    function route(plek) { return plek.querySelector('ol.lr-lijst'); }
+    function niet(plek) { return plek.querySelector('ul.lr-lijst'); }
+
+    /* De nummers, het aantal en de lijst eronder kloppend maken na een wijziging. */
+    function werkBij(plek, gewijzigd) {
+        var rijen = route(plek).children;
+        for (var i = 0; i < rijen.length; i++) rijen[i].querySelector('.lr-nummer').value = i + 1;
+        plek.querySelector('.lr-aantal').textContent = rijen.length;
+        plek.querySelector('.lr-niet').hidden = !niet(plek).children.length;
+        if (!gewijzigd) return;
+        plek.querySelector('[name^="gewijzigd_"]').value = '1';
+        bewaard = false;
+        var open = [].filter.call(form.querySelectorAll('.lr-plek'), function (p) { return p.querySelector('[name^="gewijzigd_"]').value === '1'; });
+        stand.textContent = 'Nog niet opgeslagen: ' + open.map(function (p) { return p.dataset.zin; }).join(' en ') + '.';
+    }
+
+    function laatZien(rij) {
+        rij.classList.remove('lr-net');
+        void rij.offsetWidth;  /* het oplichten opnieuw laten beginnen */
+        rij.classList.add('lr-net');
+        rij.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    }
+
+    /* Een nieuw nummer intypen: het product gaat daarheen, de rest schuift op. */
+    form.addEventListener('change', function (e) {
+        if (!e.target.classList.contains('lr-nummer')) return;
+        var rij = e.target.closest('.lr-rij'), plek = rij.closest('.lr-plek'), lijst = route(plek);
+        var naar = parseInt(e.target.value, 10);
+        if (isNaN(naar)) return werkBij(plek, false);
+        naar = Math.min(Math.max(naar, 1), lijst.children.length);
+        lijst.removeChild(rij);
+        lijst.insertBefore(rij, lijst.children[naar - 1] || null);
+        werkBij(plek, true);
+        laatZien(rij);
+    });
+    form.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target.classList.contains('lr-nummer')) { e.preventDefault(); e.target.blur(); }
+    });
+    form.addEventListener('focusin', function (e) { if (e.target.classList.contains('lr-nummer')) e.target.select(); });
+
+    /* Eruit (staat hier niet) en er weer bij. */
+    form.addEventListener('click', function (e) {
+        var knop = e.target.closest('.lr-weg, .lr-erbij');
+        if (!knop) return;
+        var rij = knop.closest('.lr-rij'), plek = rij.closest('.lr-plek'), eruit = knop.classList.contains('lr-weg');
+        if (eruit && route(plek).children.length === 1) return;  /* een lege route kan niet: daar is 'Route wissen' voor */
+        rij.querySelector('input[type="hidden"]').disabled = eruit;
+        if (eruit) {
+            var na = [].find.call(niet(plek).children, function (r) { return r.dataset.naam > rij.dataset.naam; });
+            niet(plek).insertBefore(rij, na || null);
+        } else {
+            route(plek).appendChild(rij);
+        }
+        werkBij(plek, true);
+        if (!eruit) laatZien(rij);
+    });
+
+    /* Slepen aan de greep, binnen dezelfde plek. */
+    var gesleept = null;
+    form.addEventListener('pointerdown', function (e) {
+        var greep = e.target.closest('.lr-greep');
+        if (greep) greep.closest('.lr-rij').setAttribute('draggable', 'true');
+    });
+    form.addEventListener('dragstart', function (e) {
+        gesleept = e.target.closest && e.target.closest('.lr-rij[draggable]');
+        if (!gesleept) return;
+        gesleept.classList.add('sleept');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', gesleept.dataset.naam);
+    });
+    form.addEventListener('dragover', function (e) {
+        var lijst = gesleept && gesleept.parentElement;
+        if (!lijst || !lijst.contains(e.target)) return;
+        e.preventDefault();
+        var doel = e.target.closest('.lr-rij');
+        if (!doel || doel === gesleept) return;
+        var vak = doel.getBoundingClientRect();
+        lijst.insertBefore(gesleept, e.clientY > vak.top + vak.height / 2 ? doel.nextSibling : doel);
+    });
+    form.addEventListener('dragend', function () {
+        if (!gesleept) return;
+        gesleept.classList.remove('sleept');
+        gesleept.removeAttribute('draggable');
+        werkBij(gesleept.closest('.lr-plek'), true);
+        gesleept = null;
+    });
+    form.addEventListener('pointerup', function (e) {
+        var rij = e.target.closest('.lr-rij[draggable]');
+        if (rij && !gesleept) rij.removeAttribute('draggable');
+    });
+
+    form.addEventListener('submit', function () { bewaard = true; });
+    window.addEventListener('beforeunload', function (e) { if (!bewaard) e.preventDefault(); });
+})();
+</script>
+{% endblock %}

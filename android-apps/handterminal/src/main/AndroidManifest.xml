@@ -11,7 +11,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Geen REQUEST_INSTALL_PACKAGES: daarmee blokkeerde Google Play Protect app 3.4.0 als schadelijk. Bijwerken gaat
-         via de browser (Bijwerken.kt). -->
+         via de browser (Bijwerken.kt).
+         Ook geen CAMERA: een foto maakt de camera-app van het toestel (Camera.kt). Staat hij hier wel, dan eist Android
+         de toestemming ook daarvoor. -->
 
     <uses-feature
         android:name="android.hardware.touchscreen"
@@ -73,6 +75,13 @@
 
         <activity
             android:name=".TellenActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Thema.Handterminal.Licht" />
+
+        <!-- De volgorde van de looplijst, één keer gescand in je eigen ronde. -->
+        <activity
+            android:name=".LooprouteActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/Thema.Handterminal.Licht" />
@@ -264,5 +273,16 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Hier zet de camera-app van het toestel een foto neer (Camera.kt). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.camera"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/camera_map" />
+        </provider>
     </application>
 </manifest>
