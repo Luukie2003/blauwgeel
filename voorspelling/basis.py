@@ -255,7 +255,8 @@ def lees_kalender(db, van, tot):
         }))
         kalender[dag] = {
             "wedstrijden": wedstrijden.get(iso, 0),
-            "training": dag.weekday() == TRAININGSDAG,
+            # In de winterstop wordt er niet getraind, ook niet als de kantine die woensdag open is voor een evenement.
+            "training": dag.weekday() == TRAININGSDAG and bool(uitzonderingen.get(iso, True)),
             "weer": weer.get(iso),
             "open": gewoon_open or bool(soorten),
             "evenementen": sum(1 for soort in soorten if soort != "rustig"),

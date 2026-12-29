@@ -1,7 +1,8 @@
 {# Vóór het tellen (2.31.0): op welke dagen is er sinds de vorige telling verkocht? Op de stap vóór de looplijst
    (tellen_dagen.html) en bovenaan Voorraad tellen. n: zie voorspelling.dagen_sinds_laatste_telling; verder: 'lopen' of
-   'tellen' (waar je na 'Klopt' heen gaat); groepen: de bekende groepen voor 'Voor wie'. #}
-{% macro nalopen_formulier(n, verder, groepen) %}
+   'tellen' (waar je na 'Klopt' heen gaat). #}
+{% from '_voor_wie.html' import voor_wie %}
+{% macro nalopen_formulier(n, verder) %}
 <form method="post" action="{{ url_for('tellen_dagen') }}" class="nalopen">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="verder" value="{{ verder }}">
@@ -33,16 +34,14 @@
             <label class="nalopen-naam">Wat was er?
                 <input type="text" name="nieuw_naam" maxlength="80" placeholder="Bijv. Feest UC">
             </label>
-            <label>Voor wie
-                <input type="text" name="nieuw_groep" list="nalopen-groepen" autocomplete="off" placeholder="Bijv. UC" style="width:7rem">
-            </label>
+            <div class="nalopen-wie"><label for="nalopen-groep">Voor wie was het?</label>
+                {{ voor_wie(veld='nieuw_groep', id='nalopen-groep', bij='nieuw_naam') }}</div>
             <label>Hoe druk
                 <select name="nieuw_soort">
                     <option value="druk">druk (feest, toernooi)</option>
                     <option value="rustig">rustig (lunch, vergadering)</option>
                 </select>
             </label>
-            <datalist id="nalopen-groepen">{% for g in groepen %}<option value="{{ g }}">{% endfor %}</datalist>
         </div>
     </details>
     <button type="submit" class="btn btn-geel">Klopt, verder met tellen</button>
@@ -55,7 +54,7 @@
     .nalopen-dag input[type=checkbox] { width: 1.3rem; height: 1.3rem; flex: none; margin: 0.1rem 0 0; }
     .nalopen-erbij > summary { cursor: pointer; color: var(--blauw, #1d4f91); }
     .nalopen-velden { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; margin-top: 0.5rem; align-items: flex-end; }
-    .nalopen-velden label { display: grid; gap: 0.2rem; font-weight: 400; }
+    .nalopen-velden label, .nalopen-wie { display: grid; gap: 0.2rem; font-weight: 400; }
     .nalopen-naam { flex: 1 1 12rem; }
     .nalopen .btn { justify-self: start; }
 </style>

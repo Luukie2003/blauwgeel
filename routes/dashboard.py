@@ -347,7 +347,8 @@ def register_routes(app):
             flash(fout, "error")
         else:
             flash("Thuiswedstrijd toegevoegd. De prognose en de agenda rekenen er meteen mee.", "success")
-        return redirect(terug_url(url_for("wedstrijden_overzicht") + "#toevoegen"))
+        return redirect(terug_url(url_for("wedstrijden_overzicht") + "#toevoegen",
+                                  dag=None if fout else date.fromisoformat(request.form["datum"].strip())))
 
     @app.route("/wedstrijden/<int:wedstrijd_id>/verwijderen", methods=["POST"])
     def wedstrijd_verwijderen(wedstrijd_id):

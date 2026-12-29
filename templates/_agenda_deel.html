@@ -1,0 +1,5 @@
+{# Een maand die je erbij bladert (/agenda?deel=maand&maand=2027-01): de kalender, en de dagen voor het paneel ernaast. #}
+{% from '_agenda_delen.html' import dag_paneel with context %}
+{% set keuzes = voor_wie_keuzes() if sectie_toegang.voorraad else none %}
+<div id="ag-kalender">{% include '_agenda_maand.html' %}</div>
+<div id="ag-dagen">{% for week in blad.weken %}{% for d in week.dagen %}{{ dag_paneel(d, keuzes) }}{% endfor %}{% endfor %}</div>

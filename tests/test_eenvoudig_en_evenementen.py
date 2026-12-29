@@ -123,7 +123,7 @@ def test_een_rustige_activiteit_toevoegen_op_de_agenda(ingelogde_client, db):
 
 
 def test_de_groep_volgt_uit_de_naam_als_hij_al_bekend_is(db):
-    from routes.prognose import groep_voor
+    from evenementen import groep_voor
 
     assert groep_voor(db, "UC Lunch", "") is None  # nog niet bekend
     db.execute("INSERT INTO evenementen (datum, naam, soort, groep, aangemaakt_op) VALUES ('2026-10-01', 'UC Lunch', 'rustig', 'UC', 'x')")
@@ -172,8 +172,8 @@ def test_een_evenement_met_groep_toevoegen(ingelogde_client, db):
     ingelogde_client.post("/prognose/evenement", data={"csrf_token": _csrf(ingelogde_client), "datum": "2026-11-08",
                                                         "naam": "UC Activiteit", "soort": "druk", "groep": ""})
     assert [r[0] for r in db.execute("SELECT groep FROM evenementen ORDER BY id")] == ["UC", "UC"]
-    tekst = ingelogde_client.get("/agenda").data.decode()  # 1-11 en 8-11 liggen al achter ons: bij de eerdere evenementen
-    assert '<option value="UC">' in tekst and "&middot; UC" in tekst
+    tekst = ingelogde_client.get("/agenda").data.decode()  # 1-11 en 8-11 liggen al achter ons: bij alle evenementen
+    assert '<option value="UC">' in tekst and '<td data-wie-cel="1">UC</td>' in tekst
 
 
 def test_evenementen_in_de_komende_7_dagen_staan_op_het_overzicht(ingelogde_client, db):

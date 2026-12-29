@@ -6,8 +6,19 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.33.0"
+HUIDIGE_VERSIE = "2.34.0"
 WIJZIGINGEN = [
+    {
+        "versie": "2.34.0",
+        "datum": "29 december 2026",
+        "punten": [
+            "De Agenda is een echte kalender geworden, een maand per keer: feesten in geel, thuiswedstrijden in donkerblauw en de winterstop als een balk door de weken. Klik op een dag en alles van die dag staat ernaast, ook wat er toen ongeveer verkocht is. Bovenaan hangt het eerstvolgende feest, met hoeveel nachtjes slapen het nog is.",
+            "Voor wie was het feest? Dat kies je nu uit een lijst met de namen die je eerder gebruikte, overal waar je een evenement invult. Een nieuwe naam typ je één keer. Voor feesten die al geweest zijn, vraagt de Agenda het onder 'Nog even invullen'.",
+            "Per naam zie je hoe vaak ze er waren en wat er dan gemiddeld verkocht is. Een typefout verbeter je bij alle evenementen tegelijk, en twee schrijfwijzen voeg je samen.",
+            "Bij een evenement vul je ook in wat voor iets het is, van hoe laat tot hoe laat, voor hoeveel mensen en wat je moet weten. Wijzigen kan op de Agenda zelf, en met 'Nog een keer' zet je hetzelfde op een andere dag. Alle evenementen staan onder elkaar, met de verkoop en hoeveel dat per persoon was.",
+            "Een feest op een woensdag in de winterstop telt niet meer als trainingsavond, niet op de Agenda en niet in de prognose.",
+        ],
+    },
     {
         "versie": "2.33.0",
         "datum": "29 december 2026",
@@ -1761,9 +1772,9 @@ MODULES_UITLEG = (
     "derde de versies met een kleine verbetering of fix."
 )
 MODULES = [
-    {"naam": "Voorraad & tellen", "versie": "1.22.0", "sinds": "0.1.0", "laatst": "2.33.0",
+    {"naam": "Voorraad & tellen", "versie": "1.22.1", "sinds": "0.1.0", "laatst": "2.34.0",
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst, in je eigen looproute, en eerst de dagen sinds de vorige telling nalopen), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
-    {"naam": "Bestellen & prognose", "versie": "1.30.0", "sinds": "0.4.0", "laatst": "2.31.0",
+    {"naam": "Bestellen & prognose", "versie": "1.30.1", "sinds": "0.4.0", "laatst": "2.34.0",
      "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
     {"naam": "Producten & prijzen", "versie": "1.20.0", "sinds": "0.1.0", "laatst": "2.33.0",
      "inhoud": "Assortiment, productfoto's (ook gemaakt met de Zebra), categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie), en de minimums naast de verkoop"},
@@ -1789,12 +1800,12 @@ MODULES = [
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
     {"naam": "Back-ups & beheer", "versie": "1.11.0", "sinds": "0.2.0", "laatst": "2.29.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.17.0", "sinds": "0.2.0", "laatst": "2.33.0",
-     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (ook de plek voor open en dicht, evenementen en de verkoopdagen), prikbord (ook met foto's), zoekbalk en de tips-pagina"},
+    {"naam": "Overzicht & prikbord", "versie": "1.18.0", "sinds": "0.2.0", "laatst": "2.34.0",
+     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (een kalender per maand met alle evenementen en voor wie ze zijn, en de plek voor open en dicht en de verkoopdagen), prikbord (ook met foto's), zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
-    {"naam": "Feesten", "versie": "0.1.1", "sinds": "2.30.0", "laatst": "2.30.1",
-     "inhoud": "Een feest klaarzetten met dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging"},
+    {"naam": "Feesten", "versie": "0.2.0", "sinds": "2.30.0", "laatst": "2.34.0",
+     "inhoud": "Een feest klaarzetten met voor wie en voor hoeveel mensen, dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging"},
     {"naam": "Wedstrijdagenda", "versie": "0.1.0", "sinds": "2.32.0", "laatst": "2.32.0",
      "inhoud": "Aanvinken bij welke thuiswedstrijden je bent en ze met je eigen link in je telefoonagenda zetten: per dag één afspraak die meeschuift als een wedstrijd verschuift, afgelast of verzet wordt"},
     {"naam": "Techniek & beveiliging", "versie": "1.10.5", "sinds": "1.1.0", "laatst": "2.31.0",

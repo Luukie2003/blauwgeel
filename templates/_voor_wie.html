@@ -1,0 +1,27 @@
+{# De keuzelijst "Voor wie" bij een evenement (2.34.0): de namen die je eerder gebruikte, de vaakst gebruikte bovenaan, en
+   "Nieuwe naam" voor een naam die er nog niet bij staat (dan komt er een tekstveld onder, zie gedeeld.js). Overal dezelfde
+   lijst, zodat een groep altijd hetzelfde heet. De route leest hem met evenementen.gekozen_groep(request.form, veld).
+   gekozen: de naam die er nu staat; nieuw: wat er bij "Nieuwe naam" was getypt; bij: de naam van het veld met de naam van het
+   evenement (typ je daar "Feest UC", dan staat UC alvast gekozen); keuzes: evenementen.voor_wie_keuzes, voor een pagina met
+   meer lijsten. #}
+{% macro voor_wie(gekozen='', veld='groep', id='groep', bij='naam', nieuw='', leeg='Nog niet ingevuld', label=none, keuzes=none) %}
+{% set k = keuzes or voor_wie_keuzes() %}
+{% set namen = [k.iedereen] + k.eerder|map(attribute='naam')|list + k.teams %}
+<span class="voor-wie" data-voor-wie="{{ bij }}"{% if gekozen %} data-zelf="1"{% endif %}>
+    <select id="{{ id }}" name="{{ veld }}"{% if label %} aria-label="{{ label }}"{% endif %}>
+        <option value="">{{ leeg }}</option>
+        <option value="__nieuw__"{{ ' selected' if gekozen == '__nieuw__' }}>Nieuwe naam typen&hellip;</option>
+        {% if gekozen and gekozen != '__nieuw__' and gekozen not in namen %}<option value="{{ gekozen }}" selected>{{ gekozen }}</option>{% endif %}
+        <option value="{{ k.iedereen }}"{{ ' selected' if gekozen == k.iedereen }}>{{ k.iedereen }}</option>
+        <optgroup label="Eerder gebruikt" data-eerder{{ ' hidden' if not k.eerder }}>
+            {% for e in k.eerder %}<option value="{{ e.naam }}"{{ ' selected' if gekozen == e.naam }}>{{ e.naam }}</option>{% endfor %}
+        </optgroup>
+        {% if k.teams %}
+        <optgroup label="Teams">
+            {% for t in k.teams %}<option value="{{ t }}"{{ ' selected' if gekozen == t }}>{{ t }}</option>{% endfor %}
+        </optgroup>
+        {% endif %}
+    </select>
+    <input type="text" name="{{ veld }}_nieuw" maxlength="40" autocomplete="off" value="{{ nieuw }}" placeholder="Bijvoorbeeld: UC" aria-label="De nieuwe naam"{{ ' hidden' if gekozen != '__nieuw__' }}>
+</span>
+{% endmacro %}

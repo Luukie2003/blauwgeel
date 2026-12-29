@@ -303,12 +303,15 @@ def maak(db, naam, datum, begin_tijd, eind_tijd, door, gebruiker_id, *, groep=No
     begin, einde = begin_en_einde(datum, begin_tijd, eind_tijd)
     vanaf, tot = tv_venster(datum, begin, einde)
     if feest_id:
-        db.execute("UPDATE evenementen SET naam = ?, datum = ?, begin_tijd = ?, eind_tijd = ?, voorbeeld_id = ? WHERE id = ?",
-                   (naam, datum.isoformat(), begin_tijd, eind_tijd, voorbeeld["id"] if voorbeeld else None, feest_id))
+        db.execute(
+            """UPDATE evenementen SET naam = ?, datum = ?, begin_tijd = ?, eind_tijd = ?, voorbeeld_id = ?,
+                      groep = COALESCE(?, groep), klaargezet = 1 WHERE id = ?""",
+            (naam, datum.isoformat(), begin_tijd, eind_tijd, voorbeeld["id"] if voorbeeld else None, groep, feest_id),
+        )
     else:
         feest_id = db.execute(
-            """INSERT INTO evenementen (datum, naam, soort, groep, begin_tijd, eind_tijd, voorbeeld_id, aangemaakt_door, aangemaakt_op)
-               VALUES (?, ?, 'druk', ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO evenementen (datum, naam, soort, groep, begin_tijd, eind_tijd, voorbeeld_id, klaargezet, aangemaakt_door, aangemaakt_op)
+               VALUES (?, ?, 'druk', ?, ?, ?, ?, 1, ?, ?)""",
             (datum.isoformat(), naam, groep, begin_tijd, eind_tijd, voorbeeld["id"] if voorbeeld else None, door, now_str()),
         ).lastrowid
     klaar = []
@@ -507,10 +510,21 @@ def onderdelen(db, feest, nu=None):
     ]
 
 
-def is_klaargezet(db, feest):
-    """Of iemand al met dit feest bezig is bij Start > Feesten. Een los evenement voor de prognose is dat niet."""
-    if any(feest[veld] for veld in ("map_id", "voorbeeld_id", "begin_tijd", "besteld_op", "niet_nodig", "notitie")):
+def met_iets_klaar(db):
+    """De id's van de evenementen met een actie of een taak, in één keer (zie is_klaargezet)."""
+    return {r[0] for r in db.execute(
+        """SELECT evenement_id FROM kiosk_acties WHERE evenement_id IS NOT NULL
+           UNION SELECT evenement_id FROM taken WHERE evenement_id IS NOT NULL"""
+    ).fetchall()}
+
+
+def is_klaargezet(db, feest, bezig=None):
+    """Of iemand al met dit feest bezig is bij Start > Feesten. Een evenement dat alleen op de agenda staat, is dat niet, ook
+    niet met tijden erbij. bezig: de uitkomst van met_iets_klaar, voor een hele lijst."""
+    if any(feest[veld] for veld in ("klaargezet", "map_id", "voorbeeld_id", "besteld_op", "niet_nodig", "notitie")):
         return True
+    if bezig is not None:
+        return feest["id"] in bezig
     return bool(db.execute(
         "SELECT EXISTS(SELECT 1 FROM kiosk_acties WHERE evenement_id = ?) OR EXISTS(SELECT 1 FROM taken WHERE evenement_id = ?)",
         (feest["id"], feest["id"]),
@@ -597,17 +611,25 @@ def uiterste_bestelmoment(db, datum, nu):
     return min((m for m in momenten if m), default=None)
 
 
-def _telling_na(db, feest):
-    """De eerste telling na het feest, of None. Een telling na middernacht dekt het feest, ook als het dan nog even doorgaat."""
-    middernacht = datetime.combine(datum_van(feest) + timedelta(days=1), time())
+def _middernacht(feest):
+    return datetime.combine(datum_van(feest) + timedelta(days=1), time())
+
+
+def _gedekt_vanaf(feest):
+    """Vanaf wanneer een telling het feest dekt: na middernacht, ook als het dan nog even doorgaat, of als het eerder klaar is."""
     einde = tijden(feest)[1]
-    grens = min(einde, middernacht) if einde else middernacht
-    return db.execute("SELECT * FROM tellingen WHERE datum >= ? ORDER BY datum, id LIMIT 1", (grens.strftime(kiosk_momenten.FORMAAT),)).fetchone()
+    return min(einde, _middernacht(feest)) if einde else _middernacht(feest)
+
+
+def _telling_na(db, feest):
+    """De eerste telling na het feest, of None."""
+    grens = _gedekt_vanaf(feest).strftime(kiosk_momenten.FORMAAT)
+    return db.execute("SELECT * FROM tellingen WHERE datum >= ? ORDER BY datum, id LIMIT 1", (grens,)).fetchone()
 
 
 def _gedekt(db, feest, data):
     """De telling die laat zien wat er op het feest verkocht is, of None: er moet ervoor en erna geteld zijn."""
-    if data is None or data["eerste"] >= datetime.combine(datum_van(feest) + timedelta(days=1), time()):
+    if data is None or data["eerste"] >= _middernacht(feest):
         return None
     return _telling_na(db, feest)
 
@@ -615,7 +637,10 @@ def _gedekt(db, feest, data):
 def omzetten(db, lijst, nu=None):
     """{id: omzet van die dag} van de feesten waar al na geteld is, voor het overzicht."""
     data = verdeling(db, nu) if lijst else None
-    return {f["id"]: data["omzet"].get(datum_van(f), 0.0) for f in lijst if _gedekt(db, f, data)} if data else {}
+    return {
+        f["id"]: data["omzet"].get(datum_van(f), 0.0)
+        for f in lijst if data["eerste"] < _middernacht(f) and data["laatste"] >= _gedekt_vanaf(f)
+    } if data else {}
 
 
 def _regels_van(db, telling):

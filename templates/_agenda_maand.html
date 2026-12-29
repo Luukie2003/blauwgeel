@@ -1,0 +1,37 @@
+{# De kalender van een maand (activiteiten.bouw_maand), met erboven de maanden van het seizoen. Elk vakje is een link naar zijn
+   dag; static/agenda.js opent die in het paneel ernaast en haalt een andere maand op zonder de pagina te herladen. #}
+{% from '_iconen.html' import icoon %}
+{% from '_agenda_delen.html' import label, dag_url, maand_url with context %}
+<div class="ag-blad" data-blad="{{ blad.iso }}" data-gekozen="{{ gekozen_dag }}">
+    <div class="ag-bladkop">
+        <a href="{{ maand_url(blad.vorige.iso) }}" class="ag-blader" data-maand="{{ blad.vorige.iso }}" data-focus="vorige" aria-label="Naar {{ blad.vorige.naam }}">{{ icoon('terug') }}</a>
+        <h2 aria-live="polite">{{ blad.naam }}</h2>
+        <a href="{{ maand_url(blad.volgende.iso) }}" class="ag-blader" data-maand="{{ blad.volgende.iso }}" data-focus="volgende" aria-label="Naar {{ blad.volgende.naam }}">{{ icoon('pijl') }}</a>
+        {% if not blad.nu %}<a href="{{ dag_url(vandaag) }}" class="btn btn-rand btn-klein" data-maand="{{ vandaag[:7] }}">Vandaag</a>{% endif %}
+    </div>
+    <ol class="ag-seizoen" aria-label="Seizoen {{ seizoen.seizoen }}">
+        {% for m in seizoen.maanden %}
+        <li><a href="{{ maand_url(m.iso) }}" data-maand="{{ m.iso }}" data-focus="{{ m.iso }}" class="{{ 'gekozen' if m.gekozen }}{{ ' nu' if m.nu }}"{% if m.gekozen %} aria-current="true"{% endif %}
+               aria-label="{{ m.naam }}{% if m.aantal %}, {{ m.aantal }} {{ 'evenement' if m.aantal == 1 else 'evenementen' }}{% endif %}">{{ m.kort }}<span class="ag-vlaggen">{% for i in range([m.aantal, 5]|min) %}<i></i>{% endfor %}</span></a></li>
+        {% endfor %}
+    </ol>
+    <div class="ag-weekdagen" aria-hidden="true"><span></span>{% for n in ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] %}<span>{{ n }}</span>{% endfor %}</div>
+    {% for week in blad.weken %}
+    <div class="ag-week{{ ' met-band' if week.banden }}">
+        <span class="ag-weeknr" aria-hidden="true" title="Week {{ week.week }}">{{ week.week }}</span>
+        {% for d in week.dagen %}
+        {% set feest = d.evenementen|selectattr('soort', 'equalto', 'druk')|list %}
+        <a class="ag-cel{{ ' open' if d.open else ' dicht' }}{{ ' feest' if feest }}{{ ' andere' if d.andere_maand }}{{ ' geweest' if d.geweest }}{{ ' vandaag' if d.vandaag }}{{ ' gekozen' if d.datum == gekozen_dag }}" style="--kolom: {{ loop.index }}"
+           href="{{ dag_url(d.datum) }}" data-dag="{{ d.datum }}" aria-label="{{ d.voorlezen }}" title="{{ d.voorlezen }}"{% if d.datum == gekozen_dag %} aria-current="true"{% endif %}>
+            <span class="ag-nr">{{ d.dag.day }}</span>
+            {% if d.open and sectie_toegang.voorraad %}<span class="ag-bedrag" data-omzet-dag="{{ d.datum }}"></span>{% endif %}
+            {% for l in d.labels[:3] %}{{ label(l) }}{% endfor %}
+            {% if d.labels|length > 3 %}<span class="ag-meer">en nog {{ d.labels|length - 3 }}</span>{% endif %}
+            {% if feest %}{{ icoon(feest[0].type) }}{% endif %}
+        </a>
+        {% endfor %}
+        {% for b in week.banden %}<span class="ag-band{{ ' begint' if b.begint }}{{ ' eindigt' if b.eindigt }}" style="--van: {{ b.van }}; --tot: {{ b.tot }}" aria-hidden="true">{{ b.tekst }}</span>{% endfor %}
+    </div>
+    {% endfor %}
+    <p class="ag-uitleg" aria-hidden="true"><span class="ag-label ag-druk">feest of toernooi</span><span class="ag-label ag-rustig">rustig</span><span class="ag-label ag-thuis">{{ icoon('bal') }}thuis</span><span class="ag-uitleg-dicht">kantine dicht</span></p>
+</div>

@@ -12,6 +12,7 @@ import feesten
 import seizoen_in_cijfers
 import sluitperiode
 from database import get_db
+from evenementen import uit_formulier
 from helpers import bereken_komende_thuiswedstrijden, now_str
 from helpers.tijd import vandaag_amsterdam
 from helpers.web import terug_url
@@ -79,27 +80,6 @@ def verkoop_context(db):
         "uitzonderingen": lijst,
         "onbeslist": wedstrijden_op_gesloten_dagen(db),
     }
-
-
-def bekende_groepen(db):
-    """De groepen die al eens bij een evenement zijn ingevuld (bijv. 'UC'), op naam."""
-    return [r[0] for r in db.execute(
-        "SELECT DISTINCT groep FROM evenementen WHERE groep IS NOT NULL AND groep != '' ORDER BY groep COLLATE NOCASE"
-    ).fetchall()]
-
-
-def groep_voor(db, naam, ingevuld):
-    """De groep van een nieuw evenement: wat is ingevuld, of anders een bekende groep waarmee de naam begint
-    ('UC Activiteit' -> 'UC'). Een bekende groep krijgt altijd dezelfde schrijfwijze als eerder."""
-    bekend = bekende_groepen(db)
-    groep = " ".join((ingevuld or "").split())[:40]
-    if groep:
-        return next((g for g in bekend if g.lower() == groep.lower()), groep)
-    woorden = naam.lower().split()
-    for g in sorted(bekend, key=len, reverse=True):  # de langste eerst: 'UC JO17' wint van 'UC'
-        if woorden[: len(g.split())] == g.lower().split():
-            return g
-    return None
 
 
 def alle_evenementen(db):
@@ -259,7 +239,7 @@ def register_routes(app):
             wanneer = (f"{_WEEKDAG[datum.weekday()].capitalize()} {datum.day}-{datum.month}-{datum.year} t/m "
                        f"{_WEEKDAG[tot.weekday()]} {tot.day}-{tot.month}-{tot.year} ({dagen} dagen) staan")
         flash(f"{wanneer} als {'open' if open_ else 'gesloten'}.", "success")
-        return redirect(terug_url(url_for("agenda") + "#verkoopdagen"))
+        return redirect(terug_url(url_for("agenda") + "#verkoopdagen", dag=datum))
 
     @app.route("/prognose/uitzondering/periode/verwijderen", methods=["POST"])
     def prognose_uitzondering_periode_verwijderen():
@@ -290,23 +270,16 @@ def register_routes(app):
     @app.route("/prognose/evenement", methods=["POST"])
     def prognose_evenement_toevoegen():
         """Een toernooi, feest of verhuur ('druk'), of een lunch, vergadering of teamactiviteit ('rustig'): de prognose
-        rekent die dag als verkoopdag met een eigen effect per soort, dat ze na een paar keer zelf bijleert."""
-        try:
-            datum = date.fromisoformat((request.form.get("datum") or "").strip())
-        except ValueError:
-            flash("Kies een geldige datum.", "error")
-            return redirect(terug_url(url_for("agenda") + "#toevoegen"))
-        naam = " ".join((request.form.get("naam") or "").split())[:80]
-        if not naam:
-            flash("Geef het evenement een naam, bijvoorbeeld 'Jeugdtoernooi'.", "error")
-            return redirect(terug_url(url_for("agenda") + "#toevoegen"))
-        soort = "rustig" if request.form.get("soort") == "rustig" else "druk"
+        rekent die dag als verkoopdag met een eigen effect per soort, dat ze na een paar keer zelf bijleert. De agenda stuurt
+        meer mee (wat voor iets, voor wie, tijden, hoeveel mensen), zie evenementen.uit_formulier."""
         db = get_db()
-        groep = groep_voor(db, naam, request.form.get("groep"))
-        db.execute(
-            "INSERT INTO evenementen (datum, naam, soort, groep, aangemaakt_door, aangemaakt_op) VALUES (?, ?, ?, ?, ?, ?)",
-            (datum.isoformat(), naam, soort, groep, session.get("gebruiker_naam"), now_str()),
-        )
+        velden, fout = uit_formulier(db, request.form, vandaag_amsterdam())
+        if fout:
+            flash(fout, "error")
+            return redirect(terug_url(url_for("agenda") + "#toevoegen"))
+        naam, soort, groep, datum = velden["naam"], velden["soort"], velden["groep"], date.fromisoformat(velden["datum"])
+        velden.update(aangemaakt_door=session.get("gebruiker_naam"), aangemaakt_op=now_str())
+        db.execute(f"INSERT INTO evenementen ({', '.join(velden)}) VALUES ({', '.join('?' * len(velden))})", tuple(velden.values()))
         # Stond die dag met de hand op dicht (er is niets verkocht)? Met een evenement erbij is er wel verkocht.
         db.execute("DELETE FROM verkoop_uitzonderingen WHERE datum = ? AND open = 0 AND bevestigd = 1", (datum.isoformat(),))
         db.commit()
@@ -320,7 +293,7 @@ def register_routes(app):
         )
         # Terug naar waar het vandaan kwam: de agenda (bij die dag), 'Was er iets bijzonders?' (2.28.0) op het overzicht
         # of bij Prognose en verkoop, of het nalopen vóór het tellen.
-        return redirect(terug_url(url_for("agenda") + f"#dag-{datum.isoformat()}"))
+        return redirect(terug_url(url_for("agenda") + f"#dag-{datum.isoformat()}", dag=datum))
 
     @app.route("/prognose/evenement/<int:evenement_id>/verwijderen", methods=["POST"])
     def prognose_evenement_verwijderen(evenement_id):
@@ -330,7 +303,7 @@ def register_routes(app):
             flash(f"{evenement['naam']} staat klaar bij Start, Feesten. Haal het daar weg.", "error")
         else:
             feesten.verwijder(db, evenement_id)
-            flash("Evenement verwijderd.", "success")
+            flash("Evenement verwijderd." if evenement is None else f"Evenement verwijderd: {evenement['naam']}.", "success")
         return redirect(terug_url(url_for("agenda") + "#toevoegen"))
 
     @app.route("/prognose/terugblik")

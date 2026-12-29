@@ -10,10 +10,10 @@ import feesten
 import kiosk_momenten
 import mail
 from database import get_db
+from evenementen import gekozen_groep, groep_voor, lees_personen, schoon_groep
 from helpers import KIOSK_TIJD_PATROON, komma
 from helpers.tijd import datum_lang, vandaag_amsterdam
 from productkaart import KEUKEN_CATEGORIE
-from routes.prognose import bekende_groepen, groep_voor
 
 MAX_NOTITIE = 2000
 MAX_JAREN = 2  # een feest over meer dan twee jaar (of zo lang geleden) is een typefout in het jaartal
@@ -138,10 +138,13 @@ def register_routes(app):
                 map_id = _kies("dias", {u["map"]["id"] for u in mappen})
                 feest_id, klaar = feesten.maak(
                     db, naam, datum, begin, einde, session.get("gebruiker_naam"), session["gebruiker_id"],
-                    groep=groep_voor(db, naam, request.form.get("groep")), feest_id=bestaand["id"] if bestaand else None,
+                    groep=groep_voor(db, naam, gekozen_groep(request.form)), feest_id=bestaand["id"] if bestaand else None,
                     voorbeeld=voorbeeld, dias_uit=feesten.map_van(db, map_id), met_map=request.form.get("dias") != "geen",
                     acties=bool(request.form.get("acties")), taken=bool(request.form.get("taken")), vandaag=vandaag,
                 )
+                if "personen" in request.form:
+                    db.execute("UPDATE evenementen SET personen = ? WHERE id = ?", (lees_personen(request.form["personen"]), feest_id))
+                    db.commit()
                 wat = f": {', '.join(klaar[:-1])}{' en ' if klaar[:-1] else ''}{klaar[-1]}" if klaar else ""
                 flash(f"{naam} staat klaar{wat}.", "success")
                 if map_id:
@@ -156,7 +159,6 @@ def register_routes(app):
             mappen=mappen,
             acties=feesten.acties_van(db, voorbeeld["id"]) if voorbeeld else [],
             taken=feesten.taken_van(db, voorbeeld["id"]) if voorbeeld else [],
-            groepen=bekende_groepen(db),
             vandaag=vandaag.isoformat(),
             ingevuld=request.values,
         )
@@ -217,6 +219,12 @@ def register_routes(app):
             return _naar(evenement_id)
         diensten = len(feesten.bardiensten_van(db, feest)) if datum.isoformat() != feest["datum"] else 0
         feesten.wijzig(db, feest, naam, datum, begin, einde, schuif_mee=bool(request.form.get("schuif_mee")), vandaag=vandaag)
+        # Wie hier opslaat, is met het feest bezig (feesten.is_klaargezet).
+        db.execute("UPDATE evenementen SET klaargezet = 1 WHERE id = ?", (evenement_id,))
+        if "groep" in request.form:
+            db.execute("UPDATE evenementen SET groep = ?, personen = ? WHERE id = ?",
+                       (schoon_groep(db, gekozen_groep(request.form)), lees_personen(request.form.get("personen")), evenement_id))
+        db.commit()
         flash("Opgeslagen." + (" De dia's, de acties en de taken die nog open staan, zijn mee verschoven."
                                if request.form.get("schuif_mee") and (datum.isoformat(), begin, einde)
                                != (feest["datum"], feest["begin_tijd"], feest["eind_tijd"]) else ""), "success")

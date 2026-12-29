@@ -7,7 +7,7 @@
 <a href="{{ url_for('feesten_overzicht') }}" class="cs-terug">{{ icoon('terug') }} Feesten</a>
 <div class="cs-titel">
     <h1>{{ self.titel() }}</h1>
-    <span class="cs-titel-tekst">{{ feest.datum|dag_lang }}{% if feest.begin_tijd %}, {{ feest.begin_tijd }}{% if feest.eind_tijd %} tot {{ feest.eind_tijd }}{% endif %} uur{% endif %}</span>
+    <span class="cs-titel-tekst">{{ feest.datum|dag_lang }}{% if feest.begin_tijd %}, {{ feest.begin_tijd }}{% if feest.eind_tijd %} tot {{ feest.eind_tijd }}{% endif %} uur{% endif %}{% if feest.groep %}, {{ feest.groep|voor_wie }}{% endif %}</span>
     <div class="cs-rechts">
         {% if geweest %}<a href="{{ url_for('feest_nieuw', van=feest.id) }}" class="btn btn-geel">Nog een keer</a>{% endif %}
         <a href="#wijzigen" class="btn btn-rand">Wijzigen</a>
@@ -15,6 +15,7 @@
 </div>
 {% endblock %}
 {% block inhoud %}
+{% from '_voor_wie.html' import voor_wie %}
 {% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 {% macro weg(soort, nummer, vraag) %}
 <form method="post" action="{{ url_for('feest_weg', evenement_id=feest.id) }}" class="fe-weg" data-vraag="{{ vraag }}" onsubmit="return bevestigEnVerstuur(this, this.dataset.vraag);">
@@ -236,6 +237,8 @@
             <div class="veld"><label for="datum">Dag</label><input type="date" id="datum" name="datum" required value="{{ feest.datum }}"></div>
             <div class="veld"><label for="begin">Begint om</label><input type="time" id="begin" name="begin" value="{{ feest.begin_tijd or '' }}"></div>
             <div class="veld"><label for="einde">Tot</label><input type="time" id="einde" name="einde" value="{{ feest.eind_tijd or '' }}"></div>
+            <div class="veld"><label for="groep">{{ 'Voor wie was het?' if geweest else 'Voor wie' }}</label>{{ voor_wie(feest.groep or '') }}</div>
+            <div class="veld"><label for="personen">{{ 'Hoeveel mensen waren er?' if geweest else 'Hoeveel mensen' }} <span>(ongeveer)</span></label><input type="number" id="personen" name="personen" min="1" max="5000" inputmode="numeric" value="{{ feest.personen or '' }}"></div>
             <label class="cs-vink cs-heel" style="margin-bottom:0.9rem"><input type="checkbox" name="schuif_mee" value="1" checked> Dia's, acties en open taken schuiven mee</label>
         </div>
         <div class="cs-paneel-voet"><button type="submit" class="btn btn-geel">Opslaan</button></div>

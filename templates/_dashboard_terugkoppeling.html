@@ -16,8 +16,8 @@
         {{ iets_bijzonders(p, 'overzicht') }}
         {% elif afwijking <= -40 %}
         <p style="margin:0.4rem 0">Er is veel minder verkocht dan verwacht. Ging een wedstrijd niet door, of was de kantine een
-            dag dicht? Zet dat op de <a href="{{ url_for('agenda') }}#geweest">agenda</a> (Aanpassen bij die dag), dan rekent
-            de prognose daar voortaan mee.</p>
+            dag dicht? Kies die dag op de <a href="{{ url_for('agenda') }}#geweest">agenda</a> en pas hem aan, dan rekent de
+            prognose daar voortaan mee.</p>
         {% endif %}
         <a href="{{ url_for('prognose_terugblik') }}" class="btn btn-rand btn-klein">Alle tellingen</a>
     </div>

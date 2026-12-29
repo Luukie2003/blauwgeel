@@ -38,7 +38,8 @@ def _dia(db, map_id, titel, tekst="", moment=None, effect=None, sjabloon="grieze
 
 
 def _feest(db, naam, datum, begin=None, einde=None, **velden):
-    velden = {"datum": datum.isoformat(), "naam": naam, "soort": "druk", "aangemaakt_op": "x", "begin_tijd": begin, "eind_tijd": einde, **velden}
+    velden = {"datum": datum.isoformat(), "naam": naam, "soort": "druk", "aangemaakt_op": "x", "begin_tijd": begin, "eind_tijd": einde,
+              "klaargezet": 1 if begin else 0, **velden}
     feest_id = db.execute(f"INSERT INTO evenementen ({', '.join(velden)}) VALUES ({', '.join('?' * len(velden))})", tuple(velden.values())).lastrowid
     db.commit()
     return feesten.vind(db, feest_id)

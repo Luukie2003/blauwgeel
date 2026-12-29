@@ -7,7 +7,7 @@ import secrets
 
 from flask import Response, request, session, url_for
 
-
+from helpers.tijd import vandaag_amsterdam
 
 
 def csv_response(bestandsnaam, kop, rijen):
@@ -75,19 +75,27 @@ TERUG_NAAR = {
     "prognose": "prognose_pagina",
 }
 _ANKER = re.compile(r"[a-z0-9-]{1,40}")
+_MAAND = re.compile(r"20\d\d-(0[1-9]|1[0-2])")
 
 
-def terug_url(standaard):
+def terug_url(standaard, dag=None):
     """De pagina uit het veld 'terug' (zie TERUG_NAAR), met het veld 'anker' erachter (zoals 'dag-2026-12-19', zodat je
-    terugkomt bij de dag waar je was); zonder 'terug' de url 'standaard'. Van de agenda gaat de gekozen periode mee
-    (dagen), van het nalopen vóór het tellen waar je daarna heen wilde (verder)."""
+    terugkomt bij de dag waar je was); zonder 'terug' de url 'standaard'. Van de agenda gaan de gekozen periode (dagen) en
+    de maand op de kalender mee, van het nalopen vóór het tellen waar je daarna heen wilde (verder). dag: de dag (date) waar
+    het over ging; op de agenda kom je zonder 'anker' bij die dag uit, ook als hij in een andere maand staat."""
     endpoint = TERUG_NAAR.get(request.form.get("terug") or "")
     if endpoint is None:
         return standaard
     args = {}
-    if endpoint == "agenda" and (request.form.get("dagen") or "").isdigit():
-        args["dagen"] = int(request.form["dagen"])
+    anker = request.form.get("anker") or ""
+    if endpoint == "agenda":
+        if (request.form.get("dagen") or "").isdigit():
+            args["dagen"] = int(request.form["dagen"])
+        maand = request.form.get("maand") or ""
+        if dag is not None and not anker:
+            anker, maand = f"dag-{dag.isoformat()}", maand and dag.isoformat()[:7]
+        if _MAAND.fullmatch(maand) and maand != vandaag_amsterdam().isoformat()[:7]:
+            args["maand"] = maand
     if endpoint == "tellen_dagen" and request.form.get("verder") in ("lopen", "tellen"):
         args["verder"] = request.form["verder"]
-    anker = request.form.get("anker") or ""
     return url_for(endpoint, **args) + (f"#{anker}" if _ANKER.fullmatch(anker) else "")

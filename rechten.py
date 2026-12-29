@@ -540,9 +540,13 @@ SECTIE_ENDPOINTS = {
         "prognose_stop",
         "prognose_stop_resultaat",
         "prognose_terugblik_resultaat",
-        # De verwachte omzet in de agenda (de agenda zelf mag iedereen zien), en een dag dicht of open zetten (2.31.0).
+        # De bedragen in de agenda (de agenda zelf mag iedereen zien), een dag dicht of open zetten (2.31.0), en een
+        # evenement wijzigen, invullen voor wie het was en een naam anders schrijven (2.34.0).
         "agenda_omzet",
         "agenda_dag",
+        "agenda_evenement_wijzigen",
+        "agenda_evenement_voor_wie",
+        "agenda_naam_wijzigen",
         "bestellijst_pdf_route",
         "bestelling_pdf_route",
         "bestelling_aanmaken",

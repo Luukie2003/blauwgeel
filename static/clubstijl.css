@@ -651,7 +651,7 @@ main.cs-ingang-inhoud { display: flex; flex-direction: column; align-items: cent
 .cs-iets-bijzonders { margin: 0.6rem 0; padding: 0.75rem 0.9rem; border-left: 4px solid var(--geel); background: #fdf8e1; border-radius: 0 var(--radius) var(--radius) 0; }
 .cs-iets-bijzonders p { margin: 0 0 0.55rem; }
 .cs-iets-velden { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: flex-end; }
-.cs-iets-velden label { display: grid; gap: 0.2rem; font-size: 0.86rem; font-weight: 600; }
+.cs-iets-velden label, .cs-iets-wie { display: grid; gap: 0.2rem; font-size: 0.86rem; font-weight: 600; }
 .cs-iets-velden input[type=text] { min-width: 14rem; }
 .cs-wist { margin: 0 0 0.4rem; font-size: 0.88rem; }
 .cs-wist-dag { white-space: nowrap; }
@@ -660,6 +660,11 @@ main.cs-ingang-inhoud { display: flex; flex-direction: column; align-items: cent
 .cs-soortdag .badge { white-space: normal; }
 .cs-dagwaarde th { white-space: normal; }
 .cs-melding.cs-melding-info { border-left-color: var(--geel); }
+
+/* De keuzelijst "Voor wie" (2.34.0, templates/_voor_wie.html), met eronder het veld voor een nieuwe naam. */
+.voor-wie { display: grid; gap: 0.35rem; min-width: 0; }
+.voor-wie select, .voor-wie input { width: 100%; }
+.voor-wie input[hidden] { display: none; }
 
 /* ---------- Feesten (2.30.0, templates/feest*.html) ---------- */
 /* Hoe een onderdeel ervoor staat, als stip voor de tekst: nog te doen (rood), bezig, klaar of niet nodig. */

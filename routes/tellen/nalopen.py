@@ -13,6 +13,7 @@ from flask import flash, redirect, render_template, request, session, url_for
 
 from activiteiten import markeer_nagelopen, moet_nalopen, zet_dag
 from database import get_db
+from evenementen import gekozen_groep, groep_voor
 from helpers.tijd import now_str
 from voorspelling import _WEEKDAG, dagen_sinds_laatste_telling
 
@@ -38,8 +39,6 @@ def sla_nalopen_op(db, formulier, gebruiker_naam):
     ('dag' de getoonde dagen, 'open_<datum>' = '1' bij een vinkje) en eventueel een dag met verkoop erbij (nieuw_datum,
     nieuw_naam, nieuw_groep, nieuw_soort). Alleen dagen uit de periode tellen. Geeft (aantal dagen open of dicht gezet,
     het nieuwe evenement als tekst of None). Committen doet de aanroeper."""
-    from routes.prognose import groep_voor  # hier, net als in routes/feesten.py: routes.prognose is een grote module
-
     gegevens = dagen_sinds_laatste_telling(db)
     if gegevens is None:
         markeer_nagelopen(db)
@@ -58,7 +57,7 @@ def sla_nalopen_op(db, formulier, gebruiker_naam):
     iso = (formulier.get("nieuw_datum") or "").strip()
     if naam and iso in {k["iso"] for k in gegevens["keuzedagen"]}:
         soort = "rustig" if formulier.get("nieuw_soort") == "rustig" else "druk"
-        groep = groep_voor(db, naam, formulier.get("nieuw_groep"))
+        groep = groep_voor(db, naam, gekozen_groep(formulier, "nieuw_groep"))
         db.execute(
             "INSERT INTO evenementen (datum, naam, soort, groep, aangemaakt_door, aangemaakt_op) VALUES (?, ?, ?, ?, ?, ?)",
             (iso, naam, soort, groep, gebruiker_naam, now_str()),
@@ -100,6 +99,4 @@ def register_routes(app):
                 markeer_nagelopen(db)
                 db.commit()
             return redirect(url_for(VERDER[verder]))
-        from routes.prognose import bekende_groepen
-
-        return render_template("tellen_dagen.html", nalopen=gegevens, verder=verder, evenement_groepen=bekende_groepen(db))
+        return render_template("tellen_dagen.html", nalopen=gegevens, verder=verder)

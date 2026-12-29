@@ -610,7 +610,7 @@ def register_routes(app):
         gegevens = nalopen_nodig(db)
         if gegevens is None:
             return jsonify({"nodig": False})
-        from routes.prognose import bekende_groepen
+        from evenementen import bekende_groepen
 
         geteld = gegevens["telling"].strftime("%Y-%m-%d %H:%M")
         return jsonify({

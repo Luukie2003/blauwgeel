@@ -108,6 +108,13 @@ KOLOM_MIGRATIES = [
     ("evenementen", "notitie", "TEXT"),
     ("evenementen", "niet_nodig", "TEXT NOT NULL DEFAULT ''"),
     ("evenementen", "besteld_op", "TEXT"),
+    # De agenda (2.34.0, zie evenementen.py): wat voor iets het is ('feest', 'toernooi', ...), voor hoeveel mensen, en wat je
+    # erover moet weten. klaargezet: iemand is er bij Start > Feesten mee bezig; de tijden alleen zeggen dat niet meer, want
+    # die vul je sinds 2.34.0 ook op de agenda in.
+    ("evenementen", "type", "TEXT"),
+    ("evenementen", "personen", "INTEGER"),
+    ("evenementen", "bijzonderheden", "TEXT"),
+    ("evenementen", "klaargezet", "INTEGER NOT NULL DEFAULT 0"),
     ("taken", "evenement_id", "INTEGER"),
     # Een actie die bij een feest hoort, staat alleen tussen deze tijden op het prijzenscherm; zonder tijden altijd.
     ("kiosk_acties", "evenement_id", "INTEGER"),
@@ -833,6 +840,12 @@ def _m9_eenheden_in_de_vaste_schrijfwijze(db):
             )
 
 
+def _m10_feesten_met_tijden_zijn_klaargezet(db):
+    """Tot 2.34.0 vulde je de tijden van een evenement alleen in bij Start > Feesten, en was een evenement met een begintijd
+    dus een feest waar iemand mee bezig was. Nu kan dat ook op de agenda en staat het apart (klaargezet)."""
+    db.execute("UPDATE evenementen SET klaargezet = 1 WHERE begin_tijd IS NOT NULL")
+
+
 GENUMMERDE_MIGRATIES = [
     (1, _m1_tapbier_in_de_omzet),
     (2, _m2_opmerking_none_leegmaken),
@@ -843,6 +856,7 @@ GENUMMERDE_MIGRATIES = [
     (7, _m7_bereikbaarheid_is_geen_bezoek),
     (8, _m8_wat_op_is_staat_op_de_tv_als_uitverkocht),
     (9, _m9_eenheden_in_de_vaste_schrijfwijze),
+    (10, _m10_feesten_met_tijden_zijn_klaargezet),
 ]
 
 

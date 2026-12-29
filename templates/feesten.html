@@ -19,7 +19,7 @@
             <span class="fe-dag"><b>{{ k.datum.day }}</b><small>{{ (k.feest.datum|dag_maand).split(' ')[1] }}</small></span>
             <span class="fe-wat"><strong>{{ k.feest.naam }}</strong>
                 <small>{{ (k.feest.datum|dag_lang).split(' ')[0] }}{% if k.feest.begin_tijd %} {{ k.feest.begin_tijd }}{% if k.feest.eind_tijd %} tot {{ k.feest.eind_tijd }}{% endif %}{% endif %},
-                    {{ 'vandaag' if k.dagen == 0 else 'morgen' if k.dagen == 1 else 'nog ' ~ k.dagen ~ ' dagen' }}</small></span>
+                    {{ 'vandaag' if k.dagen == 0 else 'morgen' if k.dagen == 1 else 'nog ' ~ k.dagen ~ ' dagen' }}{% if k.feest.groep %}, {{ k.feest.groep|voor_wie }}{% endif %}</small></span>
             <span class="fe-standen">{% for o in k.onderdelen %}<span class="fe-stip fe-{{ o.stand }}">{{ o.naam }}: {{ o.kort }}</span>{% endfor %}</span>
         </a></li>
         {% endfor %}
@@ -33,12 +33,13 @@
 <section class="cs-paneel">
     <div class="cs-paneel-kop"><h2>Geweest</h2><span class="cs-aantal">{{ geweest|length }}</span></div>
     <div class="tabel-wrap"><table>
-        <thead><tr><th>Feest</th><th class="cs-verberg-smal">Dag</th><th class="cs-getal">Omzet die dag</th><th></th></tr></thead>
+        <thead><tr><th>Feest</th><th>Voor wie</th><th class="cs-verberg-smal">Dag</th><th class="cs-getal">Omzet die dag</th><th></th></tr></thead>
         <tbody>
             {% for g in geweest %}
             <tr>
                 <td><a href="{{ url_for('feest_detail', evenement_id=g.feest.id) }}" class="cs-stil"><strong>{{ g.feest.naam }}</strong></a>
                     <div class="cs-zacht cs-alleen-smal">{{ g.feest.datum|dag_lang }}</div></td>
+                <td>{{ g.feest.groep or '' }}</td>
                 <td class="cs-verberg-smal">{{ g.feest.datum|dag_lang }}</td>
                 <td class="cs-getal cs-nowrap" data-feest-omzet="{{ g.feest.id }}"><span class="cs-zacht">&hellip;</span></td>
                 <td class="fe-knoppen"><a href="{{ url_for('feest_nieuw', van=g.feest.id) }}" class="btn btn-rand btn-klein">Nog een keer</a></td>

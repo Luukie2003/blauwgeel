@@ -613,6 +613,37 @@ document.addEventListener("DOMContentLoaded", function () {
     Promise.all(laden).then(function () { document.dispatchEvent(new Event("lazy-klaar")); });
 });
 
+// ---------- Voor wie: de keuzelijst met de namen van eerder (templates/_voor_wie.html) ----------
+// "Nieuwe naam" laat een tekstveld zien. Typ je bij het evenement een naam die al in de lijst staat ("Feest UC"), dan staat die
+// alvast gekozen, tot je zelf iets kiest (data-zelf). Luistert op document: zo werkt het ook in wat later geladen wordt.
+var NIEUWE_NAAM = "__nieuw__";
+function voorWieBijwerken(vak, focus) {
+    var veld = vak.querySelector("input");
+    var nieuw = vak.querySelector("select").value === NIEUWE_NAAM;
+    veld.hidden = !nieuw;
+    veld.required = nieuw;
+    if (nieuw && focus) veld.focus();
+}
+// De bekende naam die in een tekst staat, als los woord en de langste eerst ("UC JO17" wint van "UC"); anders "".
+function voorWieInTekst(lijst, tekst) {
+    var woorden = " " + tekst.toLowerCase().replace(/[\s,;:()]+/g, " ").trim() + " ";
+    return Array.prototype.map.call(lijst.options, function (o) { return o.value; }).filter(function (naam) {
+        return naam.length > 1 && naam !== NIEUWE_NAAM && woorden.indexOf(" " + naam.toLowerCase() + " ") >= 0;
+    }).sort(function (a, b) { return b.length - a.length; })[0] || "";
+}
+document.addEventListener("change", function (e) {
+    var vak = e.target.tagName === "SELECT" && e.target.closest("[data-voor-wie]");
+    if (!vak) return;
+    vak.dataset.zelf = "1";
+    voorWieBijwerken(vak, true);
+});
+document.addEventListener("input", function (e) {
+    var vak = e.target.form && e.target.name && e.target.form.querySelector('[data-voor-wie="' + e.target.name + '"]');
+    if (!vak || vak.dataset.zelf) return;
+    var lijst = vak.querySelector("select");
+    lijst.value = voorWieInTekst(lijst, e.target.value);
+});
+
 // Turven: een invoerveld met data-turf="1,5,24:krat" krijgt knoppen om er snel iets bij op te tellen, zoals je dat met
 // streepjes op papier doet (+1, +5, een hele krat) en een knop om er een af te halen. Een stap met een naam erachter
 // (24:krat) toont die naam op de knop. Het veld zelf blijft gewoon een getal dat je ook kunt typen.

@@ -68,7 +68,7 @@ def test_de_omzet_per_dag_komt_apart(ingelogde_client, db, monkeypatch):
                                                  {"datum": d(2026, 10, 25), "open": False, "omzet": 0}]})
     tekst = ingelogde_client.get("/agenda/omzet").data.decode()
     assert 'id="agenda-omzet"' in tekst and "2026-10-24" in tekst and "812" in tekst and "2026-10-25" not in tekst
-    assert 'data-lazy-bron="/agenda/omzet?dagen=21"' in ingelogde_client.get("/agenda").data.decode()
+    assert 'data-lazy-bron="/agenda/omzet"' in ingelogde_client.get("/agenda").data.decode()
     assert db.execute("SELECT COUNT(*) FROM paginabezoeken WHERE endpoint = 'agenda_omzet'").fetchone()[0] == 0
 
 

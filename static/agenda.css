@@ -1,0 +1,281 @@
+/* Start > Agenda (2.34.0, templates/agenda.html): het affiche van het eerstvolgende feest, een kalender per maand met ernaast
+   de dag die je aanwijst, en de lijsten eronder. De kleuren betekenen overal hetzelfde: geel is een feest, lichtgeel iets
+   rustigs, donkerblauw een thuiswedstrijd, en de kleur van papier een dag dat de kantine dicht is. */
+
+.ag-voorlezen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* alleen voor een schermlezer */
+.ag-knoppen { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; }
+.ag-knoppen form, .ag-kantine form, .ag-blok form { margin: 0; }
+.ag-knoppen .btn { line-height: 1.35; }  /* een link en een knop naast elkaar even hoog */
+
+/* ---------- Het affiche ---------- */
+.ag-affiche { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 2rem; align-items: center; margin-bottom: 1.4rem; padding: 4rem 2rem 1.6rem; background: var(--blauw-donker); color: #ffffff; border-radius: var(--radius); overflow: hidden; }
+.ag-affiche::before { content: ""; position: absolute; inset: 0 0 auto; height: 46px; background: url("agenda_slinger.svg") repeat-x -1rem 0; }
+.ag-affiche h2 { margin: 0; font: 700 clamp(2.5rem, 5.4vw, 4.4rem)/0.95 var(--cs-koppen); text-wrap: balance; overflow-wrap: break-word; hyphens: auto; }
+.ag-affiche p { margin: 0; }
+.ag-affiche a:not(.btn) { color: inherit; text-decoration: underline; text-decoration-color: var(--geel); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+.ag-affiche-dag { margin-top: 0.7rem !important; font: 600 1.6rem/1.15 var(--cs-koppen); }
+.ag-affiche-voor { margin-top: 0.25rem !important; color: #c4cde6; font-size: 1.05rem; }
+.ag-affiche-stand { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin-top: 0.9rem !important; color: #c4cde6; font-size: 0.92rem; }
+.ag-affiche-stand .fe-stip:not(.fe-klaar):not(.fe-bezig):not(.fe-niet)::before { background: #ff8a72; }  /* rood dat op donkerblauw opvalt */
+.ag-affiche-stand .fe-klaar::before { background: #5fcf8d; }
+.ag-affiche-knop { margin-top: 1.1rem !important; }
+.ag-affiche-daarna { grid-column: 1 / -1; padding-top: 0.9rem; border-top: 1px solid #33478a; color: #c4cde6; }
+.ag-affiche.leeg h2 { font-size: clamp(2rem, 4vw, 3rem); }
+/* Het stickertje met de nachtjes: een ster, scheef geplakt. */
+.ag-sticker { display: grid; place-content: center; justify-items: center; width: 10.5rem; height: 10.5rem; background: var(--geel); color: var(--blauw-donker); font: 700 1.08rem/1 var(--cs-koppen); text-align: center; transform: rotate(-9deg);
+    clip-path: polygon(50% 0%, 57.6% 7.2%, 67.1% 3%, 71.8% 12.3%, 82.1% 11.7%, 83.3% 22%, 93.3% 25%, 90.9% 35.1%, 99.2% 41.3%, 93.5% 50%, 99.2% 58.7%, 90.9% 64.9%, 93.3% 75%, 83.3% 78%, 82.1% 88.3%, 71.8% 87.7%, 67.1% 97%, 57.6% 92.8%, 50% 100%, 42.4% 92.8%, 32.9% 97%, 28.2% 87.7%, 17.9% 88.3%, 16.7% 78%, 6.7% 75%, 9.1% 64.9%, 0.8% 58.7%, 6.5% 50%, 0.8% 41.3%, 9.1% 35.1%, 6.7% 25%, 16.7% 22%, 17.9% 11.7%, 28.2% 12.3%, 32.9% 3%, 42.4% 7.2%); }
+.ag-sticker b { display: block; font-size: 4rem; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.ag-sticker b.woord { font-size: 2.2rem; }
+
+/* ---------- Nog even invullen ---------- */
+.ag-vragen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1px; list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.ag-vragen > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; padding: 0.65rem 1.1rem; box-shadow: 0 0 0 1px var(--rand-licht); }
+.ag-vragen-meer { border-top: 1px solid var(--rand-licht); }
+.cs-paneel-let-op .ag-vragen { margin-left: 4px; }  /* naast de gele rand van het paneel */
+.cs-paneel-let-op .ag-vragen > li { padding-left: calc(1.1rem - 4px); }
+.ag-vraagtekst { flex: 1 1 12rem; min-width: 0; }
+.ag-vraagtekst strong { display: block; font-weight: 600; }
+.ag-vragen-meer > summary { padding: 0.65rem 1.1rem; color: var(--blauw); font-weight: 600; cursor: pointer; }
+.ag-vragen-meer[open] > summary { border-bottom: 1px solid var(--rand-licht); }
+.ag-wie-vraag { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0; }
+.ag-vragen .ag-wie-vraag { flex: 1 1 14rem; }
+.ag-wie-vraag .voor-wie { flex: 1; }
+.ag-wie-vraag.direct .btn { display: none; }  /* een naam uit de lijst wordt meteen bewaard */
+.ag-wie-vraag.direct .voor-wie:has(input:not([hidden])) + .btn { display: inline-block; align-self: flex-end; }
+.ag-vragen > li.ingevuld { color: var(--groen); font-weight: 600; }
+
+/* ---------- De kalender ---------- */
+.ag-raster { display: grid; grid-template-columns: minmax(0, 1fr) 21.5rem; gap: 1.4rem; align-items: start; }
+.ag-kalender { margin-bottom: 1.4rem; background: var(--kaart); border: 1px solid var(--rand); border-radius: var(--radius); scroll-margin-top: 1rem; container-type: inline-size; }
+.ag-kalender.laadt { opacity: 0.55; transition: opacity 0.15s 0.12s; }
+.ag-bladkop { display: flex; align-items: center; gap: 0.35rem; padding: 0.8rem 1rem 0.7rem 0.7rem; }
+.ag-bladkop h2 { min-width: 10.5rem; margin: 0; font-size: 2rem; text-align: center; }
+.ag-bladkop h2::first-letter { text-transform: uppercase; }
+.ag-bladkop .btn { margin-left: auto; }
+.ag-blader { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radius); color: var(--blauw-donker); }
+.ag-blader:hover { background: #f7f4ec; }
+/* De maanden van het seizoen: een vlaggetje per evenement, zoals aan de slinger op het affiche. */
+.ag-seizoen { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rand-licht); border-bottom: 1px solid var(--rand); }
+.ag-seizoen a { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.4rem 0.1rem 0.45rem; color: var(--tekst-zacht); font-weight: 600; font-size: 0.9rem; line-height: 1.1; }
+.ag-seizoen a:hover { background: #fbf8ee; text-decoration: none; }
+.ag-seizoen a.nu { color: var(--blauw); text-decoration: underline; text-underline-offset: 0.2em; }
+.ag-seizoen a.gekozen { background: var(--blauw-donker); color: #ffffff; text-decoration: none; }
+.ag-vlaggen { display: flex; gap: 2px; height: 8px; }
+.ag-vlaggen i { width: 7px; height: 8px; background: var(--geel-donker); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.gekozen .ag-vlaggen i { background: var(--geel); }
+
+.ag-weekdagen, .ag-week { display: grid; grid-template-columns: 1.9rem repeat(7, minmax(0, 1fr)); }
+.ag-weekdagen { padding: 0.35rem 0 0.25rem; color: var(--tekst-zacht); font-size: 0.82rem; font-weight: 600; }
+.ag-weekdagen span { padding-left: 0.5rem; }
+.ag-week { grid-template-rows: minmax(6.2rem, auto); }
+.ag-weeknr { grid-area: 1 / 1; padding: 0.5rem 0 0; border-top: 1px solid var(--rand-licht); color: #a59f90; font-size: 0.75rem; text-align: center; font-variant-numeric: tabular-nums; }
+.ag-cel { position: relative; grid-area: 1 / calc(var(--kolom) + 1); display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem; min-width: 0; padding: 0.4rem 0.4rem 0.45rem; border-top: 1px solid var(--rand-licht); border-left: 1px solid var(--rand-licht); color: var(--tekst); font-size: 0.84rem; line-height: 1.15; }
+.ag-cel:hover { background: #fbf8ee; text-decoration: none; }
+.ag-cel.dicht { background: #f3efe5; }
+.ag-cel.dicht:hover { background: #ece7da; }
+.ag-cel.dicht .ag-nr { color: #8b8676; font-weight: 600; }
+.ag-nr { align-self: flex-start; font: 700 1.3rem/1 var(--cs-koppen); font-variant-numeric: tabular-nums; }
+.ag-cel.vandaag .ag-nr { margin: -0.15rem 0 -0.05rem -0.15rem; padding: 0.15rem 0.35rem; border-radius: 4px; background: var(--blauw-donker); color: var(--geel); }
+.ag-cel.andere > * { opacity: 0.42; }
+.ag-cel .ag-bedrag { position: absolute; top: 0.45rem; right: 0.45rem; color: var(--tekst-zacht); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.met-band .ag-cel { padding-bottom: 1.65rem; }
+/* Een feest kleurt het hele vakje, als een geel briefje op de kalender. */
+.ag-cel.feest { background: var(--geel); }
+.ag-cel.feest:hover { background: #f5c800; }
+.ag-cel.feest .ag-nr { color: var(--blauw-donker); }
+.ag-cel.feest .ag-bedrag { color: #4d4520; }
+.ag-cel.feest .ag-druk { padding: 0; background: none; font: 700 1.12rem/1.02 var(--cs-koppen); }
+.ag-cel.feest.andere { background: #fdeeab; }
+.ag-cel.gekozen::after { content: ""; position: absolute; z-index: 2; inset: -1px; border: 3px solid var(--blauw); border-radius: 3px; pointer-events: none; }
+.met-band .ag-cel.gekozen::after { bottom: 1.35rem; }  /* de band loopt er onderdoor */
+.ag-cel > .cs-i { align-self: flex-end; width: 24px; height: 24px; margin: auto 0 0; color: var(--blauw-donker); }  /* de ballon, beker of pul van een feest */
+.ag-cel:focus-visible { z-index: 3; outline: 3px solid var(--blauw); outline-offset: 1px; border-radius: 3px; }
+@container (max-width: 620px) { .ag-cel .ag-bedrag { display: none; } }  /* past dan niet naast het dagnummer; het staat ook bij de dag zelf */
+
+.ag-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 0.14rem 0.35rem 0.18rem; border-radius: 3px; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
+.ag-label .cs-i { width: 12px; height: 12px; margin: -1px 0.25rem 0 0; vertical-align: middle; stroke-width: 2.2; }
+.ag-druk { background: var(--geel); color: var(--blauw-donker); }
+.ag-rustig { background: #fbeeb4; color: #4d4212; }
+.ag-thuis { background: var(--blauw-donker); color: #ffffff; }
+.ag-thuis b { color: var(--geel); font-weight: 600; }
+.ag-vraag { background: #fbe3c4; color: #7a3f00; }
+.ag-label.ag-extra { background: var(--groen-bg); color: var(--groen); }
+.ag-label.ag-gesloten, .ag-label.ag-training, .ag-label.ag-afgelast { padding-left: 0; padding-right: 0; color: var(--tekst-zacht); font-weight: 500; }
+.ag-label.ag-afgelast { text-decoration: line-through; }
+.ag-meer { color: var(--tekst-zacht); font-size: 0.78rem; }
+/* Een periode dat de kantine dicht is (de winterstop) loopt als een band door de weken. */
+.ag-band { grid-row: 1; grid-column: calc(var(--van) + 1) / calc(var(--tot) + 2); align-self: end; z-index: 1; height: 1.3rem; margin: 0; padding: 0 0.6rem; background: #d5cebc; color: #45423a; font-size: 0.8rem; font-weight: 600; line-height: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.ag-band.begint { margin-left: 0.35rem; border-radius: 4px 0 0 4px; }
+.ag-band.eindigt { margin-right: 0.35rem; border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.ag-uitleg { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; margin: 0; padding: 0.6rem 1rem 0.7rem; border-top: 1px solid var(--rand); font-size: 0.82rem; }
+.ag-uitleg .ag-label { display: inline-block; }
+.ag-uitleg-dicht { padding: 0.1rem 0.4rem; border: 1px solid var(--rand); border-radius: 3px; background: #f3efe5; color: var(--tekst-zacht); }
+
+/* ---------- Het paneel met de gekozen dag ---------- */
+.ag-paneel { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; margin-bottom: 1.4rem; background: var(--kaart); border: 1px solid var(--rand); border-top: 4px solid var(--geel); border-radius: var(--radius); }
+.ag-paneel:focus { outline: none; }
+.ag-sluit, .ag-achtergrond { display: none; }
+.ag-dag { scroll-margin-top: 1.5rem; }
+.ag-dag-kop { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1.1rem 0.8rem; }
+.ag-dag-nr { font: 700 3.6rem/0.85 var(--cs-koppen); color: var(--blauw-donker); font-variant-numeric: tabular-nums; }
+.ag-dag-kop h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.7rem; }
+.ag-dag-kop h2 small { display: block; margin-top: 0.1rem; color: var(--tekst-zacht); font: 500 0.92rem/1.3 var(--cs-letter); letter-spacing: 0; }
+.ag-weer { text-align: right; font-weight: 600; white-space: nowrap; }
+.ag-weer small { display: block; color: var(--tekst-zacht); font-weight: 400; }
+.ag-dag > section, .ag-kantine { padding: 0.8rem 1.1rem 0.9rem; border-top: 1px solid var(--rand-licht); }
+.ag-kantine p { margin: 0 0 0.6rem; }
+.ag-kantine p:last-child { margin-bottom: 0; }
+.ag-stand { display: inline-flex; align-items: center; gap: 0.45rem; }
+.ag-stand::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #b5ae9d; }
+.ag-stand.open::before { background: var(--groen); }
+.ag-verkocht { display: block; margin-top: 0.35rem; font: 700 1.75rem/1 var(--cs-koppen); font-variant-numeric: tabular-nums; }
+.ag-verkocht:empty { display: none; }
+.ag-verkocht small { font: 500 0.9rem/1 var(--cs-letter); color: var(--tekst-zacht); }
+.ag-evenement { box-shadow: inset 4px 0 0 var(--geel); }
+.ag-evenement.rustig { box-shadow: inset 4px 0 0 #f3dc78; }
+.ag-evenement.druk { background: #fdf8e1; }
+.ag-dag h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.55rem; margin: 0; font: 600 1.45rem/1.1 var(--cs-koppen); }
+.ag-dag h3 .cs-i { width: 22px; height: 22px; color: var(--blauw); }
+.ag-dag h3 .badge { font-family: var(--cs-letter); }
+.ag-blok h3 { font-size: 1.2rem; }
+.ag-blok h3 .cs-i { width: 18px; height: 18px; }
+.ag-evenement dl { margin: 0.5rem 0 0; }
+.ag-evenement dl > div { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 0.6rem; padding: 0.18rem 0; }
+.ag-evenement dl > div[hidden] { display: none; }
+.ag-evenement dt { color: var(--tekst-zacht); }
+.ag-evenement dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ag-evenement dd small { font-weight: 400; color: var(--tekst-zacht); }
+.ag-evenement .ag-knoppen { margin-top: 0.7rem; }
+.ag-blok ul { list-style: none; margin: 0.35rem 0 0; padding: 0; }
+.ag-blok li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.7rem; padding: 0.3rem 0; }
+.ag-blok li + li { border-top: 1px solid var(--rand-licht); }
+.ag-tijd { font: 700 1.1rem/1 var(--cs-koppen); color: var(--blauw-donker); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ag-tijd:empty { display: none; }
+.ag-regel { flex: 1 1 9rem; min-width: 0; }
+.ag-afgelast-regel .ag-regel-tekst { text-decoration: line-through; color: var(--tekst-zacht); }
+.ag-dag-voet { margin: 0; padding: 0.9rem 1.1rem 1rem; border-top: 1px solid var(--rand-licht); }
+
+/* ---------- Iets op de agenda zetten ---------- */
+.ag-toevoegen { padding: 0.9rem 1.1rem 0.3rem; }
+.ag-toevoegen-kop { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.7rem; }
+.ag-toevoegen-kop h2 { margin: 0; font-size: 1.5rem; text-wrap: balance; }
+.ag-toevoegen-kop .cs-tekstknop { flex: none; padding: 0.25rem 0; }
+.ag-tabs { display: flex; gap: 0.3rem; margin-bottom: 0.9rem; }
+.ag-tabs .snelfilter { flex: 1 1 auto; padding-left: 0.4rem; padding-right: 0.4rem; white-space: nowrap; }
+.ag-tabs[hidden] { display: none; }
+.ag-toevoegen form { margin: 0; }
+.ag-toevoegen form > p { margin: 0 0 0.8rem; }
+.ag-toevoegen .veld { margin-bottom: 0.8rem; }
+.ag-toevoegen .veld input, .ag-toevoegen .veld select, .ag-toevoegen .veld textarea { width: 100%; }
+.ag-toevoegen .veld input { min-height: 2.45rem; }
+.ag-toevoegen .ag-verzenden { position: sticky; bottom: 0; margin: 0 -1.1rem 0.4rem; padding: 0.7rem 1.1rem; border-top: 1px solid var(--rand-licht); background: var(--kaart); }
+.ag-toevoegen .veld label span { font-weight: 400; color: var(--tekst-zacht); }
+.ag-naast-elkaar { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.4rem, 1fr)); gap: 0 0.7rem; }
+.ag-naast-elkaar:has(input[type=date]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ag-soorten { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; margin: 0 0 0.9rem; padding: 0; border: 0; }
+.ag-soorten label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.25rem; min-height: 4.1rem; padding: 0.5rem 0.15rem 0.35rem; border: 1px solid #cfc8b8; border-radius: var(--radius); font-size: 0.78rem; font-weight: 600; line-height: 1.1; text-align: center; cursor: pointer; }
+.ag-soorten label:hover { background: #fbf8ee; }
+.ag-soorten input { position: absolute; opacity: 0; pointer-events: none; }
+.ag-soorten .cs-i { width: 24px; height: 24px; color: var(--blauw); }
+.ag-soorten label:has(input:checked) { background: var(--blauw-donker); border-color: var(--blauw-donker); color: #ffffff; }
+.ag-soorten label:has(input:checked) .cs-i { color: var(--geel); }
+.ag-soorten label:has(input:focus-visible) { outline: 3px solid var(--geel-donker); outline-offset: 1px; }
+.ag-telt { margin: 0 0 0.9rem; padding: 0; border: 0; }
+.ag-telt legend { padding: 0; margin-bottom: 0.35rem; font-size: 0.86rem; font-weight: 600; }
+.ag-telt .cs-vink { margin-right: 1.3rem; }
+.ag-telt p { margin: 0.35rem 0 0; }
+
+/* ---------- De lijsten onder de kalender ---------- */
+.ag-periode { margin: 0 0 0 auto; }
+.ag-periode select { width: auto; }
+.ag-weekkop { margin: 0; padding: 0.8rem 1.1rem 0.3rem; font: 600 1.15rem/1 var(--cs-koppen); color: var(--blauw-donker); }
+.ag-weekkop span { margin-left: 0.3rem; color: var(--tekst-zacht); font: 500 0.86rem/1 var(--cs-letter); }
+.ag-rij { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto; gap: 0.3rem 0.9rem; align-items: center; padding: 0.55rem 1.1rem 0.55rem 0.8rem; border-top: 1px solid var(--rand-licht); border-left: 4px solid transparent; color: var(--tekst); }
+.ag-weekkop + .ag-rij { border-top: 0; }
+.ag-rij:hover, .ag-rij:focus-visible { background: #fbf8ee; text-decoration: none; }
+.ag-rij.gekozen { border-left-color: var(--blauw); background: #fbf8ee; }
+.ag-rij-dag { text-align: center; line-height: 1; }
+.ag-rij-dag b { display: block; font: 700 1.7rem/0.95 var(--cs-koppen); font-variant-numeric: tabular-nums; }
+.ag-rij-dag small { color: var(--tekst-zacht); font-size: 0.8rem; font-weight: 600; }
+.ag-rij-dicht .ag-rij-dag b { color: #a59f90; }
+.ag-rij-wat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; min-width: 0; font-size: 0.92rem; }
+.ag-rij-wat .ag-label { display: inline-block; }
+.ag-rij-rechts { display: flex; align-items: center; gap: 0.9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ag-rij-rechts .ag-bedrag { font: 700 1.2rem/1 var(--cs-koppen); }
+
+/* ---------- Alle evenementen, en de stand per naam ---------- */
+.ag-tabel .ag-soort-kolom { width: 1%; padding-right: 0; }
+.ag-tabel .ag-soort-kolom .cs-i { width: 22px; height: 22px; color: var(--blauw); vertical-align: middle; }
+.ag-tabel small { display: block; color: var(--tekst-zacht); font-weight: 400; }
+.ag-tabel tr[hidden] { display: none; }
+.ag-tabel td:last-child { font-weight: 600; }
+.ag-namen { list-style: none; margin: 0; padding: 0; }
+.ag-namen li + li { border-top: 1px solid var(--rand-licht); }
+.ag-namen summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.05rem 1rem; align-items: center; padding: 0.6rem 1.1rem 0.65rem; list-style: none; cursor: pointer; }
+.ag-namen summary::-webkit-details-marker { display: none; }
+.ag-namen summary:hover, .ag-namen details[open] > summary { background: #fbf8ee; }
+.ag-namen summary strong { font: 600 1.25rem/1.1 var(--cs-koppen); overflow-wrap: anywhere; }
+.ag-namen summary .cs-zacht { grid-column: 1; }
+.ag-gemiddeld { grid-area: 1 / 2 / span 2; text-align: right; font: 700 1.45rem/1 var(--cs-koppen); font-variant-numeric: tabular-nums; }
+.ag-gemiddeld small { display: block; margin-top: 0.15rem; color: var(--tekst-zacht); font: 400 0.8rem/1 var(--cs-letter); }
+.ag-namen form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.4rem 0.6rem; margin: 0; padding: 0.3rem 1.1rem 0.9rem; background: #fbf8ee; }
+.ag-namen form label { flex: 1 1 9rem; display: grid; gap: 0.2rem; font-size: 0.86rem; font-weight: 600; }
+.ag-namen form small { flex: 1 0 100%; }
+.ag-onder > div > .cs-paneel, #instellen > .cs-paneel { margin-bottom: 1.4rem; }
+#instellen > .cs-paneel:last-child { margin-bottom: 0; }
+
+/* ---------- Instellen ---------- */
+#instellen { scroll-margin-top: 1rem; }
+.ag-vaste-dagen { flex: 1 1 100%; order: 3; color: var(--tekst-zacht); font-size: 0.92rem; }
+.ag-uitzonderingen { padding: 0.9rem 1.1rem 1rem; border-top: 1px solid var(--rand); }
+.ag-uitzonderingen > h3 { margin-bottom: 0.3rem; }
+.ag-uitzonderingen > h3 span { font-family: var(--cs-letter); font-weight: 400; }
+.ag-uitzonderingen > p { margin: 0; }
+.ag-uitzondering { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; padding: 0.5rem 0; border-top: 1px solid var(--rand-licht); }
+.ag-uitzondering form { margin: 0; }
+
+/* Te smal voor kalender en paneel naast elkaar (tablet, telefoon): het paneel schuift van onderen over de pagina. */
+@media (max-width: 1200px) {
+    .ag-raster { display: block; }
+    .ag-paneel { position: fixed; z-index: 150; inset: auto 0 0; top: auto; max-height: 86vh; max-height: 86dvh; margin: 0 auto; max-width: 40rem; border-width: 4px 0 0; border-radius: 12px 12px 0 0; visibility: hidden; transform: translateY(100%); transition: transform 0.22s ease-out, visibility 0s 0.22s; }
+    .ag-paneel.open { visibility: visible; transform: none; transition: transform 0.22s ease-out; }
+    .ag-sluit { position: sticky; top: 0; z-index: 2; display: block; width: 100%; padding: 0.7rem 1rem 0.6rem; border: 0; border-bottom: 1px solid var(--rand-licht); background: var(--kaart); color: var(--blauw); font: 600 0.95rem/1 var(--cs-letter); cursor: pointer; }
+    .ag-achtergrond { position: fixed; z-index: 149; inset: 0; background: rgba(20, 26, 46, 0.5); }
+    .ag-achtergrond.open { display: block; }
+    html.ag-vast { overflow: hidden; }
+    .ag-dag-voet { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    .ag-dag, .ag-toevoegen { scroll-margin-top: 3.5rem; }  /* niet onder de knop Sluiten, als je met een link binnenkomt */
+}
+@media (max-width: 720px) {
+    .ag-affiche { grid-template-columns: minmax(0, 1fr); padding: 3.4rem 1.1rem 1.2rem; }
+    .ag-affiche-dag { font-size: 1.35rem; }
+    .ag-sticker { position: absolute; top: 2.1rem; right: 0.5rem; width: 6.6rem; height: 6.6rem; font-size: 0.82rem; }
+    .ag-sticker b { font-size: 2.3rem; }
+    .ag-sticker b.woord { font-size: 1.4rem; }
+    .ag-affiche:has(.ag-sticker) h2 { padding-right: 6.6rem; font-size: 2.3rem; text-wrap: wrap; }
+    .ag-seizoen { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .ag-seizoen li:nth-child(n+7) { border-top: 1px solid var(--rand-licht); }
+    .ag-weekdagen, .ag-week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .ag-weekdagen > :first-child, .ag-weeknr { display: none; }
+    .ag-weekdagen span { padding-left: 0; text-align: center; }
+    .ag-week { grid-template-rows: minmax(3.6rem, auto); }
+    .ag-cel { grid-column: var(--kolom); align-items: center; gap: 0.2rem; padding: 0.35rem 0.2rem; }
+    .ag-cel:first-of-type { border-left: 0; }
+    .ag-nr { align-self: center; font-size: 1.35rem; }
+    .ag-cel.vandaag .ag-nr { margin: -0.15rem 0 -0.1rem; }
+    /* Op een telefoon past er geen tekst in een vakje: een gekleurd streepje per ding, de naam staat in de dag zelf. */
+    .ag-cel .ag-bedrag, .ag-cel .ag-meer, .ag-cel > .cs-i, .ag-cel .ag-label > *, .ag-cel .ag-training, .ag-cel .ag-gesloten, .ag-cel .ag-afgelast { display: none; }
+    .ag-cel .ag-label { width: 1.6rem; height: 6px; padding: 0; border-radius: 3px; flex: none; }
+    .ag-cel.feest .ag-druk { height: 6px; background: var(--blauw-donker); }
+    .ag-cel .ag-rustig { background: var(--geel-donker); }
+    .ag-cel .ag-vraag { background: #d9822b; }
+    .ag-cel .ag-extra { background: var(--groen); }
+    .met-band .ag-cel { padding-bottom: 1.3rem; }
+    .met-band .ag-cel.gekozen::after { bottom: 1.1rem; }
+    .ag-band { grid-column: var(--van) / calc(var(--tot) + 1); height: 1.05rem; font-size: 0.72rem; line-height: 1.05rem; }
+    .ag-rij { padding-right: 0.9rem; }
+    .ag-rij-rechts { flex-direction: column; align-items: flex-end; gap: 0.15rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ag-paneel, .ag-kalender.laadt { transition: none !important; }
+}

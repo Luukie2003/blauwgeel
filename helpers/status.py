@@ -238,6 +238,7 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
         # Evenementen in de komende 7 dagen (zie Start > Agenda), en voor een beheerder twee weken vooruit wat er
         # nog moet gebeuren voor een feest dat bij Start > Feesten is klaargezet (2.30.0).
         import feesten
+        from evenementen import voor_tekst
 
         vandaag = vandaag_amsterdam()
         for e in db.execute(
@@ -265,7 +266,7 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
                 _taak(
                     f"{e['naam']} {wanneer}",
                     ("Rustige activiteit" if e["soort"] == "rustig" else "Evenement")
-                    + (f" van {e['groep']}" if e["groep"] and e["groep"].lower() not in e["naam"].lower() else "")
+                    + (f" {voor_tekst(e['groep'])}" if e["groep"] and e["groep"].lower() not in e["naam"].lower() else "")
                     + ": telt mee in de prognose",
                     "agenda",
                 )

@@ -50,12 +50,9 @@ def register_routes(app):
         ingedeeld = indeling(db, producten)  # de looproute, zie looproute.py
         loop_bijwerken(db)  # wat er in de app of op een ander toestel is afgebroken, staat hier ook niet meer
         nalopen = nalopen_nodig(db)  # eerst: op welke dagen is er sinds de vorige telling verkocht? (2.31.0)
-        if nalopen:
-            from routes.prognose import bekende_groepen
         return render_template(
             "tellen.html",
             nalopen=nalopen,
-            evenement_groepen=bekende_groepen(db) if nalopen else [],
             producten=producten,
             nu_datetime_local=now_datetime_local(),
             loop_onderbroken=loop_onderbroken(db, lijsten(ingedeeld)),

@@ -1,6 +1,7 @@
 {# 'Was er iets bijzonders?' (2.28.0): na een periode waarin veel meer verkocht is dan voorspeld, met één klik een evenement
    op die dag zetten, zodat de prognose ervan leert. Op het overzicht (dashboard_terugkoppeling) en bij Prognose en verkoop.
    p: een periode uit voorspelling.terugblik / laatste_periode; terug: 'overzicht' of 'terugblik'. #}
+{% from '_voor_wie.html' import voor_wie %}
 {% macro iets_bijzonders(p, terug) %}
 <form method="post" action="{{ url_for('prognose_evenement_toevoegen') }}" class="cs-iets-bijzonders">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -21,6 +22,7 @@
         <label>Wat was er?
             <input type="text" name="naam" maxlength="80" required placeholder="Bijvoorbeeld: Jeugdtoernooi">
         </label>
+        <div class="cs-iets-wie"><label for="bijzonder-wie-{{ terug }}">Voor wie was het?</label>{{ voor_wie(id='bijzonder-wie-' ~ terug) }}</div>
         <button type="submit" class="btn btn-geel btn-klein">Erbij zetten</button>
     </div>
 </form>
