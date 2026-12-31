@@ -6,8 +6,21 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.34.0"
+HUIDIGE_VERSIE = "2.35.0"
 WIJZIGINGEN = [
+    {
+        "versie": "2.35.0",
+        "datum": "31 december 2026",
+        "punten": [
+            "De prognose en de bestelling voor een feest rekenen nu met hoeveel mensen er komen: een feest voor 150 mensen telt zwaarder dan een voor 30. Dat leert de site van feesten waarbij het aantal bekend is. Voor feesten die al geweest zijn, vraagt de Agenda het onder 'Nog even invullen'. Met de eerste paar feesten rekent hij nog voorzichtig.",
+            "Zet je een feest op de Agenda, dan zie je meteen hoe de vorige keer ging: hoeveel mensen er waren en wat er verkocht is. Na afloop staat op de pagina van het feest ook de omzet per persoon.",
+            "Op de kalender zie je wat je wanneer moet doen. Een karretje is de dag waarop je uiterlijk bestelt, voor een feest of om na de winterstop weer open te gaan. Taken met een einddatum staan er ook op, en die zet je daar meteen op 'Klaar'.",
+            "Het affiche van een feest kan nu ook op de kantine-tv, met 'nog 9 nachtjes slapen'. Het telt zelf af en verdwijnt na afloop. Per feest vink je aan of het op de tv mag: op de Agenda of op de pagina van het feest. Zonder vinkje komt er niets op de tv.",
+            "Staat er op een dag al een feest of een thuiswedstrijd, dan zegt de Agenda dat zodra je er iets bij zet.",
+            "Op de Prognose-pagina telt 'De komende 14 dagen' alleen nog de evenementen van die 14 dagen, en niet alles wat er dit seizoen nog komt.",
+            "Opgelost op de kalender: het dagnummer van vandaag was op een feestdag niet te lezen, en van sommige namen viel de onderkant weg.",
+        ],
+    },
     {
         "versie": "2.34.0",
         "datum": "29 december 2026",
@@ -1774,16 +1787,16 @@ MODULES_UITLEG = (
 MODULES = [
     {"naam": "Voorraad & tellen", "versie": "1.22.1", "sinds": "0.1.0", "laatst": "2.34.0",
      "inhoud": "Voorraadoverzicht, in- en uitboeken, tellen (ook met de looplijst, in je eigen looproute, en eerst de dagen sinds de vorige telling nalopen), tellingen, leveringen inboeken, schaplabels en kaartjes printen"},
-    {"naam": "Bestellen & prognose", "versie": "1.30.1", "sinds": "0.4.0", "laatst": "2.34.0",
-     "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
+    {"naam": "Bestellen & prognose", "versie": "1.31.0", "sinds": "0.4.0", "laatst": "2.35.0",
+     "inhoud": "Bestellijst met de prognose erin (ook per leverancier), de bestellijst nalopen met vinkjes (ook op de computer) en het besteloverzicht voor de webshop, leveranciers, bestellen en de klaargezette bestelling als concept van de factuur, voorspelde tekorten, prognose van de verkoop met evenementen (ook naar het aantal mensen) en de vergelijking met de werkelijke verkoop, boodschappenlijst"},
     {"naam": "Producten & prijzen", "versie": "1.20.0", "sinds": "0.1.0", "laatst": "2.33.0",
      "inhoud": "Assortiment, productfoto's (ook gemaakt met de Zebra), categorieën, prijsopties, verbruiksvoorwerpen, gegevenscontrole en alle verkoopprijzen in één keer aanpassen (ook als actie), en de minimums naast de verkoop"},
     {"naam": "Geld (kassa & kluis)", "versie": "1.6.3", "sinds": "1.0.0", "laatst": "2.32.1",
      "inhoud": "Kassa tellen met vier-ogen-goedkeuring en kaartbetalingen, omzet en kassa naast elkaar, afdracht en toevoeging, kluis, geschiedenis"},
     {"naam": "Keuken", "versie": "1.8.0", "sinds": "1.6.0", "laatst": "2.30.0",
      "inhoud": "Keukenvoorraad met een eigen, blinde telling (ook als looplijst met dozen scannen, en een begintelling), inboeken per verpakking (per merk, ook door te scannen), weggooien en bijstellen, prijzen, de boodschappenlijst bij een tekort, en de herinnering voor het frituurvet, plus de keuken opzetten of opnieuw laten beginnen"},
-    {"naam": "Kantine-tv", "versie": "1.36.0", "sinds": "1.10.1", "laatst": "2.30.0",
-     "inhoud": "Prijzenscherm, dia's (in mappen, met momenten, de schijnwerper over alle tv's, effecten, griezelposters met tekeningen en feestdia's in de clubkleuren), de clubstijl, het Kerst-thema, sponsoren, standen, Man of the Match, seizoen in cijfers, video's en meldingen op het scherm, gekoppelde tv's die je op afstand beheert (ook vanaf de handterminal), zelfherstel en de timer op de tv, en het Halloween-thema, standen plakken vanaf voetbal.nl en acties die bij een feest horen"},
+    {"naam": "Kantine-tv", "versie": "1.37.0", "sinds": "1.10.1", "laatst": "2.35.0",
+     "inhoud": "Prijzenscherm, dia's (in mappen, met momenten, de schijnwerper over alle tv's, effecten, griezelposters met tekeningen en feestdia's in de clubkleuren), de clubstijl, het Kerst-thema, sponsoren, standen, Man of the Match, seizoen in cijfers, video's en meldingen op het scherm, gekoppelde tv's die je op afstand beheert (ook vanaf de handterminal), zelfherstel en de timer op de tv, en het Halloween-thema, standen plakken vanaf voetbal.nl, acties die bij een feest horen en het affiche van een feest dat aftelt"},
     {"naam": "Tablet-app", "versie": "1.1.0", "sinds": "", "laatst": "2.11.0",
      "inhoud": "Kantine Beheer op de tablet (3.3): de schermen van de handterminal-app zonder de looplijsten, met geld afdragen en storten, de verkoopdagen, het hele product bewerken en de rapporten (zoeken, boeken, voorraad en producten, factuur inboeken, bestellijst, boodschappen, prognose, tellingen bekijken, kassa en kluis, keuken, prikbord, agenda, Club van 20-aanmeldingen, kantine-tv), en de eigen tv-schermen: prijzenscherm, acties, bardiensten, uitgelicht en de wedstrijddag"},
     {"naam": "Club van 20", "versie": "1.11.6", "sinds": "1.16.0", "laatst": "1.38.0",
@@ -1800,12 +1813,12 @@ MODULES = [
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
     {"naam": "Back-ups & beheer", "versie": "1.11.0", "sinds": "0.2.0", "laatst": "2.29.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.18.0", "sinds": "0.2.0", "laatst": "2.34.0",
-     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (een kalender per maand met alle evenementen en voor wie ze zijn, en de plek voor open en dicht en de verkoopdagen), prikbord (ook met foto's), zoekbalk en de tips-pagina"},
+    {"naam": "Overzicht & prikbord", "versie": "1.19.0", "sinds": "0.2.0", "laatst": "2.35.0",
+     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (een kalender per maand met alle evenementen en voor wie ze zijn, wat je wanneer moet bestellen en doen, en de plek voor open en dicht en de verkoopdagen), prikbord (ook met foto's), zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
-    {"naam": "Feesten", "versie": "0.2.0", "sinds": "2.30.0", "laatst": "2.34.0",
-     "inhoud": "Een feest klaarzetten met voor wie en voor hoeveel mensen, dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging"},
+    {"naam": "Feesten", "versie": "0.3.0", "sinds": "2.30.0", "laatst": "2.35.0",
+     "inhoud": "Een feest klaarzetten met voor wie en voor hoeveel mensen, het affiche op de tv, dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging, ook per persoon"},
     {"naam": "Wedstrijdagenda", "versie": "0.1.0", "sinds": "2.32.0", "laatst": "2.32.0",
      "inhoud": "Aanvinken bij welke thuiswedstrijden je bent en ze met je eigen link in je telefoonagenda zetten: per dag één afspraak die meeschuift als een wedstrijd verschuift, afgelast of verzet wordt"},
     {"naam": "Techniek & beveiliging", "versie": "1.10.5", "sinds": "1.1.0", "laatst": "2.31.0",

@@ -83,7 +83,7 @@ def test_een_nieuwe_naam_typen_en_een_bekende_naam_houdt_zijn_schrijfwijze(ingel
 
 def test_voor_wie_het_was_vul_je_achteraf_in(ingelogde_client, db):
     dag = VANDAAG - timedelta(days=3)
-    nummer = _evenement(db, dag, "Feestavond")
+    nummer = _evenement(db, dag, "Feestavond", personen=80)  # zonder aantal vraagt hij daar ook naar: test_evenement_personen
     _evenement(db, VANDAAG - timedelta(days=80), "Lang geleden")
     html = ingelogde_client.get("/agenda").data.decode()
     vraag = re.search(r'id="verkocht-vraag".*?</section>', html, re.S).group(0)

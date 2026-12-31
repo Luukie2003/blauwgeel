@@ -13,7 +13,7 @@
 </div>
 {% endblock %}
 {% block inhoud %}
-{% from '_agenda_delen.html' import terug_velden, dag_paneel, dag_rij, dag_url, voor_wie_vraag, verkocht_knoppen with context %}
+{% from '_agenda_delen.html' import terug_velden, dag_paneel, dag_rij, dag_url, voor_wie_vraag, mensen_vraag, verkocht_knoppen with context %}
 {% from '_voor_wie.html' import voor_wie %}
 <link rel="stylesheet" href="{{ url_for('static', filename='agenda.css') }}?v={{ agenda_versie }}">
 {% set mag = sectie_toegang.voorraad %}
@@ -30,18 +30,23 @@
         {% if affiche.onderdelen %}
         <p class="ag-affiche-stand">{% for o in affiche.onderdelen %}<span class="fe-stip fe-{{ o.stand }}">{{ o.naam }}: {{ o.kort }}</span>{% endfor %}</p>
         {% endif %}
-        {% if beheerder %}
-        <p class="ag-affiche-knop"><a href="{{ url_for('feest_detail', evenement_id=affiche.id) if affiche.feest else url_for('feest_nieuw', voor=affiche.id) }}" class="btn btn-geel">{{ 'Naar het feest' if affiche.feest else 'Feest klaarzetten' }}</a></p>
+        {% if beheerder or sectie_toegang.kantine_tv %}
+        <div class="ag-affiche-knop">
+            {% if beheerder %}<a href="{{ url_for('feest_detail', evenement_id=affiche.id) if affiche.feest else url_for('feest_nieuw', voor=affiche.id) }}" class="btn btn-geel">{{ 'Naar het feest' if affiche.feest else 'Feest klaarzetten' }}</a>{% endif %}
+            {# Dit affiche ook op de kantine-tv (2.35.0): alleen voor wie over de tv gaat. #}
+            {% if sectie_toegang.kantine_tv %}
+            <form method="post" action="{{ url_for('agenda_evenement_tv', evenement_id=affiche.id) }}">
+                {{ terug_velden() }}
+                <label class="cs-vink"><input type="checkbox" name="op_tv" value="1"{{ ' checked' if affiche.op_tv }} onchange="this.form.submit()"> Ook op de kantine-tv</label>
+                <noscript><button type="submit" class="btn btn-rand btn-klein">Opslaan</button></noscript>
+                <a href="{{ url_for('kiosk_feestaffiche_voorbeeld', evenement_id=affiche.id) }}" target="_blank" rel="noopener">Bekijk</a>
+            </form>
+            {% endif %}
+        </div>
         {% endif %}
     </div>
-    {% set slapen = affiche.type in ('feest', 'toernooi', 'borrel') %}
-    <p class="ag-sticker">
-        {% if affiche.dagen == 0 %}<b class="woord">Vandaag</b>
-        {% elif affiche.dagen == 1 and slapen %}nog <b>1</b> nachtje slapen
-        {% elif slapen %}nog <b>{{ affiche.dagen }}</b> nachtjes slapen
-        {% elif affiche.dagen == 1 %}<b class="woord">Morgen</b>
-        {% else %}over <b>{{ affiche.dagen }}</b> dagen{% endif %}
-    </p>
+    {% set s = affiche.aftellen %}
+    <p class="ag-sticker">{{ s.boven }} <b{% if not s.groot.isdecimal() %} class="woord"{% endif %}>{{ s.groot }}</b> {{ s.onder }}</p>
     {% if affiche.daarna %}
     <p class="ag-affiche-daarna">Daarna: {% for f in affiche.daarna %}<a href="{{ dag_url(f.datum) }}" data-dag="{{ f.datum }}">{{ f.naam }} op {{ f.datum|dag_maand }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
     {% endif %}
@@ -56,26 +61,26 @@
 </section>
 {% endif %}
 
-{# ---------- Nog even invullen: wordt er verkocht, en voor wie was het? ---------- #}
+{# ---------- Nog even invullen: wordt er verkocht, voor wie was het, en hoeveel mensen waren er? ---------- #}
 {% macro vraag_verkocht(o) %}
 <li><span class="ag-vraagtekst"><strong>Wordt er verkocht?</strong> <a href="{{ dag_url(o.datum.isoformat()) }}" data-dag="{{ o.datum.isoformat() }}">{{ o.weekdag|capitalize }} {{ o.datum.day }}-{{ o.datum.month }}-{{ o.datum.year }}</a> <span class="cs-zacht">{{ o.wedstrijden|join(', ') }}</span></span>
     <span class="ag-knoppen">{{ verkocht_knoppen(o.datum.isoformat(), 'verkocht-vraag') }}</span></li>
 {% endmacro %}
-{% macro vraag_voor_wie(e) %}
-<li data-wie-vraag="{{ e.id }}"><span class="ag-vraagtekst"><strong>Voor wie was {{ e.naam }}?</strong> <a href="{{ dag_url(e.datum) }}" data-dag="{{ e.datum }}">{{ e.datum|dag_lang }}</a></span>
-    {{ voor_wie_vraag(e, 'vraag-wie-' ~ e.id, keuzes) }}</li>
+{% macro vraag_evenement(vraag, e) %}
+<li data-{{ vraag }}-vraag="{{ e.id }}"><span class="ag-vraagtekst"><strong>{{ 'Voor wie was ' ~ e.naam if vraag == 'wie' else 'Hoeveel mensen waren er op ' ~ e.naam }}?</strong> <a href="{{ dag_url(e.datum) }}" data-dag="{{ e.datum }}">{{ e.datum|dag_lang }}</a></span>
+    {{ voor_wie_vraag(e, 'vraag-wie-' ~ e.id, keuzes) if vraag == 'wie' else mensen_vraag(e, 'vraag-mensen-' ~ e.id) }}</li>
 {% endmacro %}
-{% if mag and (verkoop.onbeslist or zonder_naam) %}
+{% if mag and (verkoop.onbeslist or vragen) %}
 {% set toon = [4 - verkoop.onbeslist|length, 0]|max %}
 <section class="cs-paneel cs-paneel-let-op" id="verkocht-vraag">
     <div class="cs-paneel-kop"><h2>Nog even invullen</h2></div>
     <ul class="ag-vragen">
         {% for o in verkoop.onbeslist %}{{ vraag_verkocht(o) }}{% endfor %}
-        {% for e in zonder_naam[:toon] %}{{ vraag_voor_wie(e) }}{% endfor %}
+        {% for vraag, e in vragen[:toon] %}{{ vraag_evenement(vraag, e) }}{% endfor %}
     </ul>
-    {% if zonder_naam[toon:] %}
-    <details class="ag-vragen-meer"><summary>Nog {{ zonder_naam[toon:]|length }} zonder naam</summary>
-        <ul class="ag-vragen">{% for e in zonder_naam[toon:] %}{{ vraag_voor_wie(e) }}{% endfor %}</ul>
+    {% if vragen[toon:] %}
+    <details class="ag-vragen-meer"><summary>Nog {{ vragen[toon:]|length }} {{ 'vraag' if vragen[toon:]|length == 1 else 'vragen' }}</summary>
+        <ul class="ag-vragen">{% for vraag, e in vragen[toon:] %}{{ vraag_evenement(vraag, e) }}{% endfor %}</ul>
     </details>
     {% endif %}
 </section>
@@ -140,7 +145,9 @@
                 {% for sleutel, t in types.items() %}<label><input type="radio" name="type" value="{{ sleutel }}" data-telt="{{ t.soort }}"{% if t.patroon %} data-patroon="{{ t.patroon }}" data-volgorde="{{ raad_volgorde.index(sleutel) }}"{% endif %}>{{ icoon(sleutel) }}<span>{{ t.naam }}</span></label>{% endfor %}
             </fieldset>
             <div class="veld"><label for="ev-groep" data-straks="Voor wie is het?" data-geweest="Voor wie was het?">Voor wie is het?</label>{{ voor_wie(id='ev-groep', keuzes=keuzes) }}</div>
+            <div data-hulp="{{ url_for('agenda_hulp_vorige') }}" data-hulp-velden="naam groep groep_nieuw type soort datum" data-hulp-nodig="naam groep" aria-live="polite" hidden></div>
             <div class="veld"><label for="ev-datum">Dag</label><input type="date" id="ev-datum" name="datum" required></div>
+            <div data-hulp="{{ url_for('agenda_hulp_dag') }}" data-hulp-velden="datum" aria-live="polite" hidden></div>
             <div class="ag-naast-elkaar">
                 <div class="veld"><label for="ev-begin">Begint om</label><input type="time" id="ev-begin" name="begin"></div>
                 <div class="veld"><label for="ev-einde">Tot</label><input type="time" id="ev-einde" name="einde"></div>
@@ -150,8 +157,15 @@
             <fieldset class="ag-telt"><legend data-straks="Hoe druk wordt het aan de bar?" data-geweest="Hoe druk was het aan de bar?">Hoe druk wordt het aan de bar?</legend>
                 <label class="cs-vink"><input type="radio" name="soort" value="druk" checked> Druk</label>
                 <label class="cs-vink"><input type="radio" name="soort" value="rustig"> Rustig</label>
-                <p class="cs-zacht">De prognose rekent druk eerst als twee gewone dagen, en rustig als een klein deel van een dag. Daarna leert ze het zelf, ook per naam.</p>
+                <p class="cs-zacht">De prognose rekent druk eerst als twee gewone dagen, en rustig als een klein deel van een dag. Daarna leert ze het zelf, per naam en naar het aantal mensen.</p>
             </fieldset>
+            {% if sectie_toegang.kantine_tv %}
+            <div class="ag-telt" data-alleen-straks>
+                <input type="hidden" name="op_tv_gevraagd" value="1">
+                <label class="cs-vink"><input type="checkbox" name="op_tv" value="1"> Affiche op de kantine-tv</label>
+                <p class="cs-zacht">Iedereen in de kantine ziet dan de naam, de dag en hoeveel nachtjes slapen het nog is. Na afloop verdwijnt het vanzelf.</p>
+            </div>
+            {% endif %}
             <p class="ag-verzenden"><button type="submit" class="btn btn-geel" data-nieuw="Op de agenda zetten" data-opslaan="Opslaan">Op de agenda zetten</button></p>
             {% if beheerder %}<p class="cs-zacht" data-alleen-nieuw>Ook dia's, een bardienst en een bestelling nodig? Gebruik dan <a href="{{ url_for('feest_nieuw') }}">Feest klaarzetten</a>.</p>{% endif %}
         </form>
@@ -169,6 +183,7 @@
                 <div class="veld breed"><label for="wedstrijd_datum">Dag</label><input type="date" id="wedstrijd_datum" name="datum" required></div>
                 <div class="veld"><label for="wedstrijd_tijd">Aanvang</label><input type="time" id="wedstrijd_tijd" name="tijd"></div>
             </div>
+            <div data-hulp="{{ url_for('agenda_hulp_dag') }}" data-hulp-velden="datum" aria-live="polite" hidden></div>
             <p class="ag-verzenden"><button type="submit" class="btn btn-geel">Op de agenda zetten</button></p>
         </form>
 
@@ -199,8 +214,8 @@
     <td><a href="{{ dag_url(e.datum) }}" data-dag="{{ e.datum }}" class="cs-stil"><strong>{{ e.naam }}</strong></a>
         <div class="cs-zacht">{{ e.datum|dag_lang }}</div></td>
     <td data-wie-cel="{{ e.id }}">{% if e.groep %}{{ e.groep }}{% else %}<a href="{{ dag_url(e.datum) }}" data-dag="{{ e.datum }}">Invullen</a>{% endif %}</td>
-    <td class="cs-getal cs-verberg-smal">{{ e.personen or '' }}</td>
-    <td class="cs-getal cs-nowrap" data-omzet-evenement="{{ e.id }}" data-personen="{{ e.personen or '' }}"></td>
+    <td class="cs-getal cs-verberg-smal" data-mensen-cel="{{ e.id }}">{{ e.personen or '' }}</td>
+    <td class="cs-getal cs-nowrap" data-omzet-evenement="{{ e.id }}" data-personen="{{ e.personen or '' }}"{% if not e.alleen %} data-samen="met alles van die dag"{% endif %}></td>
 </tr>
 {% endmacro %}
 {% set aantal = evenementen.komend|length + evenementen.geweest|length %}

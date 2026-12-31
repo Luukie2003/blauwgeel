@@ -31,6 +31,7 @@ DIA_BLOKKEN = (
     ("toon_standen", "Standen"),
     ("toon_motm", "Man of the Match"),
     ("toon_seizoen", "Seizoen in cijfers"),
+    ("toon_feesten", "Feesten"),
 )
 
 MAX_NAMEN = 120

@@ -231,7 +231,7 @@ def _post(client, data):
 
 def test_de_app_loopt_de_dagen_na(ingelogde_client, db):
     assert ingelogde_client.get("/api/app/tellen/dagen").get_json() == {"nodig": False}  # nog nooit geteld
-    _telling(db)
+    _telling(db, dagen_geleden=8)  # een hele week terug, dan zitten de vaste verkoopdagen er altijd bij
     assert ingelogde_client.get("/api/app/tellen").get_json()["nalopen"] is True
     data = ingelogde_client.get("/api/app/tellen/dagen").get_json()
     assert data["nodig"] and data["keuzedagen"] and {"iso", "label", "open", "wat", "eerste"} <= set(data["dagen"][0])

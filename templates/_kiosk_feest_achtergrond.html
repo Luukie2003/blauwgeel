@@ -1,0 +1,6 @@
+{# De versiering achter een feestdia (_kiosk_sponsor_inhoud.html) en het affiche van een feest (_kiosk_feestaffiche.html): de
+   draaiende stralen, het licht en de twee slingers met vlaggetjes (kiosk_feest.VLAGGEN). #}
+<div class="fs-stralen"><svg viewBox="-100 -100 200 200" aria-hidden="true" focusable="false"><path d="M0 0L150 0L148 26ZM0 0L141 51L130 75ZM0 0L115 96L96 115ZM0 0L75 130L51 141ZM0 0L26 148L0 150ZM0 0L-26 148L-51 141ZM0 0L-75 130L-96 115ZM0 0L-115 96L-130 75ZM0 0L-141 51L-148 26ZM0 0L-150 0L-148 -26ZM0 0L-141 -51L-130 -75ZM0 0L-115 -96L-96 -115ZM0 0L-75 -130L-51 -141ZM0 0L-26 -148L0 -150ZM0 0L26 -148L51 -141ZM0 0L75 -130L96 -115ZM0 0L115 -96L130 -75ZM0 0L141 -51L148 -26Z"/></svg></div>
+<div class="fs-licht"></div>
+<svg class="fs-slinger" viewBox="0 0 1920 1080" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M-40 26Q470 236 980 44M940 44Q1450 236 1960 26"/></svg>
+{% for links, boven, hoek, kleur, wacht in slide.vlaggen %}<i class="fs-vlag" style="left: {{ links }}%; top: {{ boven }}%; --r: {{ hoek }}deg; --c: {{ kleur }}; animation-delay: -{{ wacht }}s;"></i>{% endfor %}

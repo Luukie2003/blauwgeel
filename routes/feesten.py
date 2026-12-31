@@ -10,10 +10,11 @@ import feesten
 import kiosk_momenten
 import mail
 from database import get_db
-from evenementen import gekozen_groep, groep_voor, lees_personen, schoon_groep
+from evenementen import gekozen_groep, groep_voor, lees_personen, per_persoon, schoon_groep
 from helpers import KIOSK_TIJD_PATROON, komma
 from helpers.tijd import datum_lang, vandaag_amsterdam
 from productkaart import KEUKEN_CATEGORIE
+from voorspelling.basis import gewone_groottes
 
 MAX_NOTITIE = 2000
 MAX_JAREN = 2  # een feest over meer dan twee jaar (of zo lang geleden) is een typefout in het jaartal
@@ -188,7 +189,9 @@ def register_routes(app):
             venster=feesten.tv_venster(datum, *feesten.tijden(feest)),
             voorbeeld=voorbeeld,
             eerder=_voorbeelden(db, vandaag, feest["id"]),
-            drukte=feesten.DRUKTE,
+            per_persoon=feesten.verhouding_mensen(feest, voorbeeld) is not None,
+            drukte=feesten.DRUKTE_PER_PERSOON if feesten.verhouding_mensen(feest, voorbeeld) else feesten.DRUKTE,
+            gewoon_feest=gewone_groottes(db)["druk"][0],
             map=map_,
             map_status=kiosk_momenten.map_status(map_) if map_ else None,
             dias=[{"dia": d, "let_op": feesten.let_op(d) if voorbeeld and not geweest else None} for d in dias],
@@ -223,7 +226,7 @@ def register_routes(app):
         db.execute("UPDATE evenementen SET klaargezet = 1 WHERE id = ?", (evenement_id,))
         if "groep" in request.form:
             db.execute("UPDATE evenementen SET groep = ?, personen = ? WHERE id = ?",
-                       (schoon_groep(db, gekozen_groep(request.form)), lees_personen(request.form.get("personen")), evenement_id))
+                       (schoon_groep(db, gekozen_groep(request.form)), lees_personen(request.form.get("personen"), feest), evenement_id))
         db.commit()
         flash("Opgeslagen." + (" De dia's, de acties en de taken die nog open staan, zijn mee verschoven."
                                if request.form.get("schuif_mee") and (datum.isoformat(), begin, einde)
@@ -425,13 +428,16 @@ def register_routes(app):
             return ""
         voorbeeld = feesten.vind(db, feest["voorbeeld_id"])
         uitkomst = feesten.resultaat(db, feest)
+        vorig = feesten.resultaat(db, voorbeeld) if voorbeeld and uitkomst else None
         return render_template(
             "_feest_resultaat.html",
             feest=feest,
             datum=feesten.datum_van(feest),
             uitkomst=uitkomst,
             voorbeeld=voorbeeld,
-            vorig=feesten.resultaat(db, voorbeeld) if voorbeeld and uitkomst else None,
+            vorig=vorig,
+            persoon=per_persoon(db, feest, uitkomst["omzet"]) if uitkomst else None,
+            persoon_toen=per_persoon(db, voorbeeld, vorig["omzet"]) if vorig else None,
             top=feesten.TOP,
             nog_bezig=feesten.datum_van(feest) >= datetime.now().date(),
         )

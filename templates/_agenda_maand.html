@@ -33,5 +33,5 @@
         {% for b in week.banden %}<span class="ag-band{{ ' begint' if b.begint }}{{ ' eindigt' if b.eindigt }}" style="--van: {{ b.van }}; --tot: {{ b.tot }}" aria-hidden="true">{{ b.tekst }}</span>{% endfor %}
     </div>
     {% endfor %}
-    <p class="ag-uitleg" aria-hidden="true"><span class="ag-label ag-druk">feest of toernooi</span><span class="ag-label ag-rustig">rustig</span><span class="ag-label ag-thuis">{{ icoon('bal') }}thuis</span><span class="ag-uitleg-dicht">kantine dicht</span></p>
+    <p class="ag-uitleg" aria-hidden="true"><span class="ag-label ag-druk">feest of toernooi</span><span class="ag-label ag-rustig">rustig</span><span class="ag-label ag-thuis">{{ icoon('bal') }}thuis</span>{% if 'bestel' in blad.doen %}<span class="ag-label ag-bestel">{{ icoon('bestellen') }}uiterlijk bestellen</span>{% endif %}{% if 'taak' in blad.doen %}<span class="ag-label ag-taak">{{ icoon('vink') }}taak</span>{% endif %}<span class="ag-uitleg-dicht">kantine dicht</span></p>
 </div>

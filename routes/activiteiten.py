@@ -5,10 +5,11 @@ De formulieren voor een nieuw evenement, uitzonderingen, de vaste verkoopdagen e
 routes (routes/prognose.py, routes/dashboard.py) en komen met terug=agenda hier terug, bij de dag waar je was."""
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import flash, jsonify, redirect, render_template, request, session, url_for
 
+import agenda_doen
 import evenementen
 import feesten
 import taakstatus
@@ -34,7 +35,7 @@ from voorspelling import _WEEKDAG, maak_prognose, verdeling
 
 GEWEEST_MAX_DAGEN = 42  # zo ver terug laat de agenda de dagen sinds de laatste telling hooguit zien
 VERWACHT_DAGEN = 28  # zo ver vooruit staat de verwachte omzet op de kalender
-VRAAG_DAGEN = 56  # zo lang vraagt de agenda nog voor wie een evenement was
+VRAAG_DAGEN = 56  # zo lang vraagt de agenda nog voor wie een evenement was, en hoeveel mensen er waren
 DAARNA = 3  # zo veel feesten staan er op het affiche onder 'Daarna'
 
 
@@ -51,11 +52,11 @@ def _teamagenda(db):
     return {"aantal": aantal, "tekst": tekst, "ok": taak["stand"] in ("ok", "wacht"), "melding": taak["melding"]}
 
 
-def _kalender(db, vandaag):
+def _kalender(db, vandaag, doen):
     """De maand die je bekijkt (?maand=2027-01, of ?dag=2027-01-16 voor een dag), met de dag die openstaat."""
     gekozen = lees_dag(request.args.get("dag"))
     maand = kies_maand(request.args.get("maand"), gekozen, vandaag)
-    blad = bouw_maand(db, vandaag, maand)
+    blad = bouw_maand(db, vandaag, maand, doen)
     return {"blad": blad, "seizoen": seizoensbalk(db, maand, vandaag),
             "gekozen_dag": begin_dag(blad, gekozen, vandaag).isoformat(), "vandaag": vandaag.isoformat()}
 
@@ -69,8 +70,9 @@ def _affiche(db, vandaag, beheerder):
     eerste, *rest = feestjes
     klaargezet = feesten.is_klaargezet(db, eerste)
     dag = feesten.datum_van(eerste)
+    beschrijving = evenementen.beschrijf(eerste, klaargezet)
     return {
-        **evenementen.beschrijf(eerste, klaargezet), "dagen": (dag - vandaag).days,
+        **beschrijving, "aftellen": evenementen.aftellen(beschrijving["type"], (dag - vandaag).days),
         "voor": evenementen.voor_tekst(eerste["groep"]), "tijd": evenementen.tijd_tekst(eerste),
         "onderdelen": feesten.onderdelen(db, eerste) if beheerder and klaargezet else [],
         "daarna": rest[:DAARNA],
@@ -90,7 +92,10 @@ def register_routes(app):
         db = get_db()
         vandaag = vandaag_amsterdam()
         dagen = kies_dagen(request.args.get("dagen"))
-        context = {**_kalender(db, vandaag), "dagen": dagen, "dagen_keuzes": DAGEN_KEUZES}
+        beheerder = session.get("gebruiker_rol") == "beheerder"
+        voorraad = heeft_sectie_toegang(session.get("gebruiker_rol"), session.get("gebruiker_secties"), "voorraad")
+        doen = agenda_doen.te_doen(db, session.get("gebruiker_id"), beheerder, voorraad)
+        context = {**_kalender(db, vandaag, doen), "dagen": dagen, "dagen_keuzes": DAGEN_KEUZES}
         if request.args.get("deel") == "maand":  # bladeren op de kalender (static/agenda.js)
             return render_template("_agenda_deel.html", **context)
         telling = laatste_telling(db)
@@ -98,15 +103,15 @@ def register_routes(app):
         if telling is not None:
             eerste = min(vandaag, max(eerste_dag_na(telling), vandaag - timedelta(days=GEWEEST_MAX_DAGEN)))
             geweest = bouw_agenda(db, vandaag, van=eerste, tot=vandaag - timedelta(days=1))
-        weken = bouw_agenda(db, vandaag, dagen)
+        weken = bouw_agenda(db, vandaag, dagen, doen=doen)
         op_kalender = {d["datum"] for w in context["blad"]["weken"] for d in w["dagen"]}
         context.update(
-            affiche=_affiche(db, vandaag, session.get("gebruiker_rol") == "beheerder"),
+            affiche=_affiche(db, vandaag, beheerder),
             weken=weken, geweest=geweest, laatste_telling=telling,
             # Dagen uit de lijsten die niet op dit kalenderblad staan: ook die klik je aan voor het paneel ernaast.
             andere_dagen=[d for w in geweest + weken for d in w["dagen"] if d["datum"] not in op_kalender],
         )
-        if heeft_sectie_toegang(session.get("gebruiker_rol"), session.get("gebruiker_secties"), "voorraad"):
+        if voorraad:
             from routes.prognose import verkoop_context
 
             alles = evenementen.lijst(db, vandaag)
@@ -114,7 +119,10 @@ def register_routes(app):
             context.update(
                 verkoop=verkoop_context(db),
                 evenementen=alles,
-                zonder_naam=[e for e in alles["geweest"] if not e["groep"] and e["datum"] >= grens],
+                vragen=[
+                    (vraag, e) for e in alles["geweest"] if e["datum"] >= grens for vraag, open_ in (
+                        ("wie", not e["groep"]), ("mensen", e["soort"] == "druk" and e["personen"] is None)) if open_
+                ],
                 stand=evenementen.per_naam(db, vandaag),
                 types=evenementen.TYPES,
                 raad_volgorde=evenementen.RAAD_VOLGORDE,
@@ -157,7 +165,8 @@ def register_routes(app):
             flash(f"{bestaand['naam']} staat klaar bij Start, Feesten. Een beheerder kan het wijzigen.", "error")
             return redirect(terug_url(url_for("agenda"), dag=feesten.datum_van(bestaand)))
         vandaag = vandaag_amsterdam()
-        velden, fout = evenementen.uit_formulier(db, request.form, vandaag, bestaand)
+        mag_tv = heeft_sectie_toegang(session.get("gebruiker_rol"), session.get("gebruiker_secties"), "kantine_tv")
+        velden, fout = evenementen.uit_formulier(db, request.form, vandaag, bestaand, mag_tv)
         if fout:
             flash(fout, "error")
             return redirect(terug_url(url_for("agenda"), dag=feesten.datum_van(bestaand)))
@@ -165,10 +174,25 @@ def register_routes(app):
         diensten = len(feesten.bardiensten_van(db, bestaand)) if velden["datum"] != bestaand["datum"] else 0
         evenementen.wijzig(db, bestaand, velden, vandaag)
         flash(f"{velden['naam']} is opgeslagen.", "success")
+        if velden["op_tv"] != bestaand["op_tv"]:
+            flash(*evenementen.tv_bericht(db, evenement_id, datetime.now()))
         if diensten:
             oud = feesten.datum_van(bestaand)
             flash(f"De bardienst van {oud.day}-{oud.month} staat nog op die dag. Zet hem zo nodig over bij Kantine-tv, Bardienst.", "warning")
         return redirect(terug_url(url_for("agenda") + f"#dag-{dag.isoformat()}", dag=dag))
+
+    @app.route("/agenda/evenement/<int:evenement_id>/tv", methods=["POST"])
+    def agenda_evenement_tv(evenement_id):
+        """Het affiche op de kantine-tv zetten, of eraf halen: het vinkje op het affiche van de agenda en op de pagina van een
+        feest. Voor wie over de tv gaat."""
+        db = get_db()
+        if feesten.vind(db, evenement_id) is None:
+            flash("Dat evenement staat er niet (meer).", "error")
+            return redirect(url_for("agenda"))
+        db.execute("UPDATE evenementen SET op_tv = ? WHERE id = ?", (1 if request.form.get("op_tv") else 0, evenement_id))
+        db.commit()
+        flash(*evenementen.tv_bericht(db, evenement_id, datetime.now()))
+        return redirect(terug_url(url_for("feest_detail", evenement_id=evenement_id, _anchor="affiche")))
 
     @app.route("/agenda/evenement/<int:evenement_id>/voor-wie", methods=["POST"])
     def agenda_evenement_voor_wie(evenement_id):
@@ -189,6 +213,54 @@ def register_routes(app):
             return jsonify({"ok": True, "melding": tekst, "naam": groep, "tekst": evenementen.voor_tekst(groep)})
         flash(tekst, "success")
         return redirect(terug_url(url_for("agenda"), dag=feesten.datum_van(bestaand)))
+
+    @app.route("/agenda/evenement/<int:evenement_id>/mensen", methods=["POST"])
+    def agenda_evenement_mensen(evenement_id):
+        """Alleen invullen hoeveel mensen er waren, of (onbekend=1) dat niemand het meer weet: dan vraagt de agenda er niet meer
+        naar. De prognose leert ermee wat er per persoon verkocht wordt, zie voorspelling.basis.grootte_gewicht."""
+        db = get_db()
+        bestaand = feesten.vind(db, evenement_id)
+        weet_niet = request.form.get("onbekend") == "1"
+        personen = evenementen.WEET_NIET if weet_niet else evenementen.lees_personen(request.form.get("personen"))
+        if bestaand is None or personen is None:
+            tekst = "Dat evenement staat er niet (meer)." if bestaand is None else "Vul een aantal in, bijvoorbeeld 80."
+            if is_ajax_verzoek():
+                return jsonify({"ok": False, "melding": tekst})
+            flash(tekst, "error")
+            return redirect(terug_url(url_for("agenda")))
+        db.execute("UPDATE evenementen SET personen = ? WHERE id = ?", (personen, evenement_id))
+        db.commit()
+        tekst = (f"{bestaand['naam']}: niet bekend hoeveel mensen er waren." if weet_niet else
+                 f"{bestaand['naam']}: ongeveer {personen} {'persoon' if personen == 1 else 'mensen'}.")
+        if is_ajax_verzoek():
+            return jsonify({"ok": True, "melding": tekst, "personen": personen})
+        flash(tekst, "success")
+        return redirect(terug_url(url_for("agenda"), dag=feesten.datum_van(bestaand)))
+
+    @app.route("/agenda/hulp/dag")
+    def agenda_hulp_dag():
+        """Bij het invullen (data-hulp in static/gedeeld.js): wat er op de gekozen dag al is."""
+        dag = lees_dag(request.args.get("datum"))
+        al = evenementen.die_dag(get_db(), dag.isoformat(), request.args.get("behalve", type=int)) if dag else None
+        return render_template("_agenda_hulp.html", die_dag=al)
+
+    @app.route("/agenda/hulp/vorige-keer")
+    def agenda_hulp_vorige():
+        """Bij het invullen: hoe het de vorige keer ging, met hoeveel mensen en wat er verkocht is. Het evenement dat het meest
+        lijkt op wat er is ingevuld, of (evenement=) dat ene."""
+        db = get_db()
+        vandaag, dag = vandaag_amsterdam(), lees_dag(request.args.get("datum"))
+        groep = evenementen.schoon_groep(db, evenementen.gekozen_groep(request.args))
+        if request.args.get("evenement"):
+            vorige = feesten.vind(db, request.args.get("evenement", type=int))
+        else:
+            vorige = evenementen.vorige_keer(
+                db, min(vandaag, dag or vandaag).isoformat(), request.args.get("naam"), groep,
+                "rustig" if request.args.get("soort") == "rustig" else "druk", request.args.get("type"),
+                request.args.get("behalve", type=int))
+        return render_template(
+            "_agenda_hulp.html", vorige=evenementen.hoe_het_ging(db, vorige) if vorige else None, vandaag=vandaag.isoformat(),
+            voor=evenementen.voor_tekst(groep) if vorige and groep and (vorige["groep"] or "").lower() == groep.lower() else "")
 
     @app.route("/agenda/naam", methods=["POST"])
     def agenda_naam_wijzigen():

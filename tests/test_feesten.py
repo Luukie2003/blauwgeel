@@ -537,7 +537,8 @@ def test_alleen_voor_beheerders_en_alleen_drukke_evenementen(app, ingelogde_clie
     assert client.get(f"/feesten/{feest['id']}", follow_redirects=True).request.path != f"/feesten/{feest['id']}"
     assert _post(client, f"/feesten/{feest['id']}/verwijderen").status_code in (200, 403) and feesten.vind(db, feest["id"])
     tekst = client.get("/agenda").data.decode()
-    assert "Pubquiz" in tekst and f"/feesten/{feest['id']}" not in tekst
+    assert "Pubquiz" in tekst and f'"/feesten/{feest["id"]}' not in tekst  # geen link naar een pagina die niet opengaat
+    assert client.get(f"/kiosk/feesten/{feest['id']}/affiche").status_code == 200  # wel het voorbeeld voor de tv (2.35.0)
     assert 'href="/agenda"' in client.get("/").data.decode()
 
 

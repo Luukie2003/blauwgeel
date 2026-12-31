@@ -58,6 +58,7 @@
 </div>
 {% endif %}
 
+{% macro mensen(dag) %}{% if dag.personen %}, {{ dag.personen }} {{ 'persoon' if dag.personen == 1 else 'mensen' }}{% endif %}{% endmacro %}
 <div class="kaart">
     <h2>Dag voor dag</h2>
     {% set maximum = (prognose.dagen_overzicht|map(attribute='omzet')|max) or 1 %}
@@ -81,8 +82,8 @@
                     <td>
                         {% if not dag.open %}<span class="badge badge-neutraal" title="Op deze dag wordt niet verkocht, zie Verkoopdagen hierboven">gesloten</span>{% endif %}
                         {% if dag.wedstrijden %}<span class="badge badge-ok">&#9917; {{ dag.wedstrijden }}x thuis</span>{% endif %}
-                        {% if dag.evenementen %}<span class="badge badge-laag" title="Zie Evenementen hierboven">evenement</span>{% endif %}
-                        {% if dag.rustig %}<span class="badge badge-neutraal" title="Zie Evenementen hierboven">rustige activiteit</span>{% endif %}
+                        {% if dag.evenementen %}<span class="badge badge-laag" title="Staat op de agenda">evenement{{ mensen(dag) }}</span>{% endif %}
+                        {% if dag.rustig %}<span class="badge badge-neutraal" title="Staat op de agenda">rustige activiteit{{ mensen(dag) }}</span>{% endif %}
                         {% if dag.training %}<span class="badge badge-neutraal">Training</span>{% endif %}
                         {% if dag.weer_score == 1 %}<span class="badge badge-in" title="Warm en droog">&#9728;&#65039; mooi weer</span>
                         {% elif dag.weer_score == -1 %}<span class="badge badge-uit" title="Veel kans op regen">&#127783;&#65039; regen</span>{% endif %}
@@ -224,6 +225,16 @@
     <p class="tekst-zacht" style="margin:0.3rem 0 0.6rem">Een 'gewone dag' is een verkoopdag zonder wedstrijd, training of
         evenement. Staat de trainingsavond ver onder nul, dan is een woensdag veel rustiger dan een wedstrijddag: de
         tabel hierboven laat in euro's zien wat dat betekent.</p>
+    {% endif %}
+    {# Het aantal mensen bij een evenement (2.35.0, voorspelling/basis.py: gewone_groottes). #}
+    {% if m.groottes %}
+    {% set feest_mensen, feest_telt = m.groottes.druk %}
+    <p style="margin:0 0 0.6rem" id="mensen-uitleg"><strong>Hoeveel mensen er komen:</strong>
+        {% if feest_mensen %}een gewoon feest is hier ongeveer {{ feest_mensen|round|int }} mensen. Staat er bij een feest een ander aantal op de
+        <a href="{{ url_for('agenda') }}">agenda</a>, dan rekent de prognose met meer of minder{% if feest_telt < 0.7 %}, maar nog voorzichtig: van weinig feesten is
+        het aantal bekend{% endif %}.
+        {% else %}van nog geen enkel feest is ingevuld hoeveel mensen er waren. Vul je dat in op de <a href="{{ url_for('agenda') }}">agenda</a>, dan leert
+        de prognose wat er per persoon verkocht wordt.{% endif %}</p>
     {% endif %}
     {% if m.nauwkeurigheid %}
     <p style="margin-bottom:0.4rem">

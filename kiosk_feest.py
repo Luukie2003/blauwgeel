@@ -186,9 +186,30 @@ def delen(titel, regels, met_tekening, label=None, wolk=False, foto=False):
     }
 
 
+# Het affiche van een feest dat eraan komt (2.35.0): links de naam, de dag op een lint en de tijd, rechts de ster die aftelt.
+_AFFICHE_TITEL = (55, 26)  # de ruimte voor de naam (breedte, hoogte in vw), over hooguit vier regels
+_MAX_AFFICHE = 11.5
+_MAX_DAG = 4.2
+_LINT_RAND = 3.7  # em: de staarten van het lint en de ruimte om de tekst
+_LINT_AFSTAND = 0.07  # em per letter, zoals .fs-lint in kiosk_effecten.css
+
+
+def affiche(naam, dag, tijd, aftellen):
+    """Wat er op het affiche van een feest staat, met de lettergroottes die passen, voor _kiosk_feestaffiche.html.
+    dag: 'vrijdag 9 januari'; tijd: '20:00 tot 01:00 uur' (of ''); aftellen: zie evenementen.aftellen."""
+    regels, titel_vw = _passend(naam, *_AFFICHE_TITEL, 4, _maat, lambda r: _REGEL_TITEL, lambda aantal: _MAX_AFFICHE)
+    dag_breed = _maat(dag) + (_LINT_AFSTAND - _LETTERAFSTAND) * len(dag) + _LINT_RAND
+    return {
+        "titel_regels": regels, "titel_vw": titel_vw,
+        "dag": dag, "dag_vw": round(min(_MAX_DAG, _AFFICHE_TITEL[0] / dag_breed), 2), "tijd": tijd,
+        "boven": aftellen["boven"], "groot": aftellen["groot"], "is_getal": aftellen["groot"].isdecimal(),
+        "onder": aftellen["onder"].split(),  # elk woord op zijn eigen regel: dat past in de ster en is van ver te lezen
+    }
+
+
 def _vlaggen():
     """De vlaggetjes aan twee slingers over de bovenkant: (links, boven in %, draaiing, kleur, vertraging). Ze hangen aan
-    een boog (dezelfde als de lijn in _kiosk_sponsor_inhoud.html, op een vlak van 1920 bij 1080)."""
+    een boog (dezelfde als de lijn in _kiosk_feest_achtergrond.html, op een vlak van 1920 bij 1080)."""
     kleuren = (GEEL, "#ffffff", "#4f7dff")
     bogen = (((-40, 26), (470, 236), (980, 44)), ((940, 44), (1450, 236), (1960, 26)))
     uit = []

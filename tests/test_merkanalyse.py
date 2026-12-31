@@ -1,14 +1,15 @@
 """Merkanalyse (2.19.0): alles over één merk voor een gesprek met de vertegenwoordiger."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from pdf_tekst import pdf_tekst
 from test_bestelvoorstel import _product
 
 import merkanalyse
+from helpers.tijd import vandaag_amsterdam
 
-VANDAAG = date(2026, 11, 25)
+VANDAAG = vandaag_amsterdam()
 
 
 def _merk(db, naam, voorraad, categorie="Mix", merk=None, inkoop=12.0, gearchiveerd=0):

@@ -644,6 +644,39 @@ document.addEventListener("input", function (e) {
     lijst.value = voorWieInTekst(lijst, e.target.value);
 });
 
+// ---------- Hulp bij het invullen (2.35.0) ----------
+// <div data-hulp="/agenda/hulp/dag" data-hulp-velden="datum" hidden></div> in een formulier: verandert een van die velden, dan
+// haalt dit met wat er is ingevuld de hulp op (HTML) en laat die zien, bijvoorbeeld wat er die dag al op de agenda staat. Is
+// er niets te melden, dan blijft het vak weg. data-hulp-nodig: de velden waarvan er minstens een ingevuld moet zijn (anders:
+// data-hulp-velden); data-hulp-behalve: het nummer van wat je aan het wijzigen bent. Lukt het ophalen niet, dan maar zonder.
+function hulpBijwerken(formulier, veldnaam) {
+    formulier.querySelectorAll("[data-hulp]").forEach(function (vak) {
+        var velden = vak.dataset.hulpVelden.split(" ");
+        if (veldnaam && velden.indexOf(veldnaam) < 0) return;
+        function waarde(naam) { var veld = formulier.elements[naam]; return veld ? veld.value : ""; }
+        var vraag = "";
+        if ((vak.dataset.hulpNodig || vak.dataset.hulpVelden).split(" ").some(waarde)) {
+            var zoek = new URLSearchParams();
+            velden.forEach(function (naam) { if (waarde(naam)) zoek.set(naam, waarde(naam)); });
+            if (vak.dataset.hulpBehalve) zoek.set("behalve", vak.dataset.hulpBehalve);
+            vraag = zoek.toString();
+        }
+        if (vraag === (vak.dataset.gevraagd || "")) return;
+        vak.dataset.gevraagd = vraag;
+        if (!vraag) { vak.hidden = true; vak.innerHTML = ""; return; }
+        fetch(vak.dataset.hulp + "?" + vraag, { credentials: "same-origin" }).then(function (antwoord) {
+            return antwoord.ok && !antwoord.redirected ? antwoord.text() : "";
+        }).catch(function () { return ""; }).then(function (html) {
+            if (vak.dataset.gevraagd !== vraag) return;  // er is intussen al iets anders ingevuld
+            vak.innerHTML = html;
+            vak.hidden = !html.trim();
+        });
+    });
+}
+document.addEventListener("change", function (e) {
+    if (e.target.form && e.target.name) hulpBijwerken(e.target.form, e.target.name);
+});
+
 // Turven: een invoerveld met data-turf="1,5,24:krat" krijgt knoppen om er snel iets bij op te tellen, zoals je dat met
 // streepjes op papier doet (+1, +5, een hele krat) en een knop om er een af te halen. Een stap met een naam erachter
 // (24:krat) toont die naam op de knop. Het veld zelf blijft gewoon een getal dat je ook kunt typen.

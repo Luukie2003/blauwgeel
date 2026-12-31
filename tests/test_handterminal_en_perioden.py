@@ -1,10 +1,13 @@
 """Het startscherm en de tabbalk van de handterminal, en een uitzondering voor een hele periode (bijv. de winterstop)."""
 
-from datetime import date
+from datetime import timedelta
 
 from conftest import stel_csrf_token_in as _csrf
 
+from helpers.tijd import vandaag_amsterdam
 from voorspelling import lees_kalender
+
+VANDAAG = vandaag_amsterdam()
 
 
 # ---------- Uitzondering voor een periode ----------
@@ -17,17 +20,19 @@ def _periode(client, van, tot, status="dicht", opmerking="Winterstop"):
 
 
 def test_winterstop_als_periode(ingelogde_client, db):
-    _periode(ingelogde_client, "2026-12-23", "2027-01-10")
+    van = VANDAAG + timedelta(days=9 - VANDAAG.weekday())  # de woensdag van volgende week
+    tot = van + timedelta(days=18)  # en dan t/m de zondag van ruim twee weken later
+    _periode(ingelogde_client, van.isoformat(), tot.isoformat())
     rijen = db.execute("SELECT datum, open, opmerking FROM verkoop_uitzonderingen ORDER BY datum").fetchall()
-    assert len(rijen) == 19 and rijen[0]["datum"] == "2026-12-23" and rijen[-1]["datum"] == "2027-01-10"
+    assert len(rijen) == 19 and rijen[0]["datum"] == van.isoformat() and rijen[-1]["datum"] == tot.isoformat()
     assert all(r["open"] == 0 and r["opmerking"] == "Winterstop" for r in rijen)
 
     # Een woensdag in de winterstop is dicht, ook voor de prognose.
-    woensdag = date(2026, 12, 30)
+    woensdag = van + timedelta(days=7)
     assert lees_kalender(db, woensdag, woensdag)[woensdag]["open"] is False
 
     tekst = ingelogde_client.get("/prognose").data.decode()
-    assert "t/m zondag 10-1-2027" in tekst and "(19 dagen)" in tekst and tekst.count("Winterstop") >= 1
+    assert f"t/m zondag {tot.day}-{tot.month}-{tot.year}" in tekst and "(19 dagen)" in tekst and tekst.count("Winterstop") >= 1
 
 
 def test_periode_in_een_keer_verwijderen(ingelogde_client, db):
@@ -39,8 +44,8 @@ def test_periode_in_een_keer_verwijderen(ingelogde_client, db):
 
 
 def test_losse_dagen_blijven_losse_regels(ingelogde_client, db):
-    for datum, opmerking in (("2026-11-04", "Bekerwedstrijd"), ("2026-11-05", "Vergadering")):
-        _periode(ingelogde_client, datum, "", status="open", opmerking=opmerking)
+    for dagen, opmerking in ((3, "Bekerwedstrijd"), (4, "Vergadering")):
+        _periode(ingelogde_client, (VANDAAG + timedelta(days=dagen)).isoformat(), "", status="open", opmerking=opmerking)
     tekst = ingelogde_client.get("/agenda").data.decode()  # sinds 2.31.0 staan de uitzonderingen op de agenda
     assert "Bekerwedstrijd" in tekst and "Vergadering" in tekst and "(2 dagen)" not in tekst
 

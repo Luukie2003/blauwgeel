@@ -115,6 +115,9 @@ KOLOM_MIGRATIES = [
     ("evenementen", "personen", "INTEGER"),
     ("evenementen", "bijzonderheden", "TEXT"),
     ("evenementen", "klaargezet", "INTEGER NOT NULL DEFAULT 0"),
+    # Het affiche op de kantine-tv, dat aftelt tot het evenement (2.35.0, zie evenementen.op_tv). Per evenement vink je aan
+    # of het erop mag: een verhuur of een verjaardag hoeft niet iedereen te zien.
+    ("evenementen", "op_tv", "INTEGER NOT NULL DEFAULT 0"),
     ("taken", "evenement_id", "INTEGER"),
     # Een actie die bij een feest hoort, staat alleen tussen deze tijden op het prijzenscherm; zonder tijden altijd.
     ("kiosk_acties", "evenement_id", "INTEGER"),
@@ -470,6 +473,12 @@ KOLOM_MIGRATIES = [
     ("verkoop_uitzonderingen", "bevestigd", "INTEGER NOT NULL DEFAULT 0"),
     # Wanneer de dagen sinds de laatste telling voor het laatst zijn nagelopen (zie activiteiten.moet_nalopen).
     ("instellingen", "dagen_nagelopen_op", "TEXT"),
+    # De affiches van de feesten die eraan komen, als onderdeel van de diashow (2.35.0). Staat meteen aan: er komt pas iets
+    # op de tv als je bij een feest het vinkje zet.
+    ("kiosk_scherm_instellingen", "toon_feesten", "INTEGER NOT NULL DEFAULT 1"),
+    ("kiosk_scherm_instellingen", "feesten_volgorde", "INTEGER NOT NULL DEFAULT 7"),
+    ("kiosk_scherm_instellingen", "feesten_duur_seconden", "INTEGER NOT NULL DEFAULT 12"),
+    ("kiosk_scherm_instellingen", "avond_feesten", "INTEGER NOT NULL DEFAULT 1"),
 ]
 
 

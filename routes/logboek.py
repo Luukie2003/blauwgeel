@@ -66,6 +66,8 @@ LOGBOEK_ACTIES = {
     "agenda_dag": "Kantine open of gesloten gezet",
     "agenda_evenement_wijzigen": "Evenement op de agenda gewijzigd",
     "agenda_evenement_voor_wie": "Ingevuld voor wie een evenement was",
+    "agenda_evenement_mensen": "Ingevuld hoeveel mensen er bij een evenement waren",
+    "agenda_evenement_tv": "Affiche van een evenement op de kantine-tv gezet of eraf gehaald",
     "agenda_naam_wijzigen": "Naam bij 'Voor wie' gewijzigd",
     "tellen_dagen": "Dagen sinds de vorige telling nagelopen",
     "looproute_pagina": "Looproute voor het tellen gewijzigd",

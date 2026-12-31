@@ -3,7 +3,7 @@ verkocht, welke producten raken op en wat moet er besteld worden. De
 rekenregels staan in voorspelling.py. Hier staat ook het instellen van de
 verkoopdagen (standaard woensdag en zaterdag, met uitzonderingen per datum)."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import flash, redirect, render_template, request, session, url_for
 
@@ -12,9 +12,10 @@ import feesten
 import seizoen_in_cijfers
 import sluitperiode
 from database import get_db
-from evenementen import uit_formulier
+from evenementen import tv_bericht, uit_formulier
 from helpers import bereken_komende_thuiswedstrijden, now_str
 from helpers.tijd import vandaag_amsterdam
+from helpers.toegang import heeft_sectie_toegang
 from helpers.web import terug_url
 from voorspelling import (
     _WEEKDAG,
@@ -82,14 +83,12 @@ def verkoop_context(db):
     }
 
 
-def alle_evenementen(db):
-    """De evenementen vanaf acht weken geleden: [{id, datum (date), naam, soort, groep, geweest, feest (er is al iets voor
-    klaargezet bij Start > Feesten)}]."""
-    grens = (date.today() - timedelta(days=UITZONDERINGEN_TERUG_DAGEN)).isoformat()
+def komende_evenementen(db, vandaag, dagen):
+    """De evenementen van vandaag tot en met zo veel dagen verder: [{"datum" (date), "naam"}], het eerste voorop."""
     return [
-        {"id": r["id"], "datum": date.fromisoformat(r["datum"]), "naam": r["naam"], "soort": r["soort"] or "druk",
-         "groep": r["groep"], "geweest": r["datum"] < date.today().isoformat(), "feest": feesten.is_klaargezet(db, r)}
-        for r in db.execute("SELECT * FROM evenementen WHERE datum >= ? ORDER BY datum, id", (grens,)).fetchall()
+        {"datum": date.fromisoformat(r["datum"]), "naam": r["naam"]}
+        for r in db.execute("SELECT datum, naam FROM evenementen WHERE datum BETWEEN ? AND ? ORDER BY datum, id",
+                            (vandaag.isoformat(), (vandaag + timedelta(days=dagen)).isoformat())).fetchall()
     ]
 
 
@@ -114,7 +113,7 @@ def register_routes(app):
             verkoop=verkoop,
             perioden=[u for u in verkoop["uitzonderingen"] if u["dagen"] > 1 and u["tot"] >= vandaag],
             thuiswedstrijden=bereken_komende_thuiswedstrijden(db, dagen=14, inclusief_afgelast=True),
-            evenementen=alle_evenementen(db),
+            evenementen=komende_evenementen(db, vandaag, 14),
         )
 
     @app.route("/prognose/resultaat")
@@ -273,13 +272,15 @@ def register_routes(app):
         rekent die dag als verkoopdag met een eigen effect per soort, dat ze na een paar keer zelf bijleert. De agenda stuurt
         meer mee (wat voor iets, voor wie, tijden, hoeveel mensen), zie evenementen.uit_formulier."""
         db = get_db()
-        velden, fout = uit_formulier(db, request.form, vandaag_amsterdam())
+        mag_tv = heeft_sectie_toegang(session.get("gebruiker_rol"), session.get("gebruiker_secties"), "kantine_tv")
+        velden, fout = uit_formulier(db, request.form, vandaag_amsterdam(), mag_tv=mag_tv)
         if fout:
             flash(fout, "error")
             return redirect(terug_url(url_for("agenda") + "#toevoegen"))
         naam, soort, groep, datum = velden["naam"], velden["soort"], velden["groep"], date.fromisoformat(velden["datum"])
         velden.update(aangemaakt_door=session.get("gebruiker_naam"), aangemaakt_op=now_str())
-        db.execute(f"INSERT INTO evenementen ({', '.join(velden)}) VALUES ({', '.join('?' * len(velden))})", tuple(velden.values()))
+        nummer = db.execute(f"INSERT INTO evenementen ({', '.join(velden)}) VALUES ({', '.join('?' * len(velden))})",
+                            tuple(velden.values())).lastrowid
         # Stond die dag met de hand op dicht (er is niets verkocht)? Met een evenement erbij is er wel verkocht.
         db.execute("DELETE FROM verkoop_uitzonderingen WHERE datum = ? AND open = 0 AND bevestigd = 1", (datum.isoformat(),))
         db.commit()
@@ -291,6 +292,8 @@ def register_routes(app):
                if soort == "druk" and datum >= date.today() and session.get("gebruiker_rol") == "beheerder" else ""),
             "success",
         )
+        if velden["op_tv"]:
+            flash(*tv_bericht(db, nummer, datetime.now()))
         # Terug naar waar het vandaan kwam: de agenda (bij die dag), 'Was er iets bijzonders?' (2.28.0) op het overzicht
         # of bij Prognose en verkoop, of het nalopen vóór het tellen.
         return redirect(terug_url(url_for("agenda") + f"#dag-{datum.isoformat()}", dag=datum))

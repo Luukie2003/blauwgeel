@@ -58,8 +58,9 @@ _SOORTEN = tuple(START_VERHOUDING)
 
 
 def _periodes(rijen):
-    """De tellingen van (bijna) alles, oudste eerst: [(einde, {soort dag: aantal}, [(rij, deel)], gewicht, open dagen)]. Een
-    product dat een telling oversloeg, heeft een langere periode: daarvan telt het deel dat bij deze telling hoort."""
+    """De tellingen van (bijna) alles, oudste eerst: [(einde, {soort dag: aantal}, [(rij, deel)], gewicht, open dagen, {soort
+    dag: hoe vaak hij voorkwam})]. Een product dat een telling oversloeg, heeft een langere periode: daarvan telt het deel dat
+    bij deze telling hoort. Een feest met veel mensen telt in het aantal voor meer dan één (zie basis.grootte_gewicht)."""
     per_telling, bekend, uit = {}, set(), []
     for r in rijen:
         per_telling.setdefault((r["einde"], r["tid"]), []).append(r)
@@ -72,7 +73,8 @@ def _periodes(rijen):
         dagen = hoofd["b"]["D"]
         if dagen <= 1e-9 or not hoofd["b"].get("K"):
             continue
-        uit.append((einde, hoofd["b"]["K"], [(r, min(1.0, dagen / r["b"]["D"])) for r in lijst], hoofd["w"], dagen))
+        uit.append((einde, hoofd["b"]["K"], [(r, min(1.0, dagen / r["b"]["D"])) for r in lijst], hoofd["w"], dagen,
+                    hoofd["b"].get("N") or hoofd["b"]["K"]))
     return uit
 
 
@@ -122,7 +124,7 @@ def _aandelen(periodes, omzet, bedragen, gemiddelde_dag):
     """(snelheid per product op een gemiddelde open dag, {soort product: {soort dag: factor}}): hoe de verkoop over de
     producten verdeeld is. De factor zegt hoeveel keer zijn gewone aandeel een soort product op zo'n dag heeft."""
     per_product, laatst_er = {}, {}
-    for (einde, dagen, lijst, gewicht, _open), bedrag in zip(periodes, omzet):
+    for (einde, dagen, lijst, gewicht, _open, _keer), bedrag in zip(periodes, omzet):
         delen = {soort: bedragen[soort] * aantal for soort, aantal in dagen.items()}
         samen = sum(delen.values()) or 1.0
         delen = {soort: bedrag * deel / samen for soort, deel in delen.items()}  # de echte omzet, verdeeld over de dagen
@@ -174,7 +176,7 @@ def leer(rijen):
     periodes = _periodes(rijen)
     if len(periodes) < MIN_PERIODES:
         return None
-    omzet = [sum(r["V"] * r["prijs"] * f for r, f in lijst) for _e, _d, lijst, _w, _o in periodes]
+    omzet = [sum(r["V"] * r["prijs"] * f for r, f in lijst) for _e, _d, lijst, _w, _o, _k in periodes]
     bedragen = leer_bedragen([(p[0], p[1], bedrag) for p, bedrag in zip(periodes, omzet)])
     gemiddelde_dag = (sum(p[3] * bedrag for p, bedrag in zip(periodes, omzet)) / sum(p[3] * p[4] for p in periodes))
     if bedragen is None or gemiddelde_dag <= 0:
@@ -188,7 +190,7 @@ def leer(rijen):
              / gemiddelde_dag for k in _SOORTEN}
     for soort, factor in patroon.items():
         dagen[soort] = {k: dagen[None][k] * factor[k] / (samen[k] if samen[k] > 1e-9 else 1.0) for k in _SOORTEN}
-    gezien = {k: sum(p[1].get(k, 0.0) for p in periodes) for k in _SOORTEN}
+    gezien = {k: sum(p[5].get(k, 0.0) for p in periodes) for k in _SOORTEN}
     return {"dagen": dagen, "snelheid": snelheid, "bedragen": bedragen, "gezien": gezien}
 
 

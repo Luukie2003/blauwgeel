@@ -18,7 +18,7 @@
 <form method="post" action="{{ url_for('feest_op_bestellijst', evenement_id=feest.id) }}" id="fe-bestelling">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <section class="cs-paneel">
-        <p class="cs-paneel-tekst cs-zacht">{% if plan.vorig %}Nodig is wat er op {{ plan.voorbeeld.naam }} verkocht is met een tiende erbij, en meer als het toen op was. {% endif %}Het gewone besteladvies is meegeteld, dus je bestelt niets dubbel.</p>
+        <p class="cs-paneel-tekst cs-zacht">{% if plan.vorig %}Nodig is wat er op {{ plan.voorbeeld.naam }} verkocht is{{ ' per persoon, voor de ' ~ feest.personen ~ ' mensen van nu,' if plan.per_persoon }} met een tiende erbij, en meer als het toen op was. {% endif %}Het gewone besteladvies is meegeteld, dus je bestelt niets dubbel.</p>
         <div class="tabel-wrap"><table>
             <thead><tr><th>Product</th>{% if plan.vorig %}<th class="cs-getal cs-verberg-smal">Vorige keer</th>{% endif %}<th class="cs-getal cs-verberg-smal">Nodig</th><th class="cs-getal cs-verberg-smal">Ligt er dan</th><th class="cs-getal">Bestellen</th></tr></thead>
             <tbody>{% for g in plan.groepen %}

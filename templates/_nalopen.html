@@ -42,6 +42,9 @@
                     <option value="rustig">rustig (lunch, vergadering)</option>
                 </select>
             </label>
+            <label>Hoeveel mensen
+                <input type="number" name="nieuw_personen" min="1" max="5000" inputmode="numeric" placeholder="±" class="nalopen-mensen">
+            </label>
         </div>
     </details>
     <button type="submit" class="btn btn-geel">Klopt, verder met tellen</button>
@@ -56,6 +59,7 @@
     .nalopen-velden { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; margin-top: 0.5rem; align-items: flex-end; }
     .nalopen-velden label, .nalopen-wie { display: grid; gap: 0.2rem; font-weight: 400; }
     .nalopen-naam { flex: 1 1 12rem; }
+    .nalopen-mensen { width: 6rem; }
     .nalopen .btn { justify-self: start; }
 </style>
 {% endmacro %}

@@ -15,8 +15,9 @@
 {% macro dag_url(datum) %}{{ url_for('agenda', dag=datum, dagen=dagen if dagen != 21 else none) }}#dag-{{ datum }}{% endmacro %}
 {% macro maand_url(maand) %}{{ url_for('agenda', maand=maand, dagen=dagen if dagen != 21 else none) }}{% endmacro %}
 
-{# Wat er op een dag is, als label: geel een feest, lichtgeel iets rustigs, donkerblauw een thuiswedstrijd. #}
-{% macro label(l) %}<span class="ag-label ag-{{ l.soort }}">{% if l.soort == 'thuis' %}{{ icoon('bal') }}{% if l.tijd %}<b>{{ l.tijd }}</b> {% endif %}{% endif %}<span>{{ l.tekst }}</span></span>{% endmacro %}
+{# Wat er op een dag is, als label: geel een feest, lichtgeel iets rustigs, donkerblauw een thuiswedstrijd. Wat je dan uiterlijk
+   moet doen (agenda_doen.py) is niet gevuld maar omlijnd, met een karretje (bestellen) of een vinkje (een taak). #}
+{% macro label(l, lang=false) %}<span class="ag-label ag-{{ l.soort }}{{ ' te-laat' if l.te_laat }}">{% if l.soort == 'thuis' %}{{ icoon('bal') }}{% if l.tijd %}<b>{{ l.tijd }}</b> {% endif %}{% elif l.soort == 'bestel' %}{{ icoon('bestellen') }}{% elif l.soort == 'taak' %}{{ icoon('vink') }}{% endif %}<span>{{ l.lang if lang and l.lang else l.tekst }}</span></span>{% endmacro %}
 
 {# "Voor wie" meteen opslaan zodra je een naam kiest (static/agenda.js); zonder JavaScript met de knop. #}
 {% macro voor_wie_vraag(e, id, keuzes) %}
@@ -25,6 +26,22 @@
     {{ voor_wie(id=id, bij='', leeg='Kies een naam', label=('Voor wie was ' if e.datum < vandaag else 'Voor wie is ') ~ e.naam ~ '?', keuzes=keuzes) }}
     <button type="submit" class="btn btn-rand btn-klein">Opslaan</button>
 </form>
+{% endmacro %}
+
+{# Hoeveel mensen er waren, achteraf invullen (2.35.0): daarmee leert de prognose wat er per persoon verkocht wordt. #}
+{% macro mensen_vraag(e, id) %}
+<span class="ag-mensen-vraag">
+    <form method="post" action="{{ url_for('agenda_evenement_mensen', evenement_id=e.id) }}" class="js-ajax-form" data-mensen-van="{{ e.id }}">
+        {{ terug_velden('dag-' ~ e.datum, e.datum[:7]) }}
+        <input type="number" id="{{ id }}" name="personen" min="1" max="5000" inputmode="numeric" required placeholder="&plusmn;" aria-label="Hoeveel mensen waren er ongeveer op {{ e.naam }}?">
+        <button type="submit" class="btn btn-rand btn-klein">Opslaan</button>
+    </form>
+    <form method="post" action="{{ url_for('agenda_evenement_mensen', evenement_id=e.id) }}" class="js-ajax-form" data-mensen-van="{{ e.id }}">
+        {{ terug_velden('dag-' ~ e.datum, e.datum[:7]) }}
+        <input type="hidden" name="onbekend" value="1">
+        <button type="submit" class="cs-tekstknop">Weet ik niet</button>
+    </form>
+</span>
 {% endmacro %}
 
 {# Een thuiswedstrijd op een dag dat de kantine normaal dicht is: wordt er verkocht? #}
@@ -44,16 +61,18 @@
 {% macro evenement(e, d, keuzes) %}
 {% set mag = sectie_toegang.voorraad %}
 {% set beheerder = huidige_gebruiker_rol == 'beheerder' %}
-<section class="ag-evenement {{ e.soort }}"{% if mag %} data-evenement='{{ {"id": e.id, "naam": e.naam, "datum": e.datum, "type": e.type, "soort": e.soort, "groep": e.groep, "begin": e.begin_tijd, "einde": e.eind_tijd, "personen": e.personen, "bijzonderheden": e.bijzonderheden}|tojson }}'{% endif %}>
+<section class="ag-evenement {{ e.soort }}"{% if mag %} data-evenement='{{ {"id": e.id, "naam": e.naam, "datum": e.datum, "type": e.type, "soort": e.soort, "groep": e.groep, "begin": e.begin_tijd, "einde": e.eind_tijd, "personen": e.personen, "bijzonderheden": e.bijzonderheden, "op_tv": e.op_tv}|tojson }}'{% endif %}>
     <h3>{{ icoon(e.type) }}<span>{{ e.naam }}</span>{% if e.soort == 'rustig' %} <span class="badge badge-neutraal">rustig</span>{% endif %}</h3>
     <dl>
         {% if e.groep or mag %}
         <div data-wie-rij="{{ e.id }}"><dt>Voor wie</dt><dd>{% if e.groep %}{{ e.groep }}{% else %}{{ voor_wie_vraag(e, 'dag-wie-' ~ e.id, keuzes) }}{% endif %}</dd></div>
         {% endif %}
         {% if e.begin_tijd or e.eind_tijd %}<div><dt>Tijd</dt><dd>{{ e.begin_tijd or '?' }}{% if e.eind_tijd %} tot {{ e.eind_tijd }}{% endif %} uur</dd></div>{% endif %}
-        {% if e.personen %}<div><dt>Mensen</dt><dd>{{ e.personen }}</dd></div>{% endif %}
-        {% if mag and d.geweest %}<div data-omzet-rij="{{ e.id }}" data-personen="{{ e.personen or '' }}" hidden><dt>Verkocht</dt><dd></dd></div>{% endif %}
+        {% if e.personen %}<div data-mensen-rij="{{ e.id }}"><dt>Mensen</dt><dd>{{ e.personen }}</dd></div>
+        {% elif mag and d.geweest and e.soort == 'druk' and e.personen is none %}<div data-mensen-rij="{{ e.id }}"><dt>Mensen</dt><dd>{{ mensen_vraag(e, 'dag-mensen-' ~ e.id) }}</dd></div>{% endif %}
+        {% if mag and d.geweest %}{% set gespeeld = d.wedstrijden|rejectattr('afgelast')|list|length %}<div data-omzet-rij="{{ e.id }}" data-personen="{{ e.personen or '' }}" data-samen="{{ 'met de wedstrijd van die dag' if gespeeld == 1 else 'met de wedstrijden van die dag' if gespeeld else 'met alles van die dag' if d.evenementen|length > 1 }}" hidden><dt>Verkocht</dt><dd></dd></div>{% endif %}
         {% if mag and e.bijzonderheden %}<div><dt>Weten</dt><dd>{{ e.bijzonderheden }}</dd></div>{% endif %}
+        {% if mag and e.op_tv and not d.geweest %}<div><dt>Tv</dt><dd>affiche aangevinkt</dd></div>{% endif %}
     </dl>
     {% if mag %}
     <div class="ag-knoppen">
@@ -113,6 +132,27 @@
 
     {% for e in d.evenementen %}{{ evenement(e, d, keuzes) }}{% endfor %}
 
+    {% if d.doen %}
+    <section class="ag-blok">
+        <h3><span>{{ 'Had klaar moeten zijn' if d.geweest else 'Te doen' }}</span></h3>
+        <ul class="ag-doen">
+            {% for x in d.doen %}
+            <li class="{{ 'te-laat' if x.te_laat }}">
+                {{ icoon('bestellen' if x.soort == 'bestel' else 'vink') }}
+                <span class="ag-regel">{% if x.endpoint %}<a href="{{ url_for(x.endpoint, _anchor=x.anker, **x.kwargs) }}">{{ x.tekst }}</a>{% else %}{{ x.tekst }}{% endif %}{% if x.bij %}<small>{{ x.bij }}</small>{% endif %}</span>
+                {% if x.afronden %}
+                <form method="post" action="{{ url_for('eigen_taak_afronden', taak_id=x.afronden) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="terug" value="{{ dag_url(d.datum) }}">
+                    <button type="submit" class="cs-tekstknop" aria-label="{{ x.tekst }} is klaar">Klaar</button>
+                </form>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
     {% if d.wedstrijden %}
     <section class="ag-blok">
         <h3>{{ icoon('bal') }}<span>{{ 'Thuiswedstrijd' if d.wedstrijden|length == 1 else 'Thuiswedstrijden' }}</span></h3>
@@ -156,7 +196,7 @@
 <a class="ag-rij{{ ' ag-rij-dicht' if not d.open }}" href="{{ dag_url(d.datum) }}" data-dag="{{ d.datum }}" aria-label="{{ d.voorlezen }}">
     <span class="ag-rij-dag"><b>{{ d.dag.day }}</b><small>{{ 'vandaag' if d.vandaag else 'morgen' if d.morgen else d.weekdag[:2] }}</small></span>
     <span class="ag-rij-wat">
-        {% for l in d.labels %}{{ label(l) }}{% if l.bij %}<span class="cs-zacht">{{ l.bij }}</span>{% endif %}{% endfor %}
+        {% for l in d.labels %}{{ label(l, lang=true) }}{% if l.bij %}<span class="cs-zacht">{{ l.bij }}</span>{% endif %}{% endfor %}
         {% if not d.labels %}<span class="cs-zacht">{{ 'gewone verkoopdag' if d.open else 'dicht' }}</span>{% endif %}
         {% for b in d.bardiensten %}<span class="cs-zacht">{{ b.namen }}, {{ b.start_tijd }}&ndash;{{ b.eind_tijd }}</span>{% endfor %}
     </span>

@@ -10,6 +10,7 @@ from voorspelling.basis import (
     aanname,
     blootstelling,
     drukte,
+    gewone_dagen,
     grenzen,
     HALVERING_WEKEN,
     MAX_WEKEN_GESCHIEDENIS,
@@ -164,7 +165,7 @@ def _voorbewerk(rijen):
         (
             [r["w"] for r in lijst],
             [r["V"] for r in lijst],
-            [r["b"]["D"] for r in lijst],
+            [gewone_dagen(r["b"]) for r in lijst],
             [r["b"]["M"] for r in lijst],
             [r["b"]["T"] for r in lijst],
             [r["b"]["S"] for r in lijst],
@@ -246,7 +247,7 @@ class _Doel:
                 vast = [w * (v * math.log(v) - v if v > 0 else 0.0) for w, v in zip(ws, vs)]
                 factor = ws
             self.producten.append({
-                "d": [r["b"]["D"] for r in lijst],
+                "d": [gewone_dagen(r["b"]) for r in lijst],
                 "kolommen": {naam: kolom for naam, kolom in kolommen.items() if any(kolom)},
                 "w": ws, "wv": [w * v for w, v in zip(ws, vs)], "v": vs, "vast": vast, "factor": factor,
                 "som_wv": sum(w * v for w, v in zip(ws, vs)),

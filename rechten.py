@@ -180,6 +180,8 @@ GEBRUIK_NIET_LOGGEN = {
     "feest_bestellen",
     "feest_resultaat",
     "agenda_omzet",
+    "agenda_hulp_dag",
+    "agenda_hulp_vorige",
     "voorspelling_opwarmen",
     "opslag_meting",
     # Typen in de zoekbalk haalt bij elke toetsslag resultaten op.
@@ -211,7 +213,7 @@ GEBRUIK_NIET_LOGGEN = {
 # pagina geldt de bundel alleen voor het inloggen en het menu. Alleen voor het openen van een pagina (GET).
 KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
     "login", "noodstop_status", "dashboard", "help_pagina", "tips_pagina", "rapporten_overzicht", "zoeken", "zoeken_live",
-    "agenda", "bijzonderheden", "eigen_taken_pagina", "account_voorkeuren", "wedstrijden_overzicht",
+    "agenda", "agenda_hulp_dag", "bijzonderheden", "eigen_taken_pagina", "account_voorkeuren", "wedstrijden_overzicht",
     "wedstrijden_agenda_ics", "feesten_overzicht", "feest_nieuw", "feest_detail",
     # Voorraad en producten
     "producten_lijst", "product_detail", "product_bewerken", "product_nieuw", "product_zoeken", "producten_prijzen",
@@ -541,12 +543,16 @@ SECTIE_ENDPOINTS = {
         "prognose_stop_resultaat",
         "prognose_terugblik_resultaat",
         # De bedragen in de agenda (de agenda zelf mag iedereen zien), een dag dicht of open zetten (2.31.0), en een
-        # evenement wijzigen, invullen voor wie het was en een naam anders schrijven (2.34.0).
+        # evenement wijzigen, invullen voor wie het was en een naam anders schrijven (2.34.0). Hoeveel mensen er waren, en
+        # de hulp bij het invullen: wat er die dag al is en hoe de vorige keer ging (2.35.0).
         "agenda_omzet",
         "agenda_dag",
         "agenda_evenement_wijzigen",
         "agenda_evenement_voor_wie",
+        "agenda_evenement_mensen",
         "agenda_naam_wijzigen",
+        "agenda_hulp_dag",
+        "agenda_hulp_vorige",
         "bestellijst_pdf_route",
         "bestelling_pdf_route",
         "bestelling_aanmaken",
@@ -663,6 +669,9 @@ SECTIE_ENDPOINTS = {
         "kiosk_moment_later",
         "kiosk_moment_voorbeeld",
         "kiosk_griezel_voorbeeld",  # het live voorbeeld van een griezeldia bij het dia-formulier (1.77.0)
+        # Het affiche van een feest op de tv zetten of eraf halen, en het voorbeeld ervan (2.35.0).
+        "agenda_evenement_tv",
+        "kiosk_feestaffiche_voorbeeld",
         "kiosk_webpagina_voorbeeld",  # en van een webpagina (1.81.0)
         # De nieuwe indeling (1.79.0): Tv's en Diashow als eigen tabblad, en een dia aan of uit vanaf zijn tegel, met een
         # plaatje van de dia zelf.

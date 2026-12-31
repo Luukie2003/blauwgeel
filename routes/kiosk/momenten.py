@@ -8,11 +8,12 @@ from datetime import datetime
 
 from flask import current_app, flash, jsonify, redirect, render_template, request, url_for
 
+import feesten
 import kiosk_momenten
 import kiosk_tvs
 from database import get_db
 from helpers import is_ajax_verzoek
-from routes.kiosk.dia_gegevens import _sponsor_slide
+from routes.kiosk.dia_gegevens import _sponsor_slide, feestaffiche_slide
 from routes.kiosk.gedeeld import bewaarde_uitkomst
 
 ms = kiosk_momenten.ms
@@ -180,6 +181,15 @@ def register_routes(app):
         if slide.get("programma_rijen"):
             slide["opties"]["momenten"] = [{"tijd": slide["programma_rijen"][0]["tijd"], "van": 0, "einde": 9 * 10**15}]
         return render_template("kiosk_griezel_voorbeeld.html", slide=slide)
+
+    @app.route("/kiosk/feesten/<int:evenement_id>/affiche")
+    def kiosk_feestaffiche_voorbeeld(evenement_id):
+        """Het affiche van een feest zoals het op de tv komt (2.35.0), ook als het er nog niet op staat."""
+        feest = feesten.vind(get_db(), evenement_id)
+        if feest is None:
+            flash("Dat feest staat er niet (meer).", "error")
+            return redirect(url_for("agenda"))
+        return render_template("kiosk_griezel_voorbeeld.html", slide=feestaffiche_slide(feest, datetime.now(), 10))
 
     @app.route("/kiosk/dias/<int:dia_id>/miniatuur")
     def kiosk_dia_miniatuur(dia_id):

@@ -1,0 +1,8 @@
+{# Hulp bij het invullen van een evenement (2.35.0): wat er die dag al is, of hoe de vorige keer ging. Komt in een vak met
+   data-hulp (zie gedeeld.js) of data-lazy-bron; is er niets te melden, dan blijft het leeg. #}
+{% if die_dag %}
+<p class="cs-hulp cs-hulp-let-op"><strong>Die dag staat er al iets</strong> {{ die_dag[:1]|upper }}{{ die_dag[1:] }}.</p>
+{% elif vorige %}
+<p class="cs-hulp"><strong>De vorige keer{{ ' ' ~ voor if voor }}</strong> {{ vorige.naam }}, {{ vorige.datum|dag_lang }}{% if vorige.datum[:4] != vandaag[:4] %} {{ vorige.datum[:4] }}{% endif %}:
+    {% if vorige.personen %}{{ vorige.personen }} {{ 'persoon' if vorige.personen == 1 else 'mensen' }}{% else %}hoeveel mensen er waren, is niet ingevuld{% endif %}{% if vorige.omzet %}{{ ' en' if vorige.personen else ', er is' }} ongeveer &euro;&nbsp;{{ komma(vorige.omzet, 0) }} verkocht{% if vorige.per_persoon %}, dat is &euro;&nbsp;{{ komma(vorige.per_persoon, 2) }} per persoon{% elif vorige.ook %}, samen met {{ vorige.ook }}{% endif %}{% endif %}.</p>
+{% endif %}

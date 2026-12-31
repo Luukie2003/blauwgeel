@@ -10,6 +10,7 @@
     <div class="cs-scorebord in-paneel" style="border-top:0">
         <div><strong>{{ euro(uitkomst.omzet) }}</strong><span>omzet die dag</span></div>
         {% if vorig and vorig.omzet > 0 %}<div><strong>{{ verschil(uitkomst.omzet, vorig.omzet) }}</strong><span>tegenover {{ voorbeeld.naam }} ({{ euro(vorig.omzet) }})</span></div>{% endif %}
+        {% if persoon %}<div><strong>&euro; {{ komma(persoon, 2) }}</strong><span>per persoon, met {{ feest.personen }} {{ 'persoon' if feest.personen == 1 else 'mensen' }}{% if persoon_toen %} ({{ voorbeeld.naam }}: &euro; {{ komma(persoon_toen, 2) }}){% endif %}</span></div>{% endif %}
         {% if uitkomst.gewoon %}<div><strong>{{ euro(uitkomst.gewoon) }}</strong><span>op een gewone {{ (feest.datum|dag_lang).split(' ')[0] }}</span></div>{% endif %}
         <div><strong class="{{ 'cs-rood' if uitkomst.op }}">{{ uitkomst.op|length }}</strong><span>{{ 'product' if uitkomst.op|length == 1 else 'producten' }} op bij de telling erna</span></div>
     </div>
@@ -21,6 +22,6 @@
         {% endfor %}</tbody>
     </table></div>
     {% endif %}
-    <p class="cs-paneel-tekst cs-zacht" style="border-top:1px solid var(--rand-licht)">{% if uitkomst.van %}Uit de tellingen van {{ uitkomst.van|dag_lang }} en {{ uitkomst.telling.datum|dag_lang }}. {% endif %}Lagen daar meer dagen tussen, of waren er ook wedstrijden, dan is de verdeling over de dagen een schatting.</p>
+    <p class="cs-paneel-tekst cs-zacht" style="border-top:1px solid var(--rand-licht)">{% if uitkomst.van %}Uit de tellingen van {{ uitkomst.van|dag_lang }} en {{ uitkomst.telling.datum|dag_lang }}. {% endif %}Lagen daar meer dagen tussen, of waren er ook wedstrijden, dan is de verdeling over de dagen een schatting.{% if feest.personen is none %} Weet je nog hoeveel mensen er waren? Vul het in bij <a href="#wijzigen">Wijzigen</a>, dan leert de prognose wat er per persoon verkocht wordt.{% endif %}</p>
 </section>
 {% endif %}

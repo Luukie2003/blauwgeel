@@ -6,7 +6,8 @@ kennen het dus meteen, en elk druk evenement van eerder is ook een feest. Daarbi
 - dia's: een map op de kantine-tv (kiosk_momenten.py) die alleen tijdens het feest draait;
 - acties op het prijzenscherm (kiosk_acties met een begin en einde), ook alleen tijdens het feest;
 - de bardienst van die dag (kiosk_bardiensten) en taken (eigen_taken.py);
-- wat er besteld moet worden (bestelplan): wat er op het vorige feest verkocht is, min wat er dan waarschijnlijk nog ligt.
+- wat er besteld moet worden (bestelplan): wat er op het vorige feest verkocht is (per persoon, als van allebei bekend is
+  hoeveel mensen er zijn), min wat er dan waarschijnlijk nog ligt.
 
 Doe je een feest nog een keer, dan neemt maak() de dia's, de acties en de taken van het vorige over en schuift alle tijden
 mee met het begin: begon het toen om 16.00 uur en nu om 20.00 uur, dan komt het moment van 17.00 uur om 21.00 uur."""
@@ -23,8 +24,8 @@ from helpers.producten import besteleenheid_factor, besteleenheid_naam, inkoop_p
 from helpers.tijd import NACHT_TOT, now_str
 from leveranciers import besteldagen
 from productkaart import KEUKEN_CATEGORIE
-from voorspelling import verdeling, verwacht_tussen, verwachte_verkoop_sinds_telling, verwachte_voorraad
-from voorspelling.basis import DAG_BEGIN_UUR
+from voorspelling import evenement_deel, verdeling, verwacht_tussen, verwachte_verkoop_sinds_telling, verwachte_voorraad
+from voorspelling.basis import DAG_BEGIN_UUR, GROOTTE_GRENZEN
 
 # De tv: de map en de acties gaan een kwartier voor het begin aan en een uur na het einde uit.
 VOORAF, NALOOP = timedelta(minutes=15), timedelta(hours=1)
@@ -33,6 +34,8 @@ ZONDER_BEGIN, ZONDER_EINDE = time(12, 0), time(2, 0)
 
 ONDERDELEN = {"dias": "Dia's", "bardienst": "Bardienst", "taken": "Taken", "bestellen": "Bestellen"}
 DRUKTE = {60: "Veel rustiger", 80: "Iets rustiger", 100: "Even druk", 125: "Drukker", 150: "Veel drukker"}
+# Is van allebei de feesten bekend hoeveel mensen er zijn, dan rekent het daar al mee, en gaat de keuze over de rest.
+DRUKTE_PER_PERSOON = {60: "Veel minder", 80: "Iets minder", 100: "Evenveel", 125: "Meer", 150: "Veel meer"}
 
 # Het bestelplan rekent pas vanaf zo veel dagen van tevoren: eerder zegt de voorraad van nu nog niet veel over die dag.
 BESTEL_DAGEN = 14
@@ -601,14 +604,8 @@ def uiterste_bestelmoment(db, datum, nu):
     leveranciers waar ook echt iets vandaan komt."""
     import sluitperiode
 
-    momenten = [
-        sluitperiode.laatste_bestelmoment(lev, datum, nu)
-        for lev in db.execute(
-            """SELECT * FROM leveranciers WHERE actief = 1 AND id IN
-               (SELECT leverancier_id FROM producten WHERE actief = 1 AND categorie != ?)""", (KEUKEN_CATEGORIE,)
-        ).fetchall()
-    ]
-    return min((m for m in momenten if m), default=None)
+    momenten = sluitperiode.laatste_bestelmomenten(sluitperiode.leveranciers_in_gebruik(db), datum, nu)
+    return momenten[0][0] if momenten else None
 
 
 def _middernacht(feest):
@@ -692,21 +689,34 @@ def _gewone_dag(db, data, datum):
     return bedragen[len(bedragen) // 2] if len(bedragen) >= 3 else None
 
 
+def verhouding_mensen(feest, voorbeeld):
+    """Hoeveel keer zo veel mensen er op dit feest komen als op het vorige (1.25: een kwart meer), of None als het van een
+    van de twee niet bekend is."""
+    if voorbeeld is None or not (feest["personen"] and voorbeeld["personen"]):
+        return None
+    return min(GROOTTE_GRENZEN[1], max(GROOTTE_GRENZEN[0], feest["personen"] / voorbeeld["personen"]))
+
+
 def bestelplan(db, feest, nu=None):
     """Wat er voor dit feest nodig is en wat je daarvoor moet bestellen. Per product: wat er op het vorige feest verkocht is
-    (naar hoe druk het wordt, plus een marge; kende dat feest het product niet, dan de verwachting van de prognose voor die
-    dag), min wat er dan waarschijnlijk nog ligt: de voorraad van nu plus wat onderweg is, min de verkoop tot het feest. Het
-    is nooit minder dan het gewone besteladvies.
+    (naar het aantal mensen en hoe druk het wordt, plus een marge; kende dat feest het product niet, dan de verwachting van de
+    prognose voor die dag), min wat er dan waarschijnlijk nog ligt: de voorraad van nu plus wat onderweg is, min de verkoop tot
+    het feest. Het is nooit minder dan het gewone besteladvies.
 
-    {"beschikbaar", "vorig" (het resultaat van het vorige feest, of None), "te_vroeg" (pas vanaf "vanaf" rekent het uit wat je
-    moet bestellen), "groepen": [{"leverancier", "uiterlijk", "stand": "moment", "te_laat" of "vrij", "regels"}], "genoeg":
-    regels waar niets voor nodig is, "toen": wat toen verkocht is maar nu inactief is, "aantal", "kosten"}."""
+    {"beschikbaar", "vorig" (het resultaat van het vorige feest, of None), "per_persoon" (er is gerekend met het aantal mensen
+    van toen en nu), "te_vroeg" (pas vanaf "vanaf" rekent het uit wat je moet bestellen), "groepen": [{"leverancier",
+    "uiterlijk", "stand": "moment", "te_laat" of "vrij", "regels"}], "genoeg": regels waar niets voor nodig is, "toen": wat
+    toen verkocht is maar nu inactief is, "aantal", "kosten"}."""
     nu = nu or datetime.now()
     datum = datum_van(feest)
     voorbeeld = vind(db, feest["voorbeeld_id"])
     vorig = resultaat(db, voorbeeld, nu) if voorbeeld else None
     toen = {p["id"]: p for p in vorig["producten"]} if vorig else {}
     factor_druk = (feest["drukte"] or 100) / 100
+    # Meer of minder mensen dan toen: dat geldt voor wat er bij het feest hoorde, niet voor een wedstrijd van die dag. In de
+    # prognose (voor wat er toen niet was) zit het aantal mensen al, zie voorspelling.basis.grootte_gewicht.
+    verhouding = verhouding_mensen(feest, voorbeeld) if vorig else None
+    deel = evenement_deel(db, datum_van(voorbeeld), nu) if verhouding not in (None, 1) else {}
     begin = datetime.combine(datum, time(DAG_BEGIN_UUR))
     dag = verwacht_tussen(db, max(nu, begin), begin + timedelta(days=1), nu)
     te_vroeg = (datum - nu.date()).days > BESTEL_DAGEN
@@ -724,7 +734,9 @@ def bestelplan(db, feest, nu=None):
         was_op = bool(vorig) and pid in vorig["op"]
         if vorig and pid in vorig["te_koop"]:
             verkocht = toen[pid]["aantal"] if pid in toen else 0.0
-            nodig = verkocht * factor_druk * (MARGE_OP if was_op else MARGE)
+            van_feest = deel.get(p["categorie"], deel.get(None, 1.0))
+            mensen = 1 - van_feest + van_feest * (verhouding or 1)
+            nodig = verkocht * mensen * factor_druk * (MARGE_OP if was_op else MARGE)
         else:
             verkocht = None
             nodig = dag[pid]["hoog"] * factor_druk if pid in dag else 0.0
@@ -757,6 +769,7 @@ def bestelplan(db, feest, nu=None):
         "beschikbaar": bool(vorig or dag),
         "voorbeeld": voorbeeld,
         "vorig": vorig,
+        "per_persoon": verhouding is not None,
         "te_vroeg": te_vroeg,
         "vanaf": datum - timedelta(days=BESTEL_DAGEN),
         "groepen": sorted((_leverancier(leveranciers.get(lev_id), regels, datum, nu) for lev_id, regels in per_lev.items()),

@@ -94,7 +94,7 @@
             </thead>
             <tbody>
                 {% for t in open_taken %}
-                <tr>
+                <tr id="taak-{{ t.id }}">
                     <td>
                         <strong>{{ t.titel }}</strong>
                         {% if t.omschrijving %}<div class="tekst-zacht" style="font-size:0.82rem">{{ t.omschrijving }}</div>{% endif %}

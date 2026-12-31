@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from flask import flash, redirect, render_template, request, url_for
 
+import evenementen
 import kiosk_momenten
 import seizoen_in_cijfers
 from club_van_20 import bereken_club_van_20_status
@@ -327,6 +328,7 @@ def register_routes(app):
             seizoen_onderdelen=seizoen_in_cijfers.ONDERDELEN,
             seizoen_verborgen=seizoen_in_cijfers.verborgen_uit(_scherm_instellingen(db)["seizoen_verborgen"]),
             club_van_20=bereken_club_van_20_status(db),
+            affiches=[e["naam"] for e in evenementen.op_tv(db, datetime.now())],
             sjablonen_custom=sjablonen_custom,
             aantal_elementen_per_sjabloon={s["id"]: len(json.loads(s["elementen"])) for s in sjablonen_custom},
             gebruik_per_sjabloon=gebruik_per_sjabloon,

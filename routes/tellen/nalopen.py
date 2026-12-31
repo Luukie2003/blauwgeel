@@ -13,7 +13,7 @@ from flask import flash, redirect, render_template, request, session, url_for
 
 from activiteiten import markeer_nagelopen, moet_nalopen, zet_dag
 from database import get_db
-from evenementen import gekozen_groep, groep_voor
+from evenementen import gekozen_groep, groep_voor, lees_personen
 from helpers.tijd import now_str
 from voorspelling import _WEEKDAG, dagen_sinds_laatste_telling
 
@@ -37,7 +37,7 @@ def nalopen_nodig(db):
 def sla_nalopen_op(db, formulier, gebruiker_naam):
     """Wat er bij het nalopen is aangevinkt (formulier: request.form, of de velden uit de app): per dag of er verkocht is
     ('dag' de getoonde dagen, 'open_<datum>' = '1' bij een vinkje) en eventueel een dag met verkoop erbij (nieuw_datum,
-    nieuw_naam, nieuw_groep, nieuw_soort). Alleen dagen uit de periode tellen. Geeft (aantal dagen open of dicht gezet,
+    nieuw_naam, nieuw_groep, nieuw_soort, nieuw_personen). Alleen dagen uit de periode tellen. Geeft (aantal dagen open of dicht gezet,
     het nieuwe evenement als tekst of None). Committen doet de aanroeper."""
     gegevens = dagen_sinds_laatste_telling(db)
     if gegevens is None:
@@ -59,8 +59,9 @@ def sla_nalopen_op(db, formulier, gebruiker_naam):
         soort = "rustig" if formulier.get("nieuw_soort") == "rustig" else "druk"
         groep = groep_voor(db, naam, gekozen_groep(formulier, "nieuw_groep"))
         db.execute(
-            "INSERT INTO evenementen (datum, naam, soort, groep, aangemaakt_door, aangemaakt_op) VALUES (?, ?, ?, ?, ?, ?)",
-            (iso, naam, soort, groep, gebruiker_naam, now_str()),
+            """INSERT INTO evenementen (datum, naam, soort, groep, personen, aangemaakt_door, aangemaakt_op)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (iso, naam, soort, groep, lees_personen(formulier.get("nieuw_personen")), gebruiker_naam, now_str()),
         )
         db.execute("DELETE FROM verkoop_uitzonderingen WHERE datum = ? AND open = 0 AND bevestigd = 1", (iso,))
         dag = date.fromisoformat(iso)

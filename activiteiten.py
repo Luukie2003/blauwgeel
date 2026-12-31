@@ -47,9 +47,10 @@ def _per_datum(rijen):
     return uitkomst
 
 
-def bouw_dagen(db, vandaag, van, tot):
+def bouw_dagen(db, vandaag, van, tot, doen=None):
     """Elke dag van van t/m tot (date) met alles wat er dan is, en hoe hij op de agenda staat ('labels', 'wanneer' en
-    'voorlezen'). 'leeg' is een dag waarop er niets is: de kantine dicht, en geen wedstrijd, evenement of bardienst."""
+    'voorlezen'). 'leeg' is een dag waarop er niets is: de kantine dicht, en geen wedstrijd, evenement of bardienst.
+    doen: wat er op een dag uiterlijk gedaan moet zijn (agenda_doen.te_doen); de app vraagt daar niet naar."""
     if tot < van:
         return []
     van_iso, tot_iso = van.isoformat(), tot.isoformat()
@@ -118,25 +119,27 @@ def bouw_dagen(db, vandaag, van, tot):
             "wedstrijden": wedstrijden.get(iso, []),
             "evenementen": evenementen.get(iso, []),
             "bardiensten": bardiensten.get(iso, []),
+            "doen": (doen or {}).get(iso, []),
             # Niet in de winterstop: dan is de kantine alleen open omdat er een evenement is.
             "training": open_ and dag.weekday() == TRAININGSDAG and bool(uitzonderingen.get(iso, True)),
             "weer": {"label": weer.weer_label(w["weercode"]), "icoon": weer.weer_icoon(w["weercode"]),
                      "max_temp": w["max_temp"], "neerslag_kans": w["neerslag_kans"]} if w else None,
         }
-        regel["leeg"] = not (open_ or regel["wedstrijden"] or regel["evenementen"] or regel["bardiensten"] or regel["dicht_op_vaste_dag"])
+        regel["leeg"] = not (open_ or regel["wedstrijden"] or regel["evenementen"] or regel["bardiensten"] or regel["doen"]
+                             or regel["dicht_op_vaste_dag"])
         regel["band"] = None  # alleen op de kalender, zie _zet_banden
         regel["labels"], regel["wanneer"], regel["voorlezen"] = _labels(regel), _wanneer(dag, vandaag), _voorlezen(regel)
         uitkomst.append(regel)
     return uitkomst
 
 
-def bouw_agenda(db, vandaag, dagen=STANDAARD_DAGEN, van=None, tot=None):
+def bouw_agenda(db, vandaag, dagen=STANDAARD_DAGEN, van=None, tot=None, doen=None):
     """[{'week', 'van', 'tot', 'dagen': [...]}]: per week de dagen waarop er iets is (de kantine open, een wedstrijd,
     een evenement of een bardienst, of een vaste verkoopdag die dicht is). Een dag zonder iets blijft weg. Standaard
     vanaf vandaag de komende 'dagen' dagen; met van en tot (date) een andere reeks, zoals de dagen sinds de laatste
     telling (die krijgen 'geweest')."""
     weken = []
-    for regel in bouw_dagen(db, vandaag, van or vandaag, tot or vandaag + timedelta(days=dagen - 1)):
+    for regel in bouw_dagen(db, vandaag, van or vandaag, tot or vandaag + timedelta(days=dagen - 1), doen):
         if regel["leeg"]:
             continue
         dag = regel["dag"]
@@ -177,8 +180,8 @@ def _maand_link(maand):
 
 
 def _labels(d):
-    """Wat er in het vakje van een dag staat: [{"soort", "tekst", "tijd", "bij"}], het belangrijkste eerst. 'bij' is voor de
-    lijsten, waar meer ruimte is: voor wie een evenement is, hoe laat, en met hoeveel."""
+    """Wat er in het vakje van een dag staat: [{"soort", "tekst", "tijd", "lang", "bij"}], het belangrijkste eerst. 'lang' (in
+    plaats van tekst) en 'bij' zijn voor de lijsten, waar meer ruimte is: voor wie een evenement is, hoe laat, en met hoeveel."""
     uit = [{"soort": e["soort"], "tekst": e["naam"], "bij": e["details"]} for e in d["evenementen"]]
     spelen = [w for w in d["wedstrijden"] if not w["afgelast"]]
     if spelen:
@@ -193,6 +196,7 @@ def _labels(d):
     elif d["uitzondering"] == "dicht" and not d["open"] and not d["band"]:
         niets = d["bevestigd_dicht"] and d["geweest"]
         uit.append({"soort": "gesloten", "tekst": "niets verkocht" if niets else d["uitzondering_tekst"] or "dicht"})
+    uit += [{"soort": x["soort"], "tekst": x["kort"], "lang": x["tekst"], "bij": x["bij"], "te_laat": x["te_laat"]} for x in d["doen"]]
     if d["training"]:
         uit.append({"soort": "training", "tekst": "training"})
     return uit
@@ -211,6 +215,7 @@ def _voorlezen(d):
     delen += [w["omschrijving"] + (f" om {w['tijd']}" if w["tijd"] else "") + (" (afgelast)" if w["afgelast"] else "") for w in d["wedstrijden"]]
     if d["training"]:
         delen.append("trainingsavond")
+    delen += [("te laat: " if x["te_laat"] else "te doen: ") + x["tekst"] for x in d["doen"]]
     kantine = "kantine open" if d["open"] else "kantine dicht" + (f" ({d['uitzondering_tekst']})" if d["uitzondering_tekst"] else "")
     return f"{datum_lang(d['dag'])}, {kantine}{': ' + '; '.join(delen) if delen else ''}"
 
@@ -247,12 +252,12 @@ def _banden(week, dagen):
     return uit
 
 
-def bouw_maand(db, vandaag, maand):
+def bouw_maand(db, vandaag, maand, doen=None):
     """De kalender van een maand (maand: de eerste dag ervan), in hele weken: {"naam", "iso", "vorige", "volgende", "nu" (het is
-    deze maand), "weken": [{"week", "dagen" (zeven, zie bouw_dagen), "banden"}]}."""
+    deze maand), "weken": [{"week", "dagen" (zeven, zie bouw_dagen), "banden"}], "doen" (welke soorten er bij Te doen staan)}."""
     laatste = _maand_verder(maand, 1) - timedelta(days=1)
     van, tot = maand - timedelta(days=maand.weekday()), laatste + timedelta(days=6 - laatste.weekday())
-    dagen = bouw_dagen(db, vandaag, van, tot)
+    dagen = bouw_dagen(db, vandaag, van, tot, doen)
     _zet_banden(dagen)
     for d in dagen:
         d["andere_maand"] = d["dag"].month != maand.month
@@ -260,7 +265,7 @@ def bouw_maand(db, vandaag, maand):
     weken = [dagen[i: i + 7] for i in range(0, len(dagen), 7)]
     return {
         **_maand_link(maand), "vorige": _maand_link(_maand_verder(maand, -1)), "volgende": _maand_link(_maand_verder(maand, 1)),
-        "nu": maand == vandaag.replace(day=1),
+        "nu": maand == vandaag.replace(day=1), "doen": {x["soort"] for d in dagen for x in d["doen"]},
         "weken": [{"week": w[0]["dag"].isocalendar()[1], "dagen": w, "banden": _banden(w, dagen)} for w in weken],
     }
 

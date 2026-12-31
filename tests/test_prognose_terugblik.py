@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from test_voorspelling import MAANDAG, _bouw_geschiedenis, _product, _twee_keer_per_week
 
+from helpers.tijd import vandaag_amsterdam
 from voorspelling import terugblik, vat_terugblik_samen
 
 
@@ -55,7 +56,9 @@ def test_de_pagina_laadt_de_vergelijking_apart(ingelogde_client, db):
     assert 'href="/prognose/terugblik"' not in ingelogde_client.get("/").data.decode()
 
     bier = _product(db, "Bier")
-    _bouw_geschiedenis(db, {bier: 20}, tijdstippen=_twee_keer_per_week(4))
+    tijden = _twee_keer_per_week(4)
+    weken = timedelta(weeks=(vandaag_amsterdam() - tijden[-1].date()).days // 7)  # de pagina kijkt vanaf vandaag terug
+    _bouw_geschiedenis(db, {bier: 20}, tijdstippen=[t + weken for t in tijden])
     fragment = ingelogde_client.get("/prognose/terugblik/resultaat").data.decode()
     assert "Per telling" in fragment and "voorspeld" in fragment and "Bier" in fragment
     assert db.execute("SELECT COUNT(*) FROM paginabezoeken WHERE endpoint = 'prognose_terugblik_resultaat'").fetchone()[0] == 0

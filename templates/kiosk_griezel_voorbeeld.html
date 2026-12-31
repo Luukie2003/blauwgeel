@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 {# Het live voorbeeld van een griezeldia (1.77.0) of feestdia (2.12.0) bij het dia-formulier (zie kiosk_griezel_voorbeeld
-   in routes/kiosk/momenten.py): de dia zoals op de tv, op een pagina van 1920 bij 1080 die het formulier verkleind toont. #}
+   in routes/kiosk/momenten.py): de dia zoals op de tv, op een pagina van 1920 bij 1080 die het formulier verkleind toont.
+   Ook het affiche van een feest dat eraan komt (2.35.0, kiosk_feestaffiche_voorbeeld). #}
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
@@ -14,8 +15,8 @@
 </head>
 <body>
 <div class="scherm">
-    <section class="slide slide-sponsor actief sjabloon-{{ slide.sjabloon }} tekst-{{ slide.tekst_grootte }}"{% if slide.effect %} data-effect="{{ slide.effect }}" data-opties="{{ slide.opties|tojson|forceescape }}"{% endif %}>
-        {% include '_kiosk_sponsor_inhoud.html' %}
+    <section class="slide slide-{{ slide.type }} actief{% if slide.type == 'sponsor' %} sjabloon-{{ slide.sjabloon }} tekst-{{ slide.tekst_grootte }}{% endif %}"{% if slide.effect %} data-effect="{{ slide.effect }}" data-opties="{{ slide.opties|tojson|forceescape }}"{% endif %}>
+        {% if slide.type == 'feestaffiche' %}{% include '_kiosk_feestaffiche.html' %}{% else %}{% include '_kiosk_sponsor_inhoud.html' %}{% endif %}
     </section>
 </div>
 <script src="{{ url_for('static', filename='kiosk_effecten.js') }}?v={{ kiosk_effecten_versie|default('') }}"></script>

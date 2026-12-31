@@ -6,6 +6,8 @@ from datetime import datetime, time, timedelta
 
 from flask import url_for
 
+import evenementen
+import feesten
 import kiosk_feest
 import kiosk_momenten
 import qr
@@ -20,6 +22,7 @@ from helpers import (
     motm_score_weergave,
     vandaag_amsterdam,
 )
+from helpers.tijd import datum_lang
 from sponsoren import bouw_sponsor_dias
 from routes.kiosk.gedeeld import _scherm_instellingen
 
@@ -147,6 +150,7 @@ AVOND_ONDERDELEN = (
     ("standen", "Standen"),
     ("motm", "Man of the Match"),
     ("seizoen", "Seizoen in cijfers"),
+    ("feesten", "Feesten"),
     ("sponsorlogos", "Sponsorlogo's tussendoor"),
 )
 
@@ -176,11 +180,29 @@ def _overdag(instellingen, nu=None):
 
 
 def _alleen_overdag(slides, instellingen, sleutel, overdag):
-    """Mag dit onderdeel 's avonds niet mee, dan krijgen zijn slides het venster van overdag (data-van en data-tot)."""
+    """Mag dit onderdeel 's avonds niet mee, dan krijgen zijn slides het venster van overdag (data-van en data-tot). Een slide
+    die zelf al eerder ophoudt (een feest dat voorbij is), houdt zijn eigen einde."""
     if overdag and not instellingen["avond_" + sleutel]:
         for slide in slides:
-            slide["van"], slide["tot"] = overdag
+            slide["van"], slide["tot"] = overdag[0], min(overdag[1], slide.get("tot") or overdag[1])
     return slides
+
+
+def feestaffiche_slide(evenement, nu, duur):
+    """Het affiche van een evenement dat eraan komt (2.35.0): de naam, de dag en de tijd, en een ster die aftelt. Op de dag zelf
+    valt er confetti. Zie kiosk_feest.affiche en templates/_kiosk_feestaffiche.html."""
+    dag, tijd = feesten.datum_van(evenement), evenementen.tijd_tekst(evenement)
+    dagen = (dag - nu.date()).days
+    return {
+        "type": "feestaffiche",
+        "duur": duur,
+        "tot": kiosk_momenten.ms(evenementen.affiche_tot(evenement)),
+        "effect": "feest" if dagen <= 0 else None,
+        "opties": {},
+        "vlaggen": kiosk_feest.VLAGGEN,
+        "affiche": kiosk_feest.affiche(evenement["naam"], datum_lang(dag), f"{tijd} uur" if tijd else "",
+                                       evenementen.aftellen(evenementen.type_van(evenement), dagen)),
+    }
 
 
 def _bouw_slides(db, nu=None):
@@ -339,6 +361,13 @@ def _bouw_slides(db, nu=None):
         slides = seizoen_in_cijfers.tv_slides(cijfers, instellingen["seizoen_duur_seconden"], verborgen) if cijfers else []
         if slides:
             blokken.append((instellingen["seizoen_volgorde"], _alleen_overdag(slides, instellingen, "seizoen", overdag)))
+
+    if instellingen["toon_feesten"]:
+        # Alleen wat is aangevinkt om op de tv te mogen (evenementen.op_tv), het eerstvolgende feest voorop.
+        nu_ = nu or datetime.now()
+        slides = [feestaffiche_slide(e, nu_, instellingen["feesten_duur_seconden"]) for e in evenementen.op_tv(db, nu_)]
+        if slides:
+            blokken.append((instellingen["feesten_volgorde"], _alleen_overdag(slides, instellingen, "feesten", overdag)))
 
     blokken.sort(key=lambda blok: blok[0])
     alle = [slide for _, slides in blokken for slide in slides]

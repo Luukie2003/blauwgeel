@@ -27,7 +27,6 @@
 {# Sinds 2.31.0 staat alles van de kalender op de agenda (Start > Agenda): hier alleen wat de prognose ervan weet. #}
 {% set ns = namespace(thuis=0, afgelast=0) %}
 {% for dag in thuiswedstrijden %}{% for w in dag.wedstrijden %}{% if w.afgelast %}{% set ns.afgelast = ns.afgelast + 1 %}{% else %}{% set ns.thuis = ns.thuis + 1 %}{% endif %}{% endfor %}{% endfor %}
-{% set komend = evenementen|rejectattr('geweest')|list %}
 <div class="kaart" id="agenda-samenvatting">
     <div style="display:flex; justify-content:space-between; gap:0.8rem; flex-wrap:wrap; align-items:flex-start">
         <div style="min-width:0; flex:1 1 18rem">
@@ -35,7 +34,7 @@
             <p style="margin:0"><strong>Verkoopdagen:</strong> {{ verkoop.samenvatting }}.</p>
             <p class="tekst-zacht" style="margin:0.2rem 0 0">
                 De komende 14 dagen {{ ns.thuis }} thuiswedstrijd{{ '' if ns.thuis == 1 else 'en' }}{% if ns.afgelast %} ({{ ns.afgelast }} afgelast){% endif %}
-                en {{ komend|length }} evenement{{ '' if komend|length == 1 else 'en' }}{% for e in komend[:3] %}{{ ':' if loop.first else ',' }} {{ e.naam }} {{ e.datum.day }}-{{ e.datum.month }}{% endfor %}{{ ', …' if komend|length > 3 else '' }}.
+                en {{ evenementen|length }} evenement{{ '' if evenementen|length == 1 else 'en' }}{% for e in evenementen[:3] %}{{ ':' if loop.first else ',' }} {{ e.naam }} {{ e.datum.day }}-{{ e.datum.month }}{% endfor %}{% if evenementen|length > 3 %} en nog {{ evenementen|length - 3 }}{% endif %}.
                 {% for u in perioden %}{{ 'Open' if u.open else 'Dicht' }} t/m {{ u.tot.day }}-{{ u.tot.month }}{% if u.opmerking %} ({{ u.opmerking }}){% endif %}.{% endfor %}
             </p>
             {% if verkoop.onbeslist %}<p style="margin:0.4rem 0 0"><a href="{{ url_for('agenda') }}#verkocht-vraag" class="badge badge-laag">{{ verkoop.onbeslist|length }} om te bevestigen</a> <span class="tekst-zacht">thuiswedstrijd op een dag waarop je normaal niet verkoopt</span></p>{% endif %}

@@ -21,6 +21,9 @@ Hoe het werkt, in het kort
   +-12%) en worden bijgeleerd uit de eigen tellingen: hoe meer data, hoe
   meer het model de aanname loslaat (Bayesiaans: aanname = voorkennis,
   strafterm in de doelfunctie).
+* Een evenement telt naar het aantal mensen, als dat op de agenda staat
+  (2.35.0, zie basis.grootte_gewicht): een feest voor 150 mensen weegt
+  zwaarder dan een voor 30.
 * Per product volgt de verkoop een (over-gespreide) Poisson-verdeling met
   een eigen basissnelheid per dag. Die snelheid is een gewogen gemiddelde
   waarin recente periodes zwaarder tellen (halvering per 6 weken) en
@@ -69,6 +72,7 @@ from voorspelling.basis import (  # noqa: F401
     lees_wedstrijddagen,
     blootstelling,
     GROEP_PREFIX,
+    GROOTTE_GRENZEN,
     TEAM_PREFIX,
     groep_sleutel,
     team_sleutel,
@@ -84,6 +88,7 @@ from voorspelling.basis import (  # noqa: F401
     GRENZEN,
     HALVERING_WEKEN,
     lees_bevestigd_dicht,
+    gewone_groottes,
     lees_evenementen,
     lees_kalender,
     lees_verkoopdagen,
@@ -196,11 +201,6 @@ def _team_namen(db):
     ).fetchall()}
 
 
-def _bijstellingen(kenmerken, effecten):
-    """De bijstelling van de groepen en teams van een dag (zie basis.GROEP_PREFIX en basis.TEAM_PREFIX)."""
-    return sum(effecten.get(s, 0.0) for s in (*kenmerken.get("groepen", ()), *kenmerken.get("teams", ())))
-
-
 def _prognose_fit(db, nu):
     """Het zware deel van de prognose: alles wat alleen van de telgeschiedenis, de kalender (wedstrijden,
     training, verkoopdagen) en het weer afhangt -- het model aanpassen en terugtoetsen. Hangt niet af van de
@@ -291,6 +291,7 @@ def _prognose_fit(db, nu):
             "dagwaarde": _dagwaarde(effecten, snelheid, rijen_per_product, soorten),
             "effecten": effect_lijst,
             "dagbedragen": [dict(d, status=_status(d["gezien"])) for d in dagbedragen.uitleg(effecten)] if per_soort_dag else [],
+            "groottes": gewone_groottes(db),  # hoeveel mensen er op een gewoon evenement zijn, voor de uitleg
             "overspreiding": overspreiding,
             "sigma_gemeenschappelijk": sigma_gemeenschappelijk,
             "aantal_tellingen": len(tellingen),
@@ -338,6 +339,7 @@ def _prognose_model(db, dagen, nu):
                     "wedstrijden": kenmerken["wedstrijden"],
                     "evenementen": kenmerken.get("evenementen", 0),
                     "rustig": kenmerken.get("rustig", False),
+                    "personen": kenmerken.get("personen", 0),
                     "groepen": kenmerken.get("groepen", ()),
                     "teams": kenmerken.get("teams", ()),
                     "training": kenmerken["training"],
@@ -564,6 +566,22 @@ def verwacht_tussen(db, van, tot, nu=None):
         rel = 1.0 / max(snel * fit["gewicht_blootstelling"][pid], 1e-9) + fit["overspreiding"] / max(fit["gewicht_som"][pid], 1.0)
         var = mu + (mu ** 2) * (fit["overspreiding"] + rel + 0.03 ** 2)
         uit[pid] = {"verwacht": mu, "laag": kwantiel(mu, var, 0.1), "hoog": kwantiel(mu, var, DEKKING_SERVICENIVEAU)}
+    return uit
+
+
+def evenement_deel(db, dag, nu=None):
+    """Welk deel van de verkoop op deze dag (date) bij de evenementen hoort, en niet bij een wedstrijd of een training die er
+    ook was: {soort product: 0 tot 1}, met None voor alles samen. Leeg zonder voorspelling of zonder evenement."""
+    nu = nu or datetime.now()
+    fit = _bewaard(db, "prognose-fit", nu, (), lambda: _prognose_fit(db, nu), model_vingerafdruk, tijdvak="altijd")
+    kenmerken = lees_kalender(db, dag, dag)[dag]
+    if not fit["beschikbaar"] or not (kenmerken["evenementen"] or kenmerken["rustig"]):
+        return {}
+    zonder = dict(kenmerken, evenementen=0, rustig=False, groepen=(), open=not kenmerken["alleen_evenement"])
+    uit = {}
+    for soort in (None, *set(fit["soorten"].values())):
+        samen = dag_drukte(kenmerken, fit["effecten"], soort)
+        uit[soort] = min(1.0, max(0.0, 1.0 - dag_drukte(zonder, fit["effecten"], soort) / samen)) if samen > 1e-9 else 1.0
     return uit
 
 
@@ -845,7 +863,7 @@ def historie_vingerafdruk(db):
     try:
         delen.append(_hash_rijen(db.execute("SELECT * FROM verkoop_uitzonderingen ORDER BY datum")))
         delen.append(tuple(db.execute("SELECT verkoopdagen, verkoopdagen_wedstrijd FROM instellingen WHERE id = 1").fetchone()))
-        delen.append(_hash_rijen(db.execute("SELECT datum, naam, soort, groep FROM evenementen ORDER BY id")))
+        delen.append(_hash_rijen(db.execute("SELECT datum, naam, soort, groep, personen FROM evenementen ORDER BY id")))
     except Exception:  # oudere database zonder deze tabel/kolom
         pass
     return hashlib.sha1(repr(delen).encode()).hexdigest()
@@ -879,7 +897,7 @@ def model_vingerafdruk(db):
             "SELECT * FROM verkoop_uitzonderingen WHERE substr(datum, 1, 10) <= ? ORDER BY datum", (tot,))))
         delen.append(tuple(db.execute("SELECT verkoopdagen, verkoopdagen_wedstrijd FROM instellingen WHERE id = 1").fetchone()))
         delen.append(_hash_rijen(db.execute(
-            "SELECT datum, naam, soort, groep FROM evenementen WHERE substr(datum, 1, 10) <= ? ORDER BY id", (tot,))))
+            "SELECT datum, naam, soort, groep, personen FROM evenementen WHERE substr(datum, 1, 10) <= ? ORDER BY id", (tot,))))
     except Exception:  # oudere database zonder deze tabel/kolom
         pass
     return hashlib.sha1(repr(delen).encode()).hexdigest()
@@ -1429,8 +1447,8 @@ def _instellingen_vingerafdruk():
 def _rij_handtekening(r):
     b = r["b"]
     return repr((r["pid"], r["tid"], r["start"], r["einde"], r["V"], r["afgekapt"], r.get("leeg"), r["prijs"], r.get("soort"),
-                 b["D"], b["M"], b.get("MD"), b["T"], b["S"], b.get("E"), b.get("R"), sorted((b.get("G") or {}).items()),
-                 sorted((b.get("K") or {}).items())))
+                 b["D"], b.get("B"), b["M"], b.get("MD"), b["T"], b["S"], b.get("E"), b.get("R"),
+                 sorted((b.get("G") or {}).items()), sorted((b.get("K") or {}).items()), sorted((b.get("N") or {}).items())))
 
 
 def _toets_aan():
@@ -1604,8 +1622,9 @@ def _periode_dagen(van, tot, kalender, teams, evenementen, ook=frozenset()):
             wat.append(f"{k['wedstrijden']} thuiswedstrijd{'en' if k['wedstrijden'] > 1 else ''}" + (f" ({namen})" if namen else ""))
         if k.get("training") and k.get("open", True):
             wat.append("training")
-        for naam, soort, _groep in evenementen.get(dag.isoformat(), []):
-            wat.append(f"{naam} ({'rustig' if soort == 'rustig' else 'evenement'})")
+        for naam, soort, _groep, personen in evenementen.get(dag.isoformat(), []):
+            mensen = f", {personen} {'persoon' if personen == 1 else 'mensen'}" if personen else ""
+            wat.append(f"{naam} ({'rustig' if soort == 'rustig' else 'evenement'}{mensen})")
         open_ = k.get("open", True)
         if open_ and k.get("weer") == 1:
             wat.append("mooi weer")

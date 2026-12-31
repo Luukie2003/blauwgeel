@@ -7,10 +7,12 @@ templates/_voor_wie.html. Zo heet dezelfde groep altijd hetzelfde, en leert de p
 Het klaarzetten van een feest (dia's, bardienst, bestellen) staat in feesten.py."""
 
 import re
-from datetime import date
+from collections import Counter
+from datetime import date, datetime, time, timedelta
 
 import feesten
 from helpers.wedstrijden import agenda_teams
+from wedstrijd_agenda import _team_kort
 
 # Altijd in de keuzelijst, ook als hij nog nooit gebruikt is: een carnaval of kerstborrel is voor iedereen.
 IEDEREEN = "De hele club"
@@ -18,7 +20,9 @@ NIEUWE_NAAM = "__nieuw__"  # de keuze "Nieuwe naam": de naam zelf staat dan in h
 MAX_GROEP = 40
 MAX_BIJZONDERHEDEN = 500
 MAX_PERSONEN = 5000
+WEET_NIET = 0  # bij personen: hoeveel mensen er waren, weet niemand meer. De agenda vraagt er dan niet meer naar.
 MAX_JAREN = 2  # een evenement over meer dan twee jaar (of zo lang geleden) is een typefout in het jaartal
+MAX_OP_TV = 3  # hooguit zo veel affiches tegelijk op de kantine-tv, anders komt er niets anders meer langs
 
 # Wat voor iets het is, met of het druk of rustig telt (voor de prognose, tot je zelf iets anders kiest) en waaraan je het
 # in de naam herkent. Dezelfde patronen gebruikt het formulier op de agenda (static/agenda.js); de eerste die past, wint.
@@ -160,30 +164,41 @@ def beschrijf(evenement, klaargezet):
         "id": evenement["id"], "datum": evenement["datum"], "naam": evenement["naam"], "soort": evenement["soort"] or "druk",
         "groep": evenement["groep"], "feest": klaargezet, "type": type_, "type_naam": TYPES[type_]["naam"],
         "begin_tijd": evenement["begin_tijd"], "eind_tijd": evenement["eind_tijd"], "personen": personen,
-        "bijzonderheden": evenement["bijzonderheden"], "details": ", ".join(d for d in delen if d),
+        "bijzonderheden": evenement["bijzonderheden"], "op_tv": evenement["op_tv"], "details": ", ".join(d for d in delen if d),
     }
 
 
 def lijst(db, vandaag, maximaal=300):
-    """Alle evenementen voor de lijst op de agenda: {"komend": [de eerste bovenaan], "geweest": [de laatste bovenaan]}."""
+    """Alle evenementen voor de lijst op de agenda: {"komend": [de eerste bovenaan], "geweest": [de laatste bovenaan]}.
+    'alleen': er was die dag niets anders, dus de verkoop van die dag hoort bij dit evenement."""
     bezig = feesten.met_iets_klaar(db)
+    rijen = db.execute("SELECT * FROM evenementen ORDER BY datum DESC, id DESC LIMIT ?", (maximaal,)).fetchall()
+    per_dag, thuis = Counter(r["datum"] for r in rijen), _thuisdagen(db)
     alles = [
-        beschrijf(r, feesten.is_klaargezet(db, r, bezig))
-        for r in db.execute("SELECT * FROM evenementen ORDER BY datum DESC, id DESC LIMIT ?", (maximaal,)).fetchall()
+        {**beschrijf(r, feesten.is_klaargezet(db, r, bezig)), "alleen": per_dag[r["datum"]] == 1 and r["datum"] not in thuis}
+        for r in rijen
     ]
     grens = vandaag.isoformat()
     return {"komend": [e for e in reversed(alles) if e["datum"] >= grens], "geweest": [e for e in alles if e["datum"] < grens]}
 
 
-def lees_personen(tekst):
-    """Het aantal mensen uit een formulier, of None als er niets (of onzin) staat."""
+def _thuisdagen(db):
+    return {r[0] for r in db.execute("SELECT DISTINCT datum FROM wedstrijden WHERE thuis = 1 AND afgelast = 0")}
+
+
+def lees_personen(tekst, bestaand=None):
+    """Het aantal mensen uit een formulier, of None als er niets (of onzin) staat. Heb je bij dit evenement (bestaand) eerder
+    gezegd dat je het niet weet (WEET_NIET), dan blijft dat zo als het veld leeg is."""
     tekst = (tekst or "").strip()
-    return int(tekst) if tekst.isdecimal() and 0 < int(tekst) <= MAX_PERSONEN else None
+    if tekst.isdecimal() and 0 < int(tekst) <= MAX_PERSONEN:
+        return int(tekst)
+    return WEET_NIET if bestaand is not None and bestaand["personen"] == WEET_NIET else None
 
 
-def uit_formulier(db, formulier, vandaag, bestaand=None):
+def uit_formulier(db, formulier, vandaag, bestaand=None, mag_tv=False):
     """Wat er op de agenda is ingevuld: (de velden voor de tabel, of None; de foutmelding, of None). Bij een nieuw evenement
-    zonder 'voor wie' telt wat er in de naam staat (groep_voor); wijzig je er een (bestaand), dan is leeg ook echt leeg."""
+    zonder 'voor wie' telt wat er in de naam staat (groep_voor); wijzig je er een (bestaand), dan is leeg ook echt leeg.
+    mag_tv: of wie dit invult over de kantine-tv gaat (lees_op_tv)."""
     try:
         datum = date.fromisoformat((formulier.get("datum") or "").strip())
     except ValueError:
@@ -202,8 +217,9 @@ def uit_formulier(db, formulier, vandaag, bestaand=None):
         "datum": datum.isoformat(), "naam": naam, "soort": soort, "type": type_,
         "groep": schoon_groep(db, gekozen) if bestaand is not None else groep_voor(db, naam, gekozen),
         "begin_tijd": feesten.schoon_tijd(formulier.get("begin")), "eind_tijd": feesten.schoon_tijd(formulier.get("einde")),
-        "personen": lees_personen(formulier.get("personen")),
+        "personen": lees_personen(formulier.get("personen"), bestaand),
         "bijzonderheden": " ".join((formulier.get("bijzonderheden") or "").split())[:MAX_BIJZONDERHEDEN] or None,
+        "op_tv": lees_op_tv(formulier, bestaand, mag_tv),
     }, None
 
 
@@ -214,8 +230,117 @@ def wijzig(db, bestaand, velden, vandaag):
     feesten.wijzig(db, bestaand, velden["naam"], date.fromisoformat(velden["datum"]), velden["begin_tijd"], velden["eind_tijd"],
                    vandaag=vandaag)
     db.execute(
-        "UPDATE evenementen SET soort = ?, type = ?, groep = ?, personen = ?, bijzonderheden = ? WHERE id = ?",
+        "UPDATE evenementen SET soort = ?, type = ?, groep = ?, personen = ?, bijzonderheden = ?, op_tv = ? WHERE id = ?",
         ("druk" if klaargezet else velden["soort"], velden["type"], velden["groep"], velden["personen"], velden["bijzonderheden"],
-         bestaand["id"]),
+         velden["op_tv"], bestaand["id"]),
     )
     db.commit()
+
+
+# ---------- Het affiche: op de agenda, en op de kantine-tv (2.35.0) ----------
+
+
+def aftellen(type_, dagen):
+    """Hoe lang het nog duurt, in drie stukken voor de sticker op het affiche: {"boven", "groot", "onder"}. Naar een feest,
+    toernooi of borrel tel je in nachtjes ('nog 11 nachtjes slapen'), naar iets anders in dagen ('over 11 dagen')."""
+    if dagen <= 0:
+        return {"boven": "", "groot": "Vandaag", "onder": ""}
+    if type_ in ("feest", "toernooi", "borrel"):
+        return {"boven": "nog", "groot": str(dagen), "onder": "nachtje slapen" if dagen == 1 else "nachtjes slapen"}
+    if dagen == 1:
+        return {"boven": "", "groot": "Morgen", "onder": ""}
+    return {"boven": "over", "groot": str(dagen), "onder": "dagen"}
+
+
+def lees_op_tv(formulier, bestaand=None, mag=False):
+    """Of het affiche op de kantine-tv mag: 1 of 0. Alleen wie over de tv gaat (mag) beslist daarover; bij een ander blijft het
+    zoals het was. Een vinkje dat uit staat stuurt de browser niet mee, daarom staat er 'op_tv_gevraagd' bij."""
+    if mag and "op_tv_gevraagd" in formulier:
+        return 1 if formulier.get("op_tv") else 0
+    return bestaand["op_tv"] if bestaand is not None else 0
+
+
+def affiche_tot(evenement):
+    """Tot wanneer het affiche op de tv hangt (datetime): tot het evenement voorbij is, en nooit langer dan die dag zelf."""
+    middernacht = datetime.combine(feesten.datum_van(evenement) + timedelta(days=1), time.min)
+    einde = feesten.tijden(evenement)[1]
+    return min(einde, middernacht) if einde else middernacht
+
+
+def op_tv(db, nu):
+    """De evenementen waarvan het affiche nu op de kantine-tv hangt, het eerste bovenaan: aangevinkt en nog niet voorbij, en
+    hooguit MAX_OP_TV."""
+    rijen = db.execute("SELECT * FROM evenementen WHERE op_tv = 1 AND datum >= ? ORDER BY datum, COALESCE(begin_tijd, ''), id",
+                       (nu.date().isoformat(),)).fetchall()
+    return [e for e in rijen if nu < affiche_tot(e)][:MAX_OP_TV]
+
+
+def tv_bericht(db, evenement_id, nu):
+    """Wat er met het affiche gebeurt nu iemand het vinkje heeft omgezet: (de melding, de soort melding voor flash)."""
+    evenement = feesten.vind(db, evenement_id)
+    naam = evenement["naam"]
+    if not evenement["op_tv"]:
+        return f"Het affiche van {naam} staat niet meer op de kantine-tv.", "success"
+    if nu >= affiche_tot(evenement):
+        return f"{naam} is al voorbij. Het affiche komt dus niet meer op de kantine-tv.", "warning"
+    if not db.execute("SELECT toon_feesten FROM kiosk_scherm_instellingen WHERE id = 1").fetchone()[0]:
+        return "Het vinkje staat aan, maar het onderdeel Feesten staat uit. Zet het aan bij Kantine-tv, Diashow.", "warning"
+    if evenement_id not in [e["id"] for e in op_tv(db, nu)]:
+        return (f"Het vinkje staat aan. Er hangen al {MAX_OP_TV} affiches op de tv, dus {naam} komt erop zodra het eerste feest "
+                "voorbij is.", "warning")
+    return f"Het affiche van {naam} draait nu mee op de kantine-tv.", "success"
+
+
+# ---------- Hulp bij het invullen (2.35.0) ----------
+
+
+def die_dag(db, datum, behalve=None):
+    """Wat er op een dag (iso-datum) al op de agenda staat: 'Kerstborrel (voor UC, 19:00 tot 01:00) en een thuiswedstrijd (JO17-1
+    om 14:30)', of None. behalve: het id van het evenement dat je aan het wijzigen bent."""
+    delen = []
+    for e in db.execute("SELECT * FROM evenementen WHERE datum = ? AND id != ? ORDER BY id", (datum, behalve or 0)).fetchall():
+        details = beschrijf(e, False)["details"]
+        delen.append(e["naam"] + (f" ({details})" if details else ""))
+    spelen = db.execute(
+        """SELECT * FROM wedstrijden WHERE thuis = 1 AND afgelast = 0 AND datum = ?
+           ORDER BY COALESCE(NULLIF(tijd, ''), '99'), team""", (datum,)
+    ).fetchall()
+    if spelen:
+        tijd = spelen[0]["tijd"]
+        delen.append(f"een thuiswedstrijd ({_team_kort(spelen[0])}{f' om {tijd}' if tijd else ''})" if len(spelen) == 1 else
+                     f"{len(spelen)} thuiswedstrijden{f', de eerste om {tijd}' if tijd else ''}")
+    return " en ".join(filter(None, [", ".join(delen[:-1]), delen[-1]])) if delen else None
+
+
+def vorige_keer(db, voor, naam, groep, soort="druk", type_=None, behalve=None):
+    """Het evenement van vóór 'voor' (iso-datum) dat het meest lijkt op wat je aan het invullen bent, of None: met dezelfde naam
+    ('Kerstborrel'), of van dezelfde groep ('UC') en even druk. Wat voor de hele club is, lijkt alleen op elkaar als het ook
+    hetzelfde soort iets is."""
+    naam, groep = (naam or "").strip().lower(), (groep or "").strip().lower()
+    type_ = type_ if type_ in TYPES else raad_type(naam) or "anders"
+    beste = None
+    for e in db.execute("SELECT * FROM evenementen WHERE datum < ? AND id != ? ORDER BY datum DESC, id DESC", (voor, behalve or 0)):
+        van = (e["groep"] or "").lower()
+        zelfde_type = type_van(e) == type_
+        zelfde_naam = bool(naam) and e["naam"].strip().lower() == naam and (not groep or not van or van == groep)
+        zelfde_groep = bool(groep) and van == groep and (e["soort"] or "druk") == soort and (zelfde_type or groep != IEDEREEN.lower())
+        lijkt = (zelfde_naam, zelfde_groep, zelfde_type)
+        if (zelfde_naam or zelfde_groep) and (beste is None or lijkt > beste[0]):
+            beste = (lijkt, e)
+    return beste[1] if beste else None
+
+
+def per_persoon(db, evenement, omzet):
+    """Wat er per persoon verkocht is, of None als dat niet te zeggen is: het aantal mensen of de omzet is niet bekend, of er was
+    die dag nog iets anders."""
+    if not omzet or not evenement["personen"] or die_dag(db, evenement["datum"], evenement["id"]):
+        return None
+    return omzet / evenement["personen"]
+
+
+def hoe_het_ging(db, evenement):
+    """Een evenement dat geweest is, voor 'De vorige keer' bij het invullen: {"naam", "datum", "personen", "omzet" (van die dag, of
+    None zolang er niet geteld is), "per_persoon" (zie per_persoon), "ook" (wat er die dag nog meer was, of None)}."""
+    omzet = feesten.omzetten(db, [evenement]).get(evenement["id"]) or None
+    return {"naam": evenement["naam"], "datum": evenement["datum"], "personen": evenement["personen"], "omzet": omzet,
+            "ook": die_dag(db, evenement["datum"], evenement["id"]), "per_persoon": per_persoon(db, evenement, omzet)}

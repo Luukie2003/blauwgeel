@@ -72,6 +72,19 @@
 
 <div class="cs-raster gelijk">
 <div class="cs-kolom">
+    {# Vooraf: het affiche dat aftelt (2.35.0, evenementen.op_tv). De dia's hieronder draaien tijdens het feest. #}
+    {% if not geweest %}
+    <section class="cs-paneel" id="affiche">
+        <div class="cs-paneel-kop"><h2>Affiche op de tv</h2>
+            <div class="cs-rechts"><a href="{{ url_for('kiosk_feestaffiche_voorbeeld', evenement_id=feest.id) }}" target="_blank" rel="noopener" class="btn btn-rand btn-klein">Bekijk</a></div></div>
+        <form method="post" action="{{ url_for('agenda_evenement_tv', evenement_id=feest.id) }}" class="cs-keuzes cs-in-paneel">
+            {{ token() }}
+            <label class="cs-keuze"><input type="checkbox" name="op_tv" value="1"{{ ' checked' if feest.op_tv }} onchange="this.form.submit()">
+                <span><strong>Laat het affiche meedraaien op de kantine-tv</strong><small>Iedereen in de kantine ziet dan de naam, de dag en hoeveel nachtjes slapen het nog is. Na afloop verdwijnt het vanzelf.</small></span></label>
+            <noscript><button type="submit" class="btn btn-rand btn-klein">Opslaan</button></noscript>
+        </form>
+    </section>
+    {% endif %}
     {% if 'dias' in niet_nodig %}{{ overgeslagen('dias', "Dia's") }}{% else %}
     <section class="cs-paneel" id="dias">
         <div class="cs-paneel-kop"><h2>Dia's</h2>{% if dias %}<span class="cs-aantal">{{ dias|length }}</span>{% endif %}
@@ -216,10 +229,17 @@
                 <option value="">Geen eerder feest, alleen de prognose</option>
                 {% for f in eerder %}<option value="{{ f.id }}" {{ 'selected' if voorbeeld and voorbeeld.id == f.id }}>{{ f.naam }}, {{ f.datum|dag_lang }}</option>{% endfor %}
             </select></div>
-        <div class="veld"><label for="drukte">Hoe druk wordt het{{ ' vergeleken met toen' if voorbeeld }}?</label>
+        <div class="veld"><label for="drukte">{% if per_persoon %}Hoeveel drinkt en eet iedereen vergeleken met toen?{% else %}Hoe druk wordt het{{ ' vergeleken met toen' if voorbeeld }}?{% endif %}</label>
             <select id="drukte" name="drukte" onchange="this.form.submit()">{% for waarde, label in drukte.items() %}<option value="{{ waarde }}" {{ 'selected' if feest.drukte == waarde }}>{{ label if voorbeeld or waarde != 100 else 'Zoals verwacht' }}{{ ' (' ~ ('+' if waarde > 100 else '−') ~ ((waarde - 100)|abs) ~ '%)' if waarde != 100 }}</option>{% endfor %}</select></div>
         <noscript><button type="submit" class="btn btn-rand">Opnieuw rekenen</button></noscript>
     </form>
+    <p class="cs-paneel-tekst cs-zacht" id="bestellen-mensen">
+        {% if per_persoon %}Toen waren er ongeveer {{ voorbeeld.personen }} mensen, nu verwacht je er {{ feest.personen }}. Daar is op gerekend{% if feest.drukte != 100 %}, met daarbovenop {{ (feest.drukte - 100)|abs }}% {{ 'meer' if feest.drukte > 100 else 'minder' }} per persoon{% endif %}.
+        {% elif voorbeeld %}Vul in hoeveel mensen er {% if not voorbeeld.personen %}<a href="{{ url_for('feest_detail', evenement_id=voorbeeld.id) }}#wijzigen">op {{ voorbeeld.naam }} waren</a>{% endif %}{{ ' en ' if not voorbeeld.personen and not feest.personen }}{% if not feest.personen %}<a href="#wijzigen">nu komen</a>{% endif %}, dan rekent dit per persoon.
+        {% elif feest.personen and gewoon_feest %}De prognose rekent met de {{ feest.personen }} mensen die je verwacht. Een gewoon feest is ongeveer {{ gewoon_feest|round|int }} mensen.
+        {% elif feest.personen %}Zodra van een feest dat geweest is bekend is hoeveel mensen er waren, rekent de prognose met de {{ feest.personen }} die je nu verwacht.
+        {% else %}Vul bij <a href="#wijzigen">Wijzigen</a> in hoeveel mensen er komen, dan rekent de prognose daarmee.{% endif %}
+    </p>
 </section>
 <div data-lazy-bron="{{ url_for('feest_bestellen', evenement_id=feest.id) }}"
      data-lazy-fout="De bestelling kon niet worden berekend. Ververs de pagina om het opnieuw te proberen.">
@@ -239,6 +259,7 @@
             <div class="veld"><label for="einde">Tot</label><input type="time" id="einde" name="einde" value="{{ feest.eind_tijd or '' }}"></div>
             <div class="veld"><label for="groep">{{ 'Voor wie was het?' if geweest else 'Voor wie' }}</label>{{ voor_wie(feest.groep or '') }}</div>
             <div class="veld"><label for="personen">{{ 'Hoeveel mensen waren er?' if geweest else 'Hoeveel mensen' }} <span>(ongeveer)</span></label><input type="number" id="personen" name="personen" min="1" max="5000" inputmode="numeric" value="{{ feest.personen or '' }}"></div>
+            <div class="cs-heel" data-hulp="{{ url_for('agenda_hulp_dag') }}" data-hulp-velden="datum" data-hulp-behalve="{{ feest.id }}" aria-live="polite" hidden></div>
             <label class="cs-vink cs-heel" style="margin-bottom:0.9rem"><input type="checkbox" name="schuif_mee" value="1" checked> Dia's, acties en open taken schuiven mee</label>
         </div>
         <div class="cs-paneel-voet"><button type="submit" class="btn btn-geel">Opslaan</button></div>

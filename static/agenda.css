@@ -18,7 +18,9 @@
 .ag-affiche-stand { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin-top: 0.9rem !important; color: #c4cde6; font-size: 0.92rem; }
 .ag-affiche-stand .fe-stip:not(.fe-klaar):not(.fe-bezig):not(.fe-niet)::before { background: #ff8a72; }  /* rood dat op donkerblauw opvalt */
 .ag-affiche-stand .fe-klaar::before { background: #5fcf8d; }
-.ag-affiche-knop { margin-top: 1.1rem !important; }
+.ag-affiche-knop { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.4rem; margin-top: 1.1rem !important; }
+.ag-affiche-knop form { display: flex; align-items: center; gap: 0.9rem; margin: 0; }
+.ag-affiche-knop input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--geel); }
 .ag-affiche-daarna { grid-column: 1 / -1; padding-top: 0.9rem; border-top: 1px solid #33478a; color: #c4cde6; }
 .ag-affiche.leeg h2 { font-size: clamp(2rem, 4vw, 3rem); }
 /* Het stickertje met de nachtjes: een ster, scheef geplakt. */
@@ -43,6 +45,10 @@
 .ag-wie-vraag.direct .btn { display: none; }  /* een naam uit de lijst wordt meteen bewaard */
 .ag-wie-vraag.direct .voor-wie:has(input:not([hidden])) + .btn { display: inline-block; align-self: flex-end; }
 .ag-vragen > li.ingevuld { color: var(--groen); font-weight: 600; }
+.ag-mensen-vraag { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
+.ag-vragen .ag-mensen-vraag { flex: 1 1 14rem; }
+.ag-mensen-vraag form { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.ag-mensen-vraag input[type=number] { width: 5.4rem; }
 
 /* ---------- De kalender ---------- */
 .ag-raster { display: grid; grid-template-columns: minmax(0, 1fr) 21.5rem; gap: 1.4rem; align-items: start; }
@@ -82,9 +88,9 @@
 /* Een feest kleurt het hele vakje, als een geel briefje op de kalender. */
 .ag-cel.feest { background: var(--geel); }
 .ag-cel.feest:hover { background: #f5c800; }
-.ag-cel.feest .ag-nr { color: var(--blauw-donker); }
+.ag-cel.feest:not(.vandaag) .ag-nr { color: var(--blauw-donker); }
 .ag-cel.feest .ag-bedrag { color: #4d4520; }
-.ag-cel.feest .ag-druk { padding: 0; background: none; font: 700 1.12rem/1.02 var(--cs-koppen); }
+.ag-cel.feest .ag-druk { padding: 0 0 0.14em; background: none; font: 700 1.12rem/1.02 var(--cs-koppen); }  /* ruimte voor de staart van een j of g */
 .ag-cel.feest.andere { background: #fdeeab; }
 .ag-cel.gekozen::after { content: ""; position: absolute; z-index: 2; inset: -1px; border: 3px solid var(--blauw); border-radius: 3px; pointer-events: none; }
 .met-band .ag-cel.gekozen::after { bottom: 1.35rem; }  /* de band loopt er onderdoor */
@@ -92,13 +98,16 @@
 .ag-cel:focus-visible { z-index: 3; outline: 3px solid var(--blauw); outline-offset: 1px; border-radius: 3px; }
 @container (max-width: 620px) { .ag-cel .ag-bedrag { display: none; } }  /* past dan niet naast het dagnummer; het staat ook bij de dag zelf */
 
-.ag-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 0.14rem 0.35rem 0.18rem; border-radius: 3px; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
+.ag-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding: 0.14rem 0.35rem; border-radius: 3px; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
 .ag-label .cs-i { width: 12px; height: 12px; margin: -1px 0.25rem 0 0; vertical-align: middle; stroke-width: 2.2; }
 .ag-druk { background: var(--geel); color: var(--blauw-donker); }
 .ag-rustig { background: #fbeeb4; color: #4d4212; }
 .ag-thuis { background: var(--blauw-donker); color: #ffffff; }
 .ag-thuis b { color: var(--geel); font-weight: 600; }
 .ag-vraag { background: #fbe3c4; color: #7a3f00; }
+/* Wat je die dag uiterlijk moet doen: omlijnd, want er is niets maar er moet iets. */
+.ag-bestel, .ag-taak { background: #ffffff; color: var(--blauw-donker); box-shadow: inset 0 0 0 1.5px var(--blauw); }
+.ag-label.te-laat { color: var(--rood); box-shadow: inset 0 0 0 1.5px var(--rood); }
 .ag-label.ag-extra { background: var(--groen-bg); color: var(--groen); }
 .ag-label.ag-gesloten, .ag-label.ag-training, .ag-label.ag-afgelast { padding-left: 0; padding-right: 0; color: var(--tekst-zacht); font-weight: 500; }
 .ag-label.ag-afgelast { text-decoration: line-through; }
@@ -153,6 +162,10 @@
 .ag-tijd:empty { display: none; }
 .ag-regel { flex: 1 1 9rem; min-width: 0; }
 .ag-afgelast-regel .ag-regel-tekst { text-decoration: line-through; color: var(--tekst-zacht); }
+.ag-doen .cs-i { align-self: flex-start; flex: none; width: 19px; height: 19px; margin-top: 0.1rem; color: var(--blauw); }
+.ag-doen .ag-regel, .ag-doen a { font-weight: 600; }
+.ag-doen small { display: block; color: var(--tekst-zacht); font-weight: 400; }
+.ag-doen .te-laat .cs-i, .ag-doen .te-laat .ag-regel, .ag-doen .te-laat a { color: var(--rood); }
 .ag-dag-voet { margin: 0; padding: 0.9rem 1.1rem 1rem; border-top: 1px solid var(--rand-licht); }
 
 /* ---------- Iets op de agenda zetten ---------- */
@@ -252,7 +265,8 @@
     .ag-sticker { position: absolute; top: 2.1rem; right: 0.5rem; width: 6.6rem; height: 6.6rem; font-size: 0.82rem; }
     .ag-sticker b { font-size: 2.3rem; }
     .ag-sticker b.woord { font-size: 1.4rem; }
-    .ag-affiche:has(.ag-sticker) h2 { padding-right: 6.6rem; font-size: 2.3rem; text-wrap: wrap; }
+    .ag-affiche:has(.ag-sticker) h2 { font-size: 2.3rem; text-wrap: wrap; }
+    .ag-affiche:has(.ag-sticker) .ag-affiche-wat::before { content: ""; float: right; width: 6.2rem; height: 5.3rem; }  /* de tekst loopt om de sticker heen */
     .ag-seizoen { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .ag-seizoen li:nth-child(n+7) { border-top: 1px solid var(--rand-licht); }
     .ag-weekdagen, .ag-week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -270,6 +284,7 @@
     .ag-cel .ag-rustig { background: var(--geel-donker); }
     .ag-cel .ag-vraag { background: #d9822b; }
     .ag-cel .ag-extra { background: var(--groen); }
+    .ag-cel .ag-bestel, .ag-cel .ag-taak { height: 7px; }  /* een hol streepje */
     .met-band .ag-cel { padding-bottom: 1.3rem; }
     .met-band .ag-cel.gekozen::after { bottom: 1.1rem; }
     .ag-band { grid-column: var(--van) / calc(var(--tot) + 1); height: 1.05rem; font-size: 0.72rem; line-height: 1.05rem; }

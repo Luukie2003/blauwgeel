@@ -33,14 +33,15 @@ MAX_HORIZON_DAGEN = 28  # verder kijkt de prognose niet vooruit
 VOOR, STIL, HERSTART = "voor", "stil", "herstart"  # zie bestelfasen
 
 
-def perioden(db, vandaag):
+def perioden(db, vandaag, met_feesten=True):
     """De sluitperioden van het komende half jaar: [{"van", "tot" (eerste en laatste dichte dag), "dagen", "laatste_open"
     (None: de kantine is nu al dicht), "eerste_open"}]. Waar nog geen dag bekend is waarop hij weer opengaat, valt niets te
     plannen: die staat er niet bij. Zijn we er al in, dan telt de hele stop en niet alleen wat er nog van over is: anders
-    verdween hij in de laatste twee weken, juist als er voor de herstart besteld moet worden."""
+    verdween hij in de laatste twee weken, juist als er voor de herstart besteld moet worden.
+    met_feesten=False: een dag die alleen open is omdat er een evenement is, telt als dicht (zie herstarts)."""
     eind = vandaag + timedelta(weeks=WEKEN_VOORUIT)
     kalender = lees_kalender(db, vandaag - timedelta(days=TERUG_DAGEN), eind)
-    open_dagen = sorted(d for d, k in kalender.items() if k["open"])
+    open_dagen = sorted(d for d, k in kalender.items() if k["open"] and (met_feesten or not k["alleen_evenement"]))
     vorige = max((d for d in open_dagen if d < vandaag), default=vandaag - timedelta(days=1))
     uit = []
     for dag in (d for d in open_dagen if d >= vandaag):
@@ -54,9 +55,42 @@ def perioden(db, vandaag):
 
 def laatste_bestelmoment(lev, voor, nu):
     """Het laatste bestelmoment bij deze leverancier waarvan de levering er uiterlijk op 'voor' (date) is, of None."""
-    uit, vanaf = None, nu
+    # Er is elke week een bestelmoment, dus het laatste ligt nooit verder terug dan een week plus de levertijd.
+    uit, vanaf = None, max(nu, datetime.combine(voor - timedelta(days=max(0, lev["levertijd_dagen"] or 0) + 8), time(0)))
     while (p := bestelvoorstel.bestelperiode(lev, vanaf)) is not None and p["levering"] <= voor:
         uit, vanaf = p["uiterst"], p["uiterst"] + timedelta(minutes=1)
+    return uit
+
+
+def leveranciers_in_gebruik(db):
+    """De leveranciers waar ook echt iets vandaan komt (zonder de keuken, die doet boodschappen)."""
+    return db.execute(
+        """SELECT * FROM leveranciers WHERE actief = 1 AND id IN
+           (SELECT leverancier_id FROM producten WHERE actief = 1 AND categorie != ?) ORDER BY naam COLLATE NOCASE""", (KEUKEN_CATEGORIE,)
+    ).fetchall()
+
+
+def laatste_bestelmomenten(leveranciers, voor, nu):
+    """[(moment, leverancier)], het eerste bovenaan: per leverancier het laatste bestelmoment waarvan de levering er uiterlijk op
+    'voor' is. Wie geen vaste besteldagen heeft, of bij wie het niet meer op tijd kan, staat er niet bij."""
+    momenten = [(laatste_bestelmoment(lev, voor, nu), lev) for lev in leveranciers]
+    return sorted(((m, lev) for m, lev in momenten if m), key=lambda x: x[0])
+
+
+def herstarts(db, nu, leveranciers):
+    """Wanneer je uiterlijk bestelt om na een sluitperiode weer open te gaan, voor de kalender: [{"naam", "weer_open" (date),
+    "momenten" (zie laatste_bestelmomenten)}]. Een feest midden in de stop telt hier niet als opengaan: daar bestel je apart
+    voor. Heb je bij een leverancier al besteld nadat het vorige bestelmoment voorbij was, dan is dat voor de herstart."""
+    if not db.execute("SELECT 1 FROM verkoop_uitzonderingen WHERE open = 0 AND datum >= ? LIMIT 1", (nu.date().isoformat(),)).fetchone():
+        return []
+    uit = []
+    for periode in perioden(db, nu.date(), met_feesten=False):
+        momenten = [
+            (moment, lev) for moment, lev in laatste_bestelmomenten(leveranciers, periode["eerste_open"], nu)
+            if not db.execute("SELECT 1 FROM bestellingen WHERE leverancier_id = ? AND aangemaakt_op >= ? LIMIT 1",
+                              (lev["id"], _herstart_vanaf(lev, periode, nu)[0].strftime("%Y-%m-%d %H:%M"))).fetchone()
+        ]
+        uit.append({"naam": naam(periode), "weer_open": periode["eerste_open"], "momenten": momenten})
     return uit
 
 

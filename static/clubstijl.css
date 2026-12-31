@@ -661,6 +661,11 @@ main.cs-ingang-inhoud { display: flex; flex-direction: column; align-items: cent
 .cs-dagwaarde th { white-space: normal; }
 .cs-melding.cs-melding-info { border-left-color: var(--geel); }
 
+/* Hulp bij het invullen (data-hulp in gedeeld.js): hoe de vorige keer ging, en wat er die dag al is. */
+.cs-hulp { margin: 0 0 0.9rem; padding: 0.5rem 0.8rem 0.55rem; border-left: 4px solid var(--geel); background: #fdf8e1; font-size: 0.94rem; line-height: 1.4; }
+.cs-hulp strong { display: block; font-weight: 600; }
+.cs-hulp-let-op { border-left-color: #d9822b; background: #fdf0df; }
+
 /* De keuzelijst "Voor wie" (2.34.0, templates/_voor_wie.html), met eronder het veld voor een nieuwe naam. */
 .voor-wie { display: grid; gap: 0.35rem; min-width: 0; }
 .voor-wie select, .voor-wie input { width: 100%; }

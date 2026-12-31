@@ -304,6 +304,8 @@
                     </div>
                     {% endif %}
                 </div>
+            {% elif slide.type == 'feestaffiche' %}
+                {% include '_kiosk_feestaffiche.html' %}
             {% endif %}
         </section>
         {% endfor %}

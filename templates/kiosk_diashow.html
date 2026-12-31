@@ -14,7 +14,8 @@
     ('wedstrijden', 'Wedstrijden', 'De komende thuiswedstrijden uit de agenda (Club instellingen). Niets gepland: dan slaat hij dit over.'),
     ('standen', 'Standen', 'Een dia per poule. Werk de teams wekelijks bij, hieronder.'),
     ('motm', 'Man of the Match', 'Eén dia met de uitslagen van het weekend en de Man of the Match. De teams vul je hieronder in.'),
-    ('seizoen', 'Seizoen in cijfers', "Het seizoen tot nu toe in getallen en de toppers van de bar en de keuken, zonder bedragen: twee dia's. Bekijk ze eerst bij Rapporten → Seizoen in cijfers.")] %}
+    ('seizoen', 'Seizoen in cijfers', "Het seizoen tot nu toe in getallen en de toppers van de bar en de keuken, zonder bedragen: twee dia's. Bekijk ze eerst bij Rapporten → Seizoen in cijfers."),
+    ('feesten', 'Feesten', 'Het affiche van een feest dat eraan komt, met hoeveel nachtjes slapen het nog is. Per feest vink je aan of het op de tv mag: op de Agenda of bij Feesten.')] %}
 {% set _ = onderdelen.append({'sleutel': sleutel, 'titel': titel, 'uitleg': uitleg, 'volgorde': instellingen[sleutel ~ '_volgorde'] or 99}) %}
 {% endfor %}
 
@@ -36,7 +37,8 @@
                     <div class="kt-onderdeel-hoofd">
                         <div class="kt-onderdeel-titel">{{ o.titel }}</div>
                         <div class="kt-uitleg">{{ o.uitleg }}</div>
-                        {% if o.sleutel in ('wedstrijden', 'standen', 'motm', 'seizoen') %}
+                        {% if o.sleutel == 'feesten' %}<div class="kt-uitleg"><strong>{{ ('Nu op de tv: ' if instellingen.toon_feesten else 'Aangevinkt: ') ~ affiches|join(', ') if affiches else 'Er is nu geen feest aangevinkt' }}.</strong></div>{% endif %}
+                        {% if o.sleutel in ('wedstrijden', 'standen', 'motm', 'seizoen', 'feesten') %}
                         <div class="kt-onderdeel-velden">
                             {% if o.sleutel == 'motm' %}
                             <label>Titel boven de dia <input type="text" name="motm_titel" value="{{ instellingen.motm_titel }}"></label>

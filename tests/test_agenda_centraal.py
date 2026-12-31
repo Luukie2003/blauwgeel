@@ -1,6 +1,7 @@
 """De agenda als centrale pagina (2.31.0): de dagen sinds de laatste telling, per dag dicht of toch open zetten, en alles
 instellen op één plek. Een dag die met de hand dicht staat, wint van een evenement; de winterstop niet."""
 
+import re
 from datetime import date, datetime, time, timedelta
 
 from conftest import stel_csrf_token_in as _csrf
@@ -135,3 +136,11 @@ def test_de_prognose_vat_samen_en_verwijst_naar_de_agenda(ingelogde_client, db):
     tekst = ingelogde_client.get("/prognose").data.decode()
     assert "Wat de prognose van de agenda weet" in tekst and "Jeugdtoernooi" in tekst and "Naar de agenda" in tekst
     assert "Vaste dagen opslaan" not in tekst  # het instellen staat op de agenda
+
+
+def test_de_prognose_noemt_alleen_de_evenementen_van_de_komende_14_dagen(ingelogde_client, db):
+    for dagen, naam in ((-1, "Geweest"), (0, "Een"), (3, "Twee"), (5, "Drie"), (14, "Vier"), (15, "Te ver")):
+        _evenement(db, date.today() + timedelta(days=dagen), naam)
+    tekst = " ".join(ingelogde_client.get("/prognose").data.decode().split())
+    assert re.search(r"en 4 evenementen: Een \d+-\d+, Twee \d+-\d+, Drie \d+-\d+ en nog 1\.", tekst)
+    assert "Geweest" not in tekst and "Te ver" not in tekst

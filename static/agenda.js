@@ -165,7 +165,9 @@
     // ---------- De bedragen ----------
     // De verwachting en wat er verkocht is, komen na het laden (het voorspelmodel rekent soms enkele seconden).
     var bedragen = null;
-    function euro(bedrag) { return "€ " + Math.round(bedrag).toLocaleString("nl-NL"); }
+    function euro(bedrag, decimalen) {
+        return "€ " + Number(bedrag).toLocaleString("nl-NL", { minimumFractionDigits: decimalen || 0, maximumFractionDigits: decimalen || 0 });
+    }
     function schrijf(el, tekst, klein) {
         el.textContent = tekst;
         if (!klein) return;
@@ -173,8 +175,10 @@
         s.textContent = klein;
         el.appendChild(s);
     }
-    function perPersoon(bedrag, personen) {
-        return Number(personen) > 0 ? euro(bedrag / Number(personen)) + " per persoon" : "";
+    // Was er die dag nog iets anders (data-samen), dan zegt het bedrag niets over wat er per persoon verkocht is.
+    function erbij(bedrag, el) {
+        if (el.dataset.samen) return el.dataset.samen;
+        return Number(el.dataset.personen) > 0 ? euro(bedrag / Number(el.dataset.personen), 2) + " per persoon" : "";
     }
     function zetBedragen() {
         if (!bedragen) return;
@@ -188,13 +192,13 @@
         alle("[data-omzet-rij]").forEach(function (el) {
             var bedrag = bedragen.evenementen[el.dataset.omzetRij];
             if (!bedrag) return;
-            var pp = perPersoon(bedrag, el.dataset.personen);
-            schrijf(el.querySelector("dd"), "± " + euro(bedrag), pp && ", " + pp);
+            var klein = erbij(bedrag, el);
+            schrijf(el.querySelector("dd"), "± " + euro(bedrag), klein && ", " + klein);
             el.hidden = false;
         });
         alle("[data-omzet-evenement]").forEach(function (el) {
             var bedrag = bedragen.evenementen[el.dataset.omzetEvenement];
-            if (bedrag) schrijf(el, euro(bedrag), perPersoon(bedrag, el.dataset.personen));
+            if (bedrag) schrijf(el, euro(bedrag), erbij(bedrag, el));
         });
         alle("[data-omzet-naam]").forEach(function (el) {
             var lijst = alle("[data-evenement-rij]").filter(function (rij) { return rij.dataset.naam === el.dataset.omzetNaam; })
@@ -223,21 +227,37 @@
         var form = e.target.tagName === "SELECT" && e.target.closest(".ag-wie-vraag");
         if (form && e.target.value && e.target.value !== NIEUWE_NAAM) form.requestSubmit();
     });
-    document.addEventListener("ajax-form:success", function (e) {
-        var nummer = e.target.dataset.voorWieVan, naam = e.detail.naam;
-        if (!nummer || !naam) return;
-        alle('[data-wie-vraag="' + nummer + '"]').forEach(function (rij) {
-            rij.textContent = e.detail.melding;
+    function ingevuld(kiezer, melding) {  // een vraag uit "Nog even invullen" is beantwoord
+        alle(kiezer).forEach(function (rij) {
+            rij.textContent = melding;
             rij.classList.add("ingevuld");
         });
-        alle('[data-wie-rij="' + nummer + '"] dd, [data-wie-cel="' + nummer + '"]').forEach(function (vak) { vak.textContent = naam; });
-        alle('[data-evenement-rij="' + nummer + '"]').forEach(function (rij) { rij.dataset.naam = naam; });
+    }
+    function werkGegevensBij(nummer, sleutel, waarde) {  // wat er in het formulier komt als je het evenement wijzigt
         alle("[data-evenement]").forEach(function (vak) {
             var gegevens = JSON.parse(vak.dataset.evenement);
             if (String(gegevens.id) !== nummer) return;
-            gegevens.groep = naam;
+            gegevens[sleutel] = waarde;
             vak.dataset.evenement = JSON.stringify(gegevens);
         });
+    }
+    document.addEventListener("ajax-form:success", function (e) {
+        var nummer = e.target.dataset.mensenVan, aantal = e.detail.personen;
+        if (!nummer) return;
+        ingevuld('[data-mensen-vraag="' + nummer + '"]', e.detail.melding);
+        alle('[data-mensen-rij="' + nummer + '"]').forEach(function (rij) { rij.querySelector("dd").textContent = aantal || "niet bekend"; });
+        alle('[data-mensen-cel="' + nummer + '"]').forEach(function (cel) { cel.textContent = aantal || ""; });
+        alle('[data-omzet-rij="' + nummer + '"], [data-omzet-evenement="' + nummer + '"]').forEach(function (el) { el.dataset.personen = aantal || ""; });
+        werkGegevensBij(nummer, "personen", aantal);
+        zetBedragen();
+    });
+    document.addEventListener("ajax-form:success", function (e) {
+        var nummer = e.target.dataset.voorWieVan, naam = e.detail.naam;
+        if (!nummer || !naam) return;
+        ingevuld('[data-wie-vraag="' + nummer + '"]', e.detail.melding);
+        alle('[data-wie-rij="' + nummer + '"] dd, [data-wie-cel="' + nummer + '"]').forEach(function (vak) { vak.textContent = naam; });
+        alle('[data-evenement-rij="' + nummer + '"]').forEach(function (rij) { rij.dataset.naam = naam; });
+        werkGegevensBij(nummer, "groep", naam);
         // Een nieuwe naam staat meteen in alle lijsten op deze pagina.
         alle("[data-voor-wie] select").forEach(function (lijst) {
             if (Array.prototype.some.call(lijst.options, function (o) { return o.value === naam; })) return;
@@ -268,13 +288,17 @@
         });
         var vorige = datumveld() ? datumveld().value : "";
         alle("[data-tab-vak]", toevoegen).forEach(function (vak) { vak.hidden = vak.dataset.tabVak !== naam; });
-        if (datumveld() && !datumveld().value) datumveld().value = vorige;
+        if (datumveld() && !datumveld().value && vorige) {
+            datumveld().value = vorige;
+            hulpBijwerken(open(), "datum");
+        }
     }
 
     // De vragen in de goede tijd: "Voor wie is het?" of, voor een dag die geweest is, "Voor wie was het?".
     function zetTijd() {
         var datum = evForm.elements.datum.value, geweest = datum && datum < vandaag();
         alle("[data-straks]", evForm).forEach(function (el) { el.textContent = geweest ? el.dataset.geweest : el.dataset.straks; });
+        alle("[data-alleen-straks]", evForm).forEach(function (el) { el.hidden = !!geweest; });
     }
 
     // opties: datum, evenement (invullen wat daar staat) en wijzig (dat evenement zelf veranderen, anders is het een nieuw).
@@ -296,6 +320,7 @@
         v.einde.value = e.einde || "";
         v.personen.value = e.personen || "";
         v.bijzonderheden.value = e.bijzonderheden || "";
+        if (v.op_tv) v.op_tv.checked = wijzig && !!e.op_tv;  // bij "nog een keer" kies je opnieuw of het op de tv mag
         radio("type", e.type || "");
         radio("soort", e.soort || "druk");
         evForm.dataset.typeZelf = e.type ? "1" : "";
@@ -307,6 +332,8 @@
         var knop = evForm.querySelector('button[type="submit"]');
         knop.textContent = wijzig ? knop.dataset.opslaan : knop.dataset.nieuw;
         alle("[data-alleen-nieuw]", evForm).forEach(function (el) { el.hidden = wijzig; });
+        alle("[data-hulp]", evForm).forEach(function (vak) { vak.dataset.hulpBehalve = wijzig ? e.id : ""; });
+        alle("form[data-tab-vak]", toevoegen).forEach(function (f) { hulpBijwerken(f); });
         zetTijd();
         openPaneel();
         // Op een telefoon komt anders meteen het toetsenbord over het formulier.
