@@ -72,10 +72,10 @@ def _team_naam(tekst):
 
 
 def _parse_ics(tekst):
-    """Minimalistische iCal-parser: leest per VEVENT-blok de SUMMARY en
-    DTSTART. Geen externe library nodig voor deze paar velden -- ICS is een
+    """Minimalistische iCal-parser: leest per VEVENT-blok de SUMMARY, DTSTART
+    en LOCATION. Geen externe library nodig voor deze paar velden -- ICS is een
     simpel regelformaat, en we hebben alleen datum + omschrijving (+ eventueel
-    aanvangstijd) nodig."""
+    aanvangstijd en plek) nodig."""
     wedstrijden = []
     for blok in tekst.split("BEGIN:VEVENT")[1:]:
         blok = blok.split("END:VEVENT")[0]
@@ -111,13 +111,14 @@ def _parse_ics(tekst):
         # Een lange regel mag in iCal over meer regels lopen (een vervolgregel begint met een spatie): voor de locatie
         # eerst weer aan elkaar, anders valt "Coenders" + "borg" net buiten de vergelijking.
         locatie_match = re.search(r"^LOCATION[^:]*:(.*)$", re.sub(r"\r?\n[ \t]", "", blok), re.MULTILINE)
-        locatie = locatie_match.group(1).strip().replace("\\,", ",").replace("\\;", ";").lower() if locatie_match else ""
+        locatie = re.sub(r"\\[nN]", " ", locatie_match.group(1)).replace("\\,", ",").replace("\\;", ";") if locatie_match else ""
+        locatie = " ".join(locatie.split())
         thuisploeg = samenvatting.split("-", 1)[0]
         wedstrijden.append({
             "datum": datum.isoformat(),
             "omschrijving": samenvatting,
             "thuis": bool(THUIS_LOCATIE.search(locatie)) if locatie else CLUBNAAM in thuisploeg.lower(),
-            "locatie_bekend": bool(locatie),
+            "locatie": locatie or None,
             "tijd": tijd,
             "afgelast": afgelast,
         })
@@ -217,11 +218,22 @@ def _tabel_bestaat(conn, naam):
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (naam,)).fetchone() is not None
 
 
+def _zorg_voor_kolommen(conn):
+    """De site werkt de database bij, maar de nachtelijke taak draait daar los van en kan na een nieuwe versie net eerder zijn.
+    Dan zet hij de kolommen waar hij zelf mee werkt er alvast bij; de site slaat ze daarna over (zie KOLOM_MIGRATIES)."""
+    from database.migraties import KOLOM_MIGRATIES
+
+    for tabel, kolom, definitie in KOLOM_MIGRATIES:
+        if tabel in ("wedstrijden", "wedstrijd_aanwezig") and _tabel_bestaat(conn, tabel):
+            if kolom not in {r["name"] for r in conn.execute(f"PRAGMA table_info({tabel})")}:
+                conn.execute(f"ALTER TABLE {tabel} ADD COLUMN {kolom} {definitie}")
+
+
 def _vervang_handmatige_wedstrijden(conn, team, wedstrijden):
     """Een zelf toegevoegde thuiswedstrijd (Wedstrijden-pagina) was een plaatshouder: heeft de agenda van hetzelfde
     team op die dag nu zelf een thuiswedstrijd, dan maakt de handmatige plaats voor de echte. Gebeurt vóór het
-    toevoegen, zodat een handmatige met precies dezelfde omschrijving de echte niet tegenhoudt. Geeft terug wie bij
-    zo'n plaatshouder had aangevinkt dat hij erbij is ([(gebruiker_id, datum)], zie wedstrijd_agenda.py): die vinkjes
+    toevoegen, zodat een handmatige met precies dezelfde omschrijving de echte niet tegenhoudt. Geeft terug wat iemand bij
+    zo'n plaatshouder had aangevinkt ([(datum, gebruiker_id, bardienst, erbij)], zie wedstrijd_agenda.py): die vinkjes
     gaan naar de echte (_zet_vinkjes_op_echte)."""
     datums = {w["datum"] for w in wedstrijden if w["thuis"]}
     if not datums:
@@ -232,10 +244,10 @@ def _vervang_handmatige_wedstrijden(conn, team, wedstrijden):
     if _tabel_bestaat(conn, "wedstrijd_aanwezig"):
         # Deze verbinding heeft geen foreign keys aan, dus de vinkjes gaan niet vanzelf mee weg.
         vinkjes = [
-            (r[0], r[1])
+            tuple(r)
             for r in conn.execute(
-                f"""SELECT a.gebruiker_id, w.datum FROM wedstrijd_aanwezig a JOIN wedstrijden w ON w.id = a.wedstrijd_id
-                    WHERE a.wedstrijd_id IN ({plaatshouders})""",
+                f"""SELECT w.datum, a.gebruiker_id, a.bardienst, a.erbij FROM wedstrijd_aanwezig a
+                    JOIN wedstrijden w ON w.id = a.wedstrijd_id WHERE a.wedstrijd_id IN ({plaatshouders})""",
                 waarden,
             ).fetchall()
         ]
@@ -245,32 +257,34 @@ def _vervang_handmatige_wedstrijden(conn, team, wedstrijden):
 
 
 def _zet_vinkjes_op_echte(conn, team, vinkjes):
-    """Wie bij een plaatshouder had aangevinkt, staat nu bij de thuiswedstrijd(en) van dat team op die dag uit de agenda."""
-    for gebruiker_id, datum in vinkjes:
+    """Wat iemand bij een plaatshouder had aangevinkt, geldt nu voor de thuiswedstrijd(en) van dat team op die dag uit de
+    agenda."""
+    nu = datetime.now(ZoneInfo("Europe/Amsterdam")).strftime("%Y-%m-%d %H:%M")
+    for datum, *keuze in vinkjes:
         conn.execute(
-            """INSERT OR IGNORE INTO wedstrijd_aanwezig (gebruiker_id, wedstrijd_id, aangevinkt_op)
-               SELECT ?, id, ? FROM wedstrijden WHERE team = ? AND datum = ? AND thuis = 1 AND handmatig = 0""",
-            (gebruiker_id, datetime.now(ZoneInfo("Europe/Amsterdam")).strftime("%Y-%m-%d %H:%M"), team, datum),
+            """INSERT OR IGNORE INTO wedstrijd_aanwezig (wedstrijd_id, aangevinkt_op, gebruiker_id, bardienst, erbij)
+               SELECT id, ?, ?, ?, ? FROM wedstrijden WHERE team = ? AND datum = ? AND thuis = 1 AND handmatig = 0""",
+            (nu, *keuze, team, datum),
         )
 
 
 def _verhuis_vinkjes(conn, team, wedstrijden, nieuw, vandaag=None):
     """Verzet de agenda een wedstrijd naar een andere dag, dan wordt dat een nieuwe rij (de datum hoort bij de sleutel)
-    en blijft de oude staan, tot hij als afgelast doorgaat. Wie bij de oude had aangevinkt dat hij erbij is
-    (wedstrijd_agenda.py), staat daarna bij de nieuwe: zo schuift de afspraak in zijn agenda mee. Alleen als het zeker is:
-    de oude gaat volgens de agenda niet (meer) door, terwijl de agenda die dag nog wel beslaat, en dezelfde wedstrijd
-    (team en omschrijving) is bij deze verversing precies één keer als thuiswedstrijd op een andere dag binnengekomen,
-    vanaf vandaag. nieuw: de (datum, omschrijving) die bij deze verversing voor het eerst binnenkwamen. Speelt een team
-    twee keer thuis tegen dezelfde club (competitie en beker), dan gaat het vinkje dus niet naar de wedstrijd die er al
-    stond als de andere zonder nieuwe datum uit de agenda verdwijnt."""
+    en blijft de oude staan, tot hij als afgelast doorgaat. Wat iemand bij de oude had aangevinkt (wedstrijd_agenda.py),
+    geldt daarna voor de nieuwe: zo schuift de afspraak in zijn agenda mee. Alleen als het zeker is: de oude gaat volgens
+    de agenda niet (meer) door, terwijl de agenda die dag nog wel beslaat, en dezelfde wedstrijd (team, omschrijving, en
+    thuis of uit) is bij deze verversing precies één keer op een andere dag binnengekomen, vanaf vandaag. nieuw: de (datum,
+    omschrijving) die bij deze verversing voor het eerst binnenkwamen. Speelt een team twee keer thuis tegen dezelfde club
+    (competitie en beker), dan gaat het vinkje dus niet naar de wedstrijd die er al stond als de andere zonder nieuwe
+    datum uit de agenda verdwijnt."""
     if not wedstrijden or not nieuw or not _tabel_bestaat(conn, "wedstrijd_aanwezig"):
         return
     vandaag = (vandaag or datetime.now(ZoneInfo("Europe/Amsterdam")).date()).isoformat()
     doorgaand = {(w["datum"], w["omschrijving"]) for w in wedstrijden if not w["afgelast"]}
     laatste_in_feed = max(w["datum"] for w in wedstrijden)
     for rij in conn.execute(
-        """SELECT DISTINCT w.id, w.datum, w.omschrijving FROM wedstrijden w JOIN wedstrijd_aanwezig a ON a.wedstrijd_id = w.id
-           WHERE w.team = ? AND w.handmatig = 0 AND w.datum >= ?""",
+        """SELECT DISTINCT w.id, w.datum, w.omschrijving, w.thuis FROM wedstrijden w
+           JOIN wedstrijd_aanwezig a ON a.wedstrijd_id = w.id WHERE w.team = ? AND w.handmatig = 0 AND w.datum >= ?""",
         (team, vandaag),
     ).fetchall():
         if (rij["datum"], rij["omschrijving"]) in doorgaand or rij["datum"] > laatste_in_feed:
@@ -278,20 +292,20 @@ def _verhuis_vinkjes(conn, team, wedstrijden, nieuw, vandaag=None):
         andere_dagen = {
             w["datum"] for w in wedstrijden
             if w["omschrijving"] == rij["omschrijving"] and w["datum"] != rij["datum"] and w["datum"] >= vandaag
-            and w["thuis"] and not w["afgelast"] and (w["datum"], w["omschrijving"]) in nieuw
+            and w["thuis"] == bool(rij["thuis"]) and not w["afgelast"] and (w["datum"], w["omschrijving"]) in nieuw
         }
         if len(andere_dagen) != 1:
             continue
-        nieuw = conn.execute(
-            "SELECT id FROM wedstrijden WHERE team = ? AND datum = ? AND omschrijving = ? AND thuis = 1",
-            (team, andere_dagen.pop(), rij["omschrijving"]),
+        doel = conn.execute(
+            "SELECT id FROM wedstrijden WHERE team = ? AND datum = ? AND omschrijving = ? AND thuis = ?",
+            (team, andere_dagen.pop(), rij["omschrijving"], rij["thuis"]),
         ).fetchone()
-        if nieuw is None:
+        if doel is None:
             continue
         conn.execute(
-            """INSERT OR IGNORE INTO wedstrijd_aanwezig (gebruiker_id, wedstrijd_id, aangevinkt_op)
-               SELECT gebruiker_id, ?, aangevinkt_op FROM wedstrijd_aanwezig WHERE wedstrijd_id = ?""",
-            (nieuw["id"], rij["id"]),
+            """INSERT OR IGNORE INTO wedstrijd_aanwezig (gebruiker_id, wedstrijd_id, aangevinkt_op, bardienst, erbij)
+               SELECT gebruiker_id, ?, aangevinkt_op, bardienst, erbij FROM wedstrijd_aanwezig WHERE wedstrijd_id = ?""",
+            (doel["id"], rij["id"]),
         )
         conn.execute("DELETE FROM wedstrijd_aanwezig WHERE wedstrijd_id = ?", (rij["id"],))
 
@@ -334,6 +348,7 @@ def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1):
             continue
         opgehaald.append((feed, team, wedstrijden))
 
+    _zorg_voor_kolommen(conn)
     aantal = 0
     for feed, team, wedstrijden in opgehaald:
         conn.execute("UPDATE agenda_feeds SET team = ? WHERE id = ?", (team, feed["id"]))
@@ -372,19 +387,16 @@ def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1):
                         wedstrijd["tijd"],
                     ),
                 )
-            if wedstrijd["locatie_bekend"]:
-                # Stond hij er al, dan met de oude regel (de volgorde van de ploegen), of was de plek toen nog niet
-                # bekend: zet thuis of uit goed volgens de plek. Een zelf toegevoegde wedstrijd blijft zoals hij is.
+            if wedstrijd["locatie"]:
+                # De plek zelf, voor het adres in je eigen agenda. Stond de wedstrijd er al, dan met de oude regel (de
+                # volgorde van de ploegen), of was de plek toen nog niet bekend: zet ook thuis of uit goed volgens de
+                # plek. Een zelf toegevoegde wedstrijd blijft zoals hij is.
+                plek = (int(wedstrijd["thuis"]), wedstrijd["locatie"])
                 conn.execute(
-                    """UPDATE wedstrijden SET thuis = ?
-                       WHERE team = ? AND datum = ? AND omschrijving = ? AND thuis != ? AND handmatig = 0""",
-                    (
-                        int(wedstrijd["thuis"]),
-                        team,
-                        wedstrijd["datum"],
-                        wedstrijd["omschrijving"],
-                        int(wedstrijd["thuis"]),
-                    ),
+                    """UPDATE wedstrijden SET thuis = ?, locatie = ?
+                       WHERE team = ? AND datum = ? AND omschrijving = ? AND handmatig = 0
+                             AND (thuis != ? OR locatie IS NOT ?)""",
+                    (*plek, team, wedstrijd["datum"], wedstrijd["omschrijving"], *plek),
                 )
 
         _zet_vinkjes_op_echte(conn, team, vinkjes)

@@ -12,7 +12,7 @@ from datetime import date, datetime, time, timedelta
 
 import feesten
 from helpers.wedstrijden import agenda_teams
-from wedstrijd_agenda import _team_kort
+from wedstrijd_agenda import teams_kort
 
 # Altijd in de keuzelijst, ook als hij nog nooit gebruikt is: een carnaval of kerstborrel is voor iedereen.
 IEDEREEN = "De hele club"
@@ -307,7 +307,7 @@ def die_dag(db, datum, behalve=None):
     ).fetchall()
     if spelen:
         tijd = spelen[0]["tijd"]
-        delen.append(f"een thuiswedstrijd ({_team_kort(spelen[0])}{f' om {tijd}' if tijd else ''})" if len(spelen) == 1 else
+        delen.append(f"een thuiswedstrijd ({teams_kort(spelen)}{f' om {tijd}' if tijd else ''})" if len(spelen) == 1 else
                      f"{len(spelen)} thuiswedstrijden{f', de eerste om {tijd}' if tijd else ''}")
     return " en ".join(filter(None, [", ".join(delen[:-1]), delen[-1]])) if delen else None
 

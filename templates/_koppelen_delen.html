@@ -1,0 +1,65 @@
+{# De delen van Agenda koppelen die veranderen als je iets aanvinkt (2.36.0): de tabel met teams, het voorbeeld en de lijst met
+   wedstrijden. Voor de pagina zelf (agenda_koppelen.html) en voor het antwoord op een vinkje (_mijn_agenda_antwoord.html).
+   Importeren met 'with context'. #}
+{% from '_mijn_wedstrijden.html' import mijn_dag with context %}
+
+{# Welke teams je volgt. Staat "Alle teams" aan, dan staan de losse teams vast. #}
+{% macro volgen(teams, alles=false) %}
+<form id="koppel-volgen" class="kp-volgen" method="post" action="{{ url_for('agenda_volgen') }}" data-mijn>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if alles %}<input type="hidden" name="alles" value="1">{% endif %}
+    <table>
+        <thead><tr><th scope="col"><span class="visueel-verborgen">Team</span></th><th scope="col">Thuis</th><th scope="col">Uit</th></tr></thead>
+        <tbody>
+            {% for t in teams %}
+            <tr{% if loop.first %} class="kp-alle"{% endif %}>
+                <th scope="row">{{ t.naam }}</th>
+                {% for waar in ('thuis', 'uit') %}
+                {% set sleutel = waar ~ '|' ~ t.team %}
+                <td data-item="{{ sleutel }}">
+                    {% if not t[waar].vast %}<input type="hidden" name="getoond" value="{{ sleutel }}">{% endif %}
+                    <label><input type="checkbox" name="volg" value="{{ sleutel }}" data-vink="{{ sleutel }}" aria-label="{{ waar|capitalize }}wedstrijden van {{ t.naam|lower if loop.first and t.team == '*' else t.naam }}"{{ ' checked' if t[waar].aan }}{{ ' disabled' if t[waar].vast }}></label>
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <noscript><p class="kp-opslaan"><button type="submit" class="btn btn-rand btn-klein">Opslaan</button></p></noscript>
+</form>
+{% endmacro %}
+
+{# De eerste afspraken, met dezelfde titels als straks in de agenda-app. #}
+{% macro voorbeeld_vak(voorbeeld) %}
+<section class="cs-paneel kp-voorbeeld" id="koppel-voorbeeld">
+    <div class="cs-paneel-kop"><h2>Zo staat het in je agenda</h2></div>
+    {% if voorbeeld.afspraken %}
+    <ul>
+        {% for a in voorbeeld.afspraken %}
+        <li class="{{ a.soort }}"><span class="kp-dag-kort"><b>{{ a.nr }}</b> {{ a.maand }}</span><span class="kp-afspraak"><strong>{{ a.titel }}</strong><span>{{ a.tijd }}</span></span></li>
+        {% endfor %}
+    </ul>
+    {% if voorbeeld.meer %}<p class="cs-paneel-tekst cs-zacht">En daarna nog {{ voorbeeld.meer }}.</p>{% endif %}
+    {% else %}
+    <p class="cs-paneel-tekst cs-zacht">Nog niets. Kies een team, of vink een wedstrijd aan.</p>
+    {% endif %}
+</section>
+{% endmacro %}
+
+{# Alle wedstrijden die komen, per dag: thuis in het blauw, uit eronder. #}
+{% macro lijst_vak(lijst, later, alles) %}
+<section class="cs-paneel kp-lijst" id="koppel-lijst">
+    <div class="cs-paneel-kop"><h2>Per wedstrijd</h2></div>
+    {% if lijst %}<p class="cs-paneel-tekst cs-zacht" id="koppel-uitleg">Vink aan wat in je eigen agenda moet. Heb je bardienst, dan begint je afspraak een uur voor de eerste thuiswedstrijd van die dag.</p>{% endif %}
+    {% for m in lijst %}
+    {% set dag = (m.datum.isoformat()|dag_lang).split(' ') %}
+    <article class="kp-dag" id="dag-{{ m.datum.isoformat() }}">
+        <h3><span class="visueel-verborgen">{{ dag|join(' ') }}</span><b aria-hidden="true">{{ m.datum.day }}</b><span aria-hidden="true">{{ dag[0] }}<small>{{ dag[2:]|join(' ') }}</small></span></h3>
+        {{ mijn_dag(m, waar='koppelen') }}
+    </article>
+    {% else %}
+    <p class="cs-leeg">Er staan nog geen wedstrijden op het programma. Volg je een team, dan komen ze er vanzelf in zodra voetbal.nl ze heeft.</p>
+    {% endfor %}
+    {% if later %}<p class="cs-paneel-voet"><a href="{{ url_for('agenda_koppelen', alles=1) }}#koppel-lijst" class="btn btn-rand">Ook de {{ later }} {{ 'dag' if later == 1 else 'dagen' }} daarna laten zien</a></p>{% endif %}
+</section>
+{% endmacro %}

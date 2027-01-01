@@ -39,7 +39,7 @@ NAV_ITEMS = [
     },
     {
         "groep": "Start",
-        "endpoints": ["agenda"],
+        "endpoints": ["agenda", "agenda_koppelen"],
         "url_endpoint": "agenda",
         "label": "Agenda",
     },

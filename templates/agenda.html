@@ -1,7 +1,8 @@
 {% extends basis_template %}
-{# Start > Agenda (2.31.0: de centrale pagina; 2.34.0: opnieuw opgezet): het affiche van het eerstvolgende feest, een kalender
-   per maand met ernaast de dag die je aanwijst (op een telefoon schuift die van onderen omhoog), wat er nog ingevuld moet
-   worden, de dagen sinds de laatste telling en de komende weken, alle evenementen met voor wie ze waren, en het instellen.
+{# Start > Agenda (2.31.0: de centrale pagina; 2.34.0: een kalender; 2.36.0: rustiger, met de thuiswedstrijden voorop): bovenaan
+   de volgende thuiswedstrijd en het volgende evenement, een kalender per maand met ernaast de dag die je aanwijst (op een
+   telefoon schuift die van onderen omhoog), de dagen sinds de laatste telling en de komende weken, alle evenementen met voor wie
+   ze waren, en het instellen. Bij elke dag kies je welke wedstrijden in je eigen agenda komen (_mijn_wedstrijden.html).
    De bouwstenen staan in _agenda_delen.html, de kalender in _agenda_maand.html, het gedrag in static/agenda.js. De formulieren
    gebruiken de bestaande routes met terug=agenda (zie helpers.web.terug_url). #}
 {% from '_iconen.html' import icoon %}
@@ -9,7 +10,10 @@
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>{{ self.titel() }}</h1>
-    {% if sectie_toegang.voorraad %}<div class="cs-rechts"><a href="#toevoegen" class="btn btn-geel" data-toevoegen>{{ icoon('plus') }}Iets toevoegen</a></div>{% endif %}
+    <div class="cs-rechts">
+        <a href="{{ url_for('agenda_koppelen') }}" class="btn ag-koppelen">{{ icoon('telefoon') }}Agenda koppelen</a>
+        {% if sectie_toegang.voorraad %}<a href="#toevoegen" class="btn btn-geel" data-toevoegen>{{ icoon('plus') }}Iets toevoegen</a>{% endif %}
+    </div>
 </div>
 {% endblock %}
 {% block inhoud %}
@@ -20,50 +24,48 @@
 {% set beheerder = huidige_gebruiker_rol == 'beheerder' %}
 {% set keuzes = voor_wie_keuzes() if mag else none %}
 
-{# ---------- Het affiche ---------- #}
-{% if affiche %}
-<section class="ag-affiche" aria-label="Het eerstvolgende feest">
-    <div class="ag-affiche-wat">
-        <h2>{{ affiche.naam }}</h2>
-        <p class="ag-affiche-dag"><a href="{{ dag_url(affiche.datum) }}" data-dag="{{ affiche.datum }}">{{ affiche.datum|dag_lang }}</a>{% if affiche.tijd %}, {{ affiche.tijd }}{% endif %}</p>
-        {% if affiche.voor or affiche.personen %}<p class="ag-affiche-voor">{{ affiche.voor[:1]|upper }}{{ affiche.voor[1:] }}{% if affiche.personen %}{{ ', ' if affiche.voor }}{{ affiche.personen }} {{ 'persoon' if affiche.personen == 1 else 'mensen' }}{% endif %}</p>{% endif %}
-        {% if affiche.onderdelen %}
-        <p class="ag-affiche-stand">{% for o in affiche.onderdelen %}<span class="fe-stip fe-{{ o.stand }}">{{ o.naam }}: {{ o.kort }}</span>{% endfor %}</p>
-        {% endif %}
+{# ---------- Wat er als eerste aankomt ---------- #}
+{% if volgende_thuis or volgend_evenement %}
+<div class="ag-straks">
+    {% if volgende_thuis %}
+    {% set v = volgende_thuis %}
+    <section class="ag-straks-thuis">
+        <h2>{{ icoon('bal') }}{{ 'Volgende thuiswedstrijd' if v.wedstrijden|length == 1 else 'Volgende thuiswedstrijden' }}</h2>
+        <p class="ag-straks-kop"><a href="{{ dag_url(v.iso) }}" data-dag="{{ v.iso }}">{{ v.iso|dag_lang }}</a> <span>{{ v.wanneer }}</span></p>
+        <ul>{% for w in v.wedstrijden %}<li>{% if w.tijd %}<b>{{ w.tijd }}</b> {% endif %}{{ w.naam }}</li>{% endfor %}</ul>
+        <p class="ag-straks-dienst" data-dienst-op="{{ v.iso }}"{{ ' hidden' if not v.bardienst }}>Je hebt dan bardienst<span data-dienst-tijd>{% if v.bardienst and v.bardienst.begin %}, van {{ v.bardienst.begin.strftime('%H:%M') }} tot {{ v.bardienst.eind.strftime('%H:%M') }}{% endif %}</span>.</p>
+    </section>
+    {% endif %}
+    {% if volgend_evenement %}
+    {% set e = volgend_evenement %}
+    <section class="ag-straks-evenement">
+        <h2>{{ icoon(e.type) }}Volgend evenement</h2>
+        <p class="ag-straks-kop"><a href="{{ dag_url(e.datum) }}" data-dag="{{ e.datum }}">{{ e.naam }}</a> <span>{{ e.wanneer }}</span></p>
+        <p>{{ e.datum|dag_lang }}{% if e.tijd %}, {{ e.tijd }}{% endif %}{% if e.voor %}, {{ e.voor }}{% endif %}{% if e.personen %}, {{ e.personen }} {{ 'persoon' if e.personen == 1 else 'mensen' }}{% endif %}</p>
+        {% if e.onderdelen %}<p class="ag-straks-stand">{% for o in e.onderdelen %}<span class="fe-stip fe-{{ o.stand }}">{{ o.naam }}: {{ o.kort }}</span>{% endfor %}</p>{% endif %}
         {% if beheerder or sectie_toegang.kantine_tv %}
-        <div class="ag-affiche-knop">
-            {% if beheerder %}<a href="{{ url_for('feest_detail', evenement_id=affiche.id) if affiche.feest else url_for('feest_nieuw', voor=affiche.id) }}" class="btn btn-geel">{{ 'Naar het feest' if affiche.feest else 'Feest klaarzetten' }}</a>{% endif %}
-            {# Dit affiche ook op de kantine-tv (2.35.0): alleen voor wie over de tv gaat. #}
+        <div class="ag-straks-knoppen">
+            {% if beheerder %}<a href="{{ url_for('feest_detail', evenement_id=e.id) if e.feest else url_for('feest_nieuw', voor=e.id) }}" class="btn btn-rand btn-klein">{{ 'Naar het feest' if e.feest else 'Feest klaarzetten' }}</a>{% endif %}
+            {# Het affiche van dit evenement op de kantine-tv (2.35.0): alleen voor wie over de tv gaat. #}
             {% if sectie_toegang.kantine_tv %}
-            <form method="post" action="{{ url_for('agenda_evenement_tv', evenement_id=affiche.id) }}">
+            <form method="post" action="{{ url_for('agenda_evenement_tv', evenement_id=e.id) }}">
                 {{ terug_velden() }}
-                <label class="cs-vink"><input type="checkbox" name="op_tv" value="1"{{ ' checked' if affiche.op_tv }} onchange="this.form.submit()"> Ook op de kantine-tv</label>
+                <label class="cs-vink"><input type="checkbox" name="op_tv" value="1"{{ ' checked' if e.op_tv }} onchange="this.form.submit()"> Affiche op de kantine-tv</label>
                 <noscript><button type="submit" class="btn btn-rand btn-klein">Opslaan</button></noscript>
-                <a href="{{ url_for('kiosk_feestaffiche_voorbeeld', evenement_id=affiche.id) }}" target="_blank" rel="noopener">Bekijk</a>
+                <a href="{{ url_for('kiosk_feestaffiche_voorbeeld', evenement_id=e.id) }}" target="_blank" rel="noopener">Bekijk</a>
             </form>
             {% endif %}
         </div>
         {% endif %}
-    </div>
-    {% set s = affiche.aftellen %}
-    <p class="ag-sticker">{{ s.boven }} <b{% if not s.groot.isdecimal() %} class="woord"{% endif %}>{{ s.groot }}</b> {{ s.onder }}</p>
-    {% if affiche.daarna %}
-    <p class="ag-affiche-daarna">Daarna: {% for f in affiche.daarna %}<a href="{{ dag_url(f.datum) }}" data-dag="{{ f.datum }}">{{ f.naam }} op {{ f.datum|dag_maand }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+        {% if e.daarna %}<p class="ag-straks-daarna">Daarna: {% for f in e.daarna %}<a href="{{ dag_url(f.datum) }}" data-dag="{{ f.datum }}">{{ f.naam }} op {{ f.datum|dag_maand }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    </section>
     {% endif %}
-</section>
-{% else %}
-<section class="ag-affiche leeg">
-    <div class="ag-affiche-wat">
-        <h2>Nog geen feest op de agenda</h2>
-        <p class="ag-affiche-voor">{{ 'Een toernooi, een borrel of een verjaardag: zet het erop, dan rekent de prognose ermee.' if mag else 'Zodra er een toernooi, borrel of feest gepland is, staat het hier.' }}</p>
-        {% if mag %}<p class="ag-affiche-knop"><a href="#toevoegen" class="btn btn-geel" data-toevoegen>Feest op de agenda zetten</a></p>{% endif %}
-    </div>
-</section>
+</div>
 {% endif %}
 
 {# ---------- Nog even invullen: wordt er verkocht, voor wie was het, en hoeveel mensen waren er? ---------- #}
 {% macro vraag_verkocht(o) %}
-<li><span class="ag-vraagtekst"><strong>Wordt er verkocht?</strong> <a href="{{ dag_url(o.datum.isoformat()) }}" data-dag="{{ o.datum.isoformat() }}">{{ o.weekdag|capitalize }} {{ o.datum.day }}-{{ o.datum.month }}-{{ o.datum.year }}</a> <span class="cs-zacht">{{ o.wedstrijden|join(', ') }}</span></span>
+<li><span class="ag-vraagtekst"><strong>Wordt er verkocht?</strong> <a href="{{ dag_url(o.datum.isoformat()) }}" data-dag="{{ o.datum.isoformat() }}">{{ o.datum.isoformat()|dag_lang }}</a> <span class="cs-zacht">{{ o.namen }}</span></span>
     <span class="ag-knoppen">{{ verkocht_knoppen(o.datum.isoformat(), 'verkocht-vraag') }}</span></li>
 {% endmacro %}
 {% macro vraag_evenement(vraag, e) %}
@@ -71,16 +73,13 @@
     {{ voor_wie_vraag(e, 'vraag-wie-' ~ e.id, keuzes) if vraag == 'wie' else mensen_vraag(e, 'vraag-mensen-' ~ e.id) }}</li>
 {% endmacro %}
 {% if mag and (verkoop.onbeslist or vragen) %}
-{% set toon = [4 - verkoop.onbeslist|length, 0]|max %}
-<section class="cs-paneel cs-paneel-let-op" id="verkocht-vraag">
-    <div class="cs-paneel-kop"><h2>Nog even invullen</h2></div>
-    <ul class="ag-vragen">
-        {% for o in verkoop.onbeslist %}{{ vraag_verkocht(o) }}{% endfor %}
-        {% for vraag, e in vragen[:toon] %}{{ vraag_evenement(vraag, e) }}{% endfor %}
-    </ul>
-    {% if vragen[toon:] %}
-    <details class="ag-vragen-meer"><summary>Nog {{ vragen[toon:]|length }} {{ 'vraag' if vragen[toon:]|length == 1 else 'vragen' }}</summary>
-        <ul class="ag-vragen">{% for vraag, e in vragen[toon:] %}{{ vraag_evenement(vraag, e) }}{% endfor %}</ul>
+{# Of er op een dag verkocht wordt, staat er meteen, want daar rekent de prognose mee. De rest is één regel die je openklapt. #}
+<section class="cs-paneel cs-paneel-let-op ag-invullen" id="verkocht-vraag" aria-label="Nog even invullen">
+    {% if verkoop.onbeslist %}<ul class="ag-vragen">{% for o in verkoop.onbeslist %}{{ vraag_verkocht(o) }}{% endfor %}</ul>{% endif %}
+    {% if vragen %}
+    <details>
+        <summary><h2>Nog even invullen</h2><span class="cs-aantal">{{ vragen|length }} {{ 'vraag' if vragen|length == 1 else 'vragen' }} over wat er geweest is</span></summary>
+        <ul class="ag-vragen">{% for vraag, e in vragen %}{{ vraag_evenement(vraag, e) }}{% endfor %}</ul>
     </details>
     {% endif %}
 </section>
@@ -326,7 +325,7 @@
         <div class="cs-paneel-kop"><h2>Ook voor de agenda</h2></div>
         <ul class="cs-rapportlijst">
             <li><a href="{{ url_for('wedstrijden_overzicht') }}"><strong>Wedstrijden</strong><small>Komen vanzelf uit {{ teamagenda.aantal }} gekoppelde agenda{{ '' if teamagenda.aantal == 1 else "'s" }}{% if teamagenda.tekst %}, {{ teamagenda.tekst }}{% endif %}{% if not teamagenda.ok %} (de laatste keer is niet alles gelukt){% endif %}</small></a></li>
-            <li><a href="{{ url_for('wedstrijden_overzicht') }}#in-je-agenda"><strong>In je eigen agenda</strong><small>Vink aan bij welke thuiswedstrijden je bent, dan staan ze in de agenda op je telefoon</small></a></li>
+            <li><a href="{{ url_for('agenda_koppelen') }}"><strong>Agenda koppelen</strong><small>Je bardiensten en de wedstrijden die je kiest, in de agenda op je telefoon</small></a></li>
             {% if beheerder %}<li><a href="{{ url_for('feesten_overzicht') }}"><strong>Feesten</strong><small>Dia's, bardienst, taken en bestelling voor een feest</small></a></li>{% endif %}
             {% if sectie_toegang.kantine_tv %}<li><a href="{{ url_for('kiosk_bardienst') }}"><strong>Bardiensten</strong><small>Wie er wanneer achter de bar staat</small></a></li>{% endif %}
             {% if sectie_toegang.club %}<li><a href="{{ url_for('club_instellingen') }}"><strong>Teamagenda's koppelen</strong><small>Zodat nieuwe wedstrijden er vanzelf bij komen</small></a></li>{% endif %}
@@ -339,9 +338,9 @@
 {% else %}
 <p class="cs-zacht">
     {% if sectie_toegang.kantine_tv %}Bardiensten staan bij <a href="{{ url_for('kiosk_bardienst') }}">Kantine-tv, Bardienst</a>.{% endif %}
-    Thuiswedstrijden komen uit de gekoppelde teamagenda's. Vink bij <a href="{{ url_for('wedstrijden_overzicht') }}">Wedstrijden</a>
-    aan bij welke je bent: met <a href="{{ url_for('wedstrijden_overzicht') }}#in-je-agenda">je eigen link</a> staan ze in de agenda op je telefoon.
+    De wedstrijden komen van voetbal.nl. Wat je daarvan aanvinkt, staat met <a href="{{ url_for('agenda_koppelen') }}">Agenda koppelen</a> in de agenda op je telefoon.
 </p>
 {% endif %}
 <script src="{{ url_for('static', filename='agenda.js') }}?v={{ agenda_versie }}"></script>
+<script src="{{ url_for('static', filename='mijn_agenda.js') }}?v={{ agenda_versie }}"></script>
 {% endblock %}

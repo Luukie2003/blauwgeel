@@ -6,8 +6,20 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.35.0"
+HUIDIGE_VERSIE = "2.36.0"
 WIJZIGINGEN = [
+    {
+        "versie": "2.36.0",
+        "datum": "1 januari 2027",
+        "punten": [
+            "Op de Agenda zie je meteen wanneer er een thuiswedstrijd is: die dagen zijn op de kalender helemaal donkerblauw, met de eerste aftrap en de teams erin, en de volgende thuiswedstrijd staat bovenaan. Uitwedstrijden staan er nu ook bij.",
+            "Nieuw: Agenda koppelen, een knop bovenaan de Agenda. Vink een team aan en al zijn thuis- of uitwedstrijden staan vanaf dan in de agenda op je telefoon, ook die er later bij komen. Een losse wedstrijd erbij of eruit kan ook.",
+            "'Ik heb bardienst': vink het aan bij een thuiswedstrijd en in je agenda staat hoe laat je er bent, van een uur voor de eerste thuiswedstrijd van de dag tot een uur na de laatste. Heb je alleen bij een latere wedstrijd bardienst, dan begin je bij die aftrap. Wat je eerder op de Wedstrijden-pagina had aangevinkt, telt nu als bardienst.",
+            "In je telefoonagenda staat vooraan wat het is, zoals 'Bardienst: Blauw-Geel 1 en 2' of 'Uit: Gasten 4 - Blauw-Geel 2', met bij een uitwedstrijd het adres. Had je de link al in je telefoon staan, dan hoef je niets te doen.",
+            "De Agenda is rustiger. De vragen over wat er geweest is, zijn één regel die je openklapt, en is er niets gepland, dan staat er bovenaan ook niets meer.",
+            "In de privacyverklaring staat nu ook wat er voor je eigen agenda wordt bewaard.",
+        ],
+    },
     {
         "versie": "2.35.0",
         "datum": "31 december 2026",
@@ -1811,16 +1823,16 @@ MODULES = [
      "inhoud": "De zelfstandige Android-app voor de Zebra: zoeken, productinformatie (ook door een schaplabel te scannen), productfoto's maken, boeken, tellen (met eerst de dagen nalopen, en in je eigen looproute), factuur inboeken (ook een klaargezette bestelling), barcodes (aanpassen en de koppelronde), artikelen en nieuwe producten, prikbord (ook met foto's), bestellijst (nalopen met vinkjes, klaarzetten met het besteloverzicht, verbruiksvoorwerpen melden), boodschappen, prognose, agenda, kassa en kluis, keuken (inboeken per verpakking, blind tellen, weggooien), Club van 20-aanmeldingen en taken, uitverkocht op de tv, de timer en de kantine-tv (tv's koppelen en beheren, specials, bardienst, momenten met de schijnwerper, mappen en dia's aan of uit, en het Halloween-thema), plus inloggen met je code, de scanner, verbindingsbewaking, het vergrendel-scherm bij een noodstop en bijwerken via de browser"},
     {"naam": "Accounts & rechten", "versie": "1.11.1", "sinds": "0.1.0", "laatst": "2.7.0",
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
-    {"naam": "Back-ups & beheer", "versie": "1.11.0", "sinds": "0.2.0", "laatst": "2.29.0",
+    {"naam": "Back-ups & beheer", "versie": "1.11.1", "sinds": "0.2.0", "laatst": "2.36.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.19.0", "sinds": "0.2.0", "laatst": "2.35.0",
-     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (een kalender per maand met alle evenementen en voor wie ze zijn, wat je wanneer moet bestellen en doen, en de plek voor open en dicht en de verkoopdagen), prikbord (ook met foto's), zoekbalk en de tips-pagina"},
+    {"naam": "Overzicht & prikbord", "versie": "1.20.0", "sinds": "0.2.0", "laatst": "2.36.0",
+     "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (een kalender per maand met de thuis- en uitwedstrijden, alle evenementen en voor wie ze zijn, wat je wanneer moet bestellen en doen, en de plek voor open en dicht en de verkoopdagen), prikbord (ook met foto's), zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
     {"naam": "Feesten", "versie": "0.3.0", "sinds": "2.30.0", "laatst": "2.35.0",
      "inhoud": "Een feest klaarzetten met voor wie en voor hoeveel mensen, het affiche op de tv, dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging, ook per persoon"},
-    {"naam": "Wedstrijdagenda", "versie": "0.1.0", "sinds": "2.32.0", "laatst": "2.32.0",
-     "inhoud": "Aanvinken bij welke thuiswedstrijden je bent en ze met je eigen link in je telefoonagenda zetten: per dag één afspraak die meeschuift als een wedstrijd verschuift, afgelast of verzet wordt"},
+    {"naam": "Wedstrijdagenda", "versie": "0.2.0", "sinds": "2.32.0", "laatst": "2.36.0",
+     "inhoud": "Agenda koppelen: met je eigen link in je telefoonagenda de thuis- en uitwedstrijden van de teams die je volgt, losse wedstrijden, en je bardienst met van hoe laat tot hoe laat; alles schuift mee als een wedstrijd verschuift, afgelast of verzet wordt"},
     {"naam": "Techniek & beveiliging", "versie": "1.10.5", "sinds": "1.1.0", "laatst": "2.31.0",
      "inhoud": "Geautomatiseerde tests, beveiligingsheaders, de noodstop, bereikbaarheidscontrole, systeemstatus, snelheid"},
 ]

@@ -27,6 +27,14 @@ def _evenement(db, dag, naam, **velden):
     return nummer
 
 
+def _wedstrijd(db, dag, tijd, team, thuis=1, afgelast=0):
+    ploegen = (f"Blauw Geel'15 {team}", "Gasten 1")
+    nummer = db.execute("INSERT INTO wedstrijden (team, datum, tijd, omschrijving, thuis, afgelast) VALUES (?, ?, ?, ?, ?, ?)",
+                        (ploegen[0], dag.isoformat(), tijd, "-".join(ploegen if thuis else ploegen[::-1]), thuis, afgelast)).lastrowid
+    db.commit()
+    return nummer
+
+
 def _winterstop(db, van, tot):
     db.executemany("INSERT INTO verkoop_uitzonderingen (datum, open, opmerking) VALUES (?, 0, 'Winterstop')",
                    [((van + timedelta(days=i)).isoformat(),) for i in range((tot - van).days + 1)])
@@ -176,21 +184,71 @@ def test_elke_dag_staat_er_maar_een_keer(ingelogde_client, db):
         assert f"Feest {i}" in _dag(html, VANDAAG + timedelta(days=i))
 
 
-# ---------- Het affiche ----------
+# ---------- Bovenaan: wat er als eerste aankomt (2.36.0) ----------
 
 
-@pytest.mark.parametrize("over, tekst", [(0, "Vandaag"), (1, "nachtje slapen"), (9, "nachtjes slapen")])
-def test_het_eerstvolgende_feest_staat_op_het_affiche(ingelogde_client, db, over, tekst):
+def _straks(client, wat):
+    """Het vak bovenaan met de volgende thuiswedstrijd ('thuis') of het volgende evenement ('evenement'), of None."""
+    gevonden = re.search(rf'<section class="ag-straks-{wat}".*?</section>', client.get("/agenda").data.decode(), re.S)
+    return gevonden and gevonden.group(0)
+
+
+@pytest.mark.parametrize("over, tekst", [(0, "vandaag"), (1, "morgen"), (9, "over 9 dagen")])
+def test_het_volgende_evenement_staat_bovenaan(ingelogde_client, db, over, tekst):
     _evenement(db, VANDAAG + timedelta(days=over), "Kerstborrel", groep="UC", begin_tijd="20:00", eind_tijd="01:00", personen=80)
     _evenement(db, VANDAAG + timedelta(days=over), "Lunch", soort="rustig")  # iets rustigs is geen feest
     _evenement(db, VANDAAG + timedelta(days=20), "Carnaval")
-    affiche = re.search(r'<section class="ag-affiche".*?</section>', ingelogde_client.get("/agenda").data.decode(), re.S).group(0)
-    assert "<h2>Kerstborrel</h2>" in affiche and "20:00 tot 01:00" in affiche and "Voor UC, 80 mensen" in affiche
-    assert tekst in affiche and "Daarna:" in affiche and "Carnaval op" in affiche and "Lunch" not in affiche
+    vak = _straks(ingelogde_client, "evenement")
+    assert ">Kerstborrel</a>" in vak and "20:00 tot 01:00, voor UC, 80 mensen" in vak and f"<span>{tekst}</span>" in vak
+    assert "Daarna:" in vak and "Carnaval op" in vak and "Lunch" not in vak
 
 
-def test_zonder_feest_nodigt_het_affiche_uit(ingelogde_client):
-    assert "Nog geen feest op de agenda" in ingelogde_client.get("/agenda").data.decode()
+def test_de_volgende_thuiswedstrijd_staat_bovenaan(ingelogde_client, db):
+    _wedstrijd(db, VANDAAG + timedelta(days=2), "12:00", "3", afgelast=1)
+    _wedstrijd(db, VANDAAG + timedelta(days=3), "12:00", "3", thuis=0)
+    _wedstrijd(db, VANDAAG + timedelta(days=9), "14:30", "1")
+    assert "<h2>" in _straks(ingelogde_client, "thuis") and "Volgende thuiswedstrijd<" in _straks(ingelogde_client, "thuis")
+    _wedstrijd(db, VANDAAG + timedelta(days=9), "11:00", "O23-1")
+    vak = _straks(ingelogde_client, "thuis")
+    assert "Volgende thuiswedstrijden<" in vak and "<span>over 9 dagen</span>" in vak
+    assert re.findall(r"<li><b>([\d:]+)</b> ([^<]+)</li>", vak) == [
+        ("11:00", "Blauw-Geel O23-1 - Gasten 1"), ("14:30", "Blauw-Geel 1 - Gasten 1")]
+
+
+def test_is_er_niets_gepland_dan_staat_er_bovenaan_ook_niets(ingelogde_client, db):
+    html = ingelogde_client.get("/agenda").data.decode()
+    assert "Nog geen feest" not in html and "ag-straks" not in html and "Agenda koppelen" in html
+    _evenement(db, VANDAAG + timedelta(days=3), "Carnaval")
+    assert _straks(ingelogde_client, "evenement") and _straks(ingelogde_client, "thuis") is None
+
+
+# ---------- Een thuiswedstrijd valt op (2.36.0) ----------
+
+
+def _vakje(html, dag):
+    """Het vakje van een dag op de kalender: (de klassen, de tekst)."""
+    klassen, inhoud = re.search(rf'<a class="(ag-cel[^"]*)"[^>]*data-dag="{dag.isoformat()}"[^>]*>(.*?)</a>', html, re.S).groups()
+    return klassen.split(), " ".join(re.sub(r"<[^>]+>", " ", inhoud).split())
+
+
+def test_een_dag_met_een_thuiswedstrijd_valt_op_de_kalender_op(ingelogde_client, db):
+    dag = VANDAAG + timedelta(days=9)
+    url = f"/agenda?dag={dag.isoformat()}"
+    thuis = _wedstrijd(db, dag, "14:30", "1")
+    _wedstrijd(db, dag, "10:00", "2", thuis=0)
+    _evenement(db, dag, "Carnaval")
+    html = ingelogde_client.get(url).data.decode()
+    klassen, tekst = _vakje(html, dag)
+    assert "thuis" in klassen and re.search(r"Thuis 14:30 team 1 Carnaval .*uit: team 2", tekst)
+    assert "thuis: Blauw-Geel 1 - Gasten 1 om 14:30" in html  # ook voor wie de kalender niet ziet
+    assert "Volgende thuiswedstrijd" in html and "Thuiswedstrijd</span>" in _dag(html, dag) and "Uitwedstrijd</span>" in _dag(html, dag)
+
+    db.execute("UPDATE wedstrijden SET afgelast = 1 WHERE id = ?", (thuis,))
+    db.commit()
+    html = ingelogde_client.get(url).data.decode()
+    klassen, tekst = _vakje(html, dag)
+    assert "thuis" not in klassen and "wedstrijd afgelast" in tekst and "Thuis 14:30" not in tekst
+    assert 'class="mw-thuis"' not in _dag(html, dag) and "<em>afgelast</em>" in _dag(html, dag)
 
 
 # ---------- Een evenement toevoegen en wijzigen ----------

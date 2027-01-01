@@ -31,7 +31,7 @@
     function openPaneel() {
         paneel.scrollTop = 0;
         if (!smal.matches) {
-            // Vanaf het affiche of de lijst onderaan: de kalender met het paneel in beeld halen.
+            // Vanaf de strook bovenaan of de lijst onderaan: de kalender met het paneel in beeld halen.
             var plek = paneel.getBoundingClientRect();
             if (plek.bottom < 160 || plek.top > window.innerHeight - 260) {
                 kalender.scrollIntoView({ block: "start", behavior: rustig.matches ? "auto" : "smooth" });

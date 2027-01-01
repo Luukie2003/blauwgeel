@@ -224,7 +224,7 @@ def test_wedstrijd_afgelasten_en_terugzetten(ingelogde_client, db):
     assert _afgelast(db, wid) == (1, "handmatig")
 
     pagina = ingelogde_client.get("/agenda").data.decode()
-    assert "Gaat toch door" in pagina and ">afgelast</span>" in pagina
+    assert "Gaat toch door" in pagina and "<em>afgelast</em>" in pagina
 
     resp = ingelogde_client.post(
         f"/wedstrijden/{wid}/afgelast", data={"csrf_token": _csrf(ingelogde_client), "afgelast": "0"}

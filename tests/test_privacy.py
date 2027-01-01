@@ -29,6 +29,7 @@ def test_privacyverklaring_is_openbaar_en_compleet(client):
         "Autoriteit Persoonsgegevens",
         "Mollie",
         "PythonAnywhere",
+        "Agenda koppelen",
     ):
         assert onderdeel in tekst, onderdeel
     assert f"laatst bijgewerkt op {BIJGEWERKT_OP}" in tekst

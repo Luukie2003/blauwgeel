@@ -9,7 +9,7 @@ from flask import render_template
 
 from database import get_db
 
-BIJGEWERKT_OP = "8 oktober 2026"
+BIJGEWERKT_OP = "1 januari 2027"
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 

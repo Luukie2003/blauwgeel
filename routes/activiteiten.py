@@ -1,5 +1,6 @@
 """Start > Agenda: wat er in de kantine gebeurt, en sinds 2.31.0 ook waar je het allemaal instelt (zie activiteiten.py). Sinds
-2.34.0 een kalender per maand met het eerstvolgende feest erboven, en alle evenementen met voor wie het was (evenementen.py).
+2.34.0 een kalender per maand en alle evenementen met voor wie het was (evenementen.py), en sinds 2.36.0 bij elke dag wat jij
+van de wedstrijden in je eigen agenda wilt (wedstrijd_agenda.py).
 
 De formulieren voor een nieuw evenement, uitzonderingen, de vaste verkoopdagen en thuiswedstrijden gebruiken de bestaande
 routes (routes/prognose.py, routes/dashboard.py) en komen met terug=agenda hier terug, bij de dag waar je was."""
@@ -13,6 +14,7 @@ import agenda_doen
 import evenementen
 import feesten
 import taakstatus
+import wedstrijd_agenda
 from activiteiten import (
     DAGEN_KEUZES,
     begin_dag,
@@ -24,6 +26,7 @@ from activiteiten import (
     laatste_telling,
     lees_dag,
     seizoensbalk,
+    wanneer,
     zet_dag,
 )
 from database import get_db
@@ -36,11 +39,11 @@ from voorspelling import _WEEKDAG, maak_prognose, verdeling
 GEWEEST_MAX_DAGEN = 42  # zo ver terug laat de agenda de dagen sinds de laatste telling hooguit zien
 VERWACHT_DAGEN = 28  # zo ver vooruit staat de verwachte omzet op de kalender
 VRAAG_DAGEN = 56  # zo lang vraagt de agenda nog voor wie een evenement was, en hoeveel mensen er waren
-DAARNA = 3  # zo veel feesten staan er op het affiche onder 'Daarna'
+DAARNA = 3  # zo veel evenementen staan er bovenaan onder 'Daarna'
 
 
-def _teamagenda(db):
-    """Hoe het met de teamagenda's gaat, voor het blokje onderaan: {aantal, tekst, ok} of None."""
+def teamagenda_stand(db):
+    """Hoe het met de teamagenda's van voetbal.nl gaat: {aantal, tekst, ok}. Ook voor Agenda koppelen."""
     aantal = db.execute("SELECT COUNT(*) FROM agenda_feeds").fetchone()[0]
     try:
         taak = next((t for t in taakstatus.overzicht(db) if t["sleutel"] == "agenda"), None)
@@ -61,22 +64,42 @@ def _kalender(db, vandaag, doen):
             "gekozen_dag": begin_dag(blad, gekozen, vandaag).isoformat(), "vandaag": vandaag.isoformat()}
 
 
-def _affiche(db, vandaag, beheerder):
-    """Het eerstvolgende feest (een druk evenement) voor het affiche bovenaan, met voor een beheerder hoe ver het is, en wat er
-    daarna komt. None als er niets gepland is."""
+def _volgende_thuis(db, vandaag):
+    """De eerstvolgende dag met een thuiswedstrijd die doorgaat, voor bovenaan: {"iso", "wanneer", "wedstrijden", "bardienst"}
+    (die van jezelf, of None). None als er geen gepland is."""
+    iso = db.execute(
+        "SELECT MIN(datum) FROM wedstrijden WHERE thuis = 1 AND afgelast = 0 AND datum >= ?", (vandaag.isoformat(),)
+    ).fetchone()[0]
+    if iso is None:
+        return None
+    dag = date.fromisoformat(iso)
+    mijn = wedstrijd_agenda.mijn_dagen(db, session["gebruiker_id"], dag, dag)[iso]
+    return {"iso": iso, "wanneer": wanneer(dag, vandaag), "wedstrijden": [w for w in mijn["thuis"] if not w["afgelast"]],
+            "bardienst": mijn["bardienst"]}
+
+
+def _volgend_evenement(db, vandaag, beheerder):
+    """Het eerstvolgende feest (een druk evenement) voor bovenaan, met voor een beheerder hoe ver het is, en wat er daarna komt.
+    None als er niets gepland is."""
     feestjes = feesten.komend(db, vandaag)
     if not feestjes:
         return None
     eerste, *rest = feestjes
     klaargezet = feesten.is_klaargezet(db, eerste)
-    dag = feesten.datum_van(eerste)
-    beschrijving = evenementen.beschrijf(eerste, klaargezet)
     return {
-        **beschrijving, "aftellen": evenementen.aftellen(beschrijving["type"], (dag - vandaag).days),
+        **evenementen.beschrijf(eerste, klaargezet), "wanneer": wanneer(feesten.datum_van(eerste), vandaag),
         "voor": evenementen.voor_tekst(eerste["groep"]), "tijd": evenementen.tijd_tekst(eerste),
         "onderdelen": feesten.onderdelen(db, eerste) if beheerder and klaargezet else [],
         "daarna": rest[:DAARNA],
     }
+
+
+def _zet_mijn(db, dagen):
+    """Zet bij elke dag de wedstrijden, thuis en uit, met wat jij ervan in je eigen agenda wilt ('mijn', zie
+    wedstrijd_agenda.mijn_dagen), of None als er niet gespeeld wordt."""
+    mijn = wedstrijd_agenda.mijn_dagen(db, session["gebruiker_id"], min(d["dag"] for d in dagen), max(d["dag"] for d in dagen))
+    for d in dagen:
+        d["mijn"] = mijn.get(d["datum"])
 
 
 def register_routes(app):
@@ -95,8 +118,11 @@ def register_routes(app):
         beheerder = session.get("gebruiker_rol") == "beheerder"
         voorraad = heeft_sectie_toegang(session.get("gebruiker_rol"), session.get("gebruiker_secties"), "voorraad")
         doen = agenda_doen.te_doen(db, session.get("gebruiker_id"), beheerder, voorraad)
-        context = {**_kalender(db, vandaag, doen), "dagen": dagen, "dagen_keuzes": DAGEN_KEUZES}
+        context = {**_kalender(db, vandaag, doen), "dagen": dagen, "dagen_keuzes": DAGEN_KEUZES,
+                   "gekoppeld": wedstrijd_agenda.is_gekoppeld(db, session["gebruiker_id"])}
+        kalenderdagen = [d for w in context["blad"]["weken"] for d in w["dagen"]]
         if request.args.get("deel") == "maand":  # bladeren op de kalender (static/agenda.js)
+            _zet_mijn(db, kalenderdagen)
             return render_template("_agenda_deel.html", **context)
         telling = laatste_telling(db)
         geweest = []
@@ -104,20 +130,26 @@ def register_routes(app):
             eerste = min(vandaag, max(eerste_dag_na(telling), vandaag - timedelta(days=GEWEEST_MAX_DAGEN)))
             geweest = bouw_agenda(db, vandaag, van=eerste, tot=vandaag - timedelta(days=1))
         weken = bouw_agenda(db, vandaag, dagen, doen=doen)
-        op_kalender = {d["datum"] for w in context["blad"]["weken"] for d in w["dagen"]}
+        in_lijsten = [d for w in geweest + weken for d in w["dagen"]]
+        _zet_mijn(db, kalenderdagen + in_lijsten)
+        op_kalender = {d["datum"] for d in kalenderdagen}
         context.update(
-            affiche=_affiche(db, vandaag, beheerder),
+            volgende_thuis=_volgende_thuis(db, vandaag), volgend_evenement=_volgend_evenement(db, vandaag, beheerder),
             weken=weken, geweest=geweest, laatste_telling=telling,
             # Dagen uit de lijsten die niet op dit kalenderblad staan: ook die klik je aan voor het paneel ernaast.
-            andere_dagen=[d for w in geweest + weken for d in w["dagen"] if d["datum"] not in op_kalender],
+            andere_dagen=[d for d in in_lijsten if d["datum"] not in op_kalender],
         )
         if voorraad:
             from routes.prognose import verkoop_context
 
             alles = evenementen.lijst(db, vandaag)
             grens = (vandaag - timedelta(days=VRAAG_DAGEN)).isoformat()
+            verkoop = verkoop_context(db)
+            for o in verkoop["onbeslist"]:  # met de namen zoals ze verder op de Agenda staan
+                die_dag = wedstrijd_agenda.wedstrijden_met_keuze(db, session["gebruiker_id"], o["datum"], o["datum"])
+                o["namen"] = wedstrijd_agenda.namen_samen([w for w in die_dag if w["thuis"] and not w["afgelast"]])
             context.update(
-                verkoop=verkoop_context(db),
+                verkoop=verkoop,
                 evenementen=alles,
                 vragen=[
                     (vraag, e) for e in alles["geweest"] if e["datum"] >= grens for vraag, open_ in (
@@ -128,7 +160,7 @@ def register_routes(app):
                 raad_volgorde=evenementen.RAAD_VOLGORDE,
                 teams=agenda_teams(db),
                 overig_team=OVERIG_TEAM,
-                teamagenda=_teamagenda(db),
+                teamagenda=teamagenda_stand(db),
             )
         return render_template("agenda.html", **context)
 
@@ -183,8 +215,8 @@ def register_routes(app):
 
     @app.route("/agenda/evenement/<int:evenement_id>/tv", methods=["POST"])
     def agenda_evenement_tv(evenement_id):
-        """Het affiche op de kantine-tv zetten, of eraf halen: het vinkje op het affiche van de agenda en op de pagina van een
-        feest. Voor wie over de tv gaat."""
+        """Het affiche op de kantine-tv zetten, of eraf halen: het vinkje bovenaan de agenda en op de pagina van een feest. Voor
+        wie over de tv gaat."""
         db = get_db()
         if feesten.vind(db, evenement_id) is None:
             flash("Dat evenement staat er niet (meer).", "error")

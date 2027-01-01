@@ -1,0 +1,94 @@
+{# De wedstrijden van één dag met wat jij ervan in je eigen agenda wilt (2.36.0, zie wedstrijd_agenda.mijn_dagen): thuis in een
+   blauw blok (niet als er die dag niets doorgaat), uit eronder. Voor het paneel op de Agenda (waar='agenda') en voor de lijst op Agenda koppelen (waar='koppelen').
+   Een vinkje wordt meteen bewaard (static/mijn_agenda.js); zonder JavaScript met de knop Opslaan. Het formulier staat los van de
+   vinkjes (form="..."), want bij een thuiswedstrijd staan ook de formulieren voor een afgelasting. Importeren met 'with context'. #}
+{% from '_iconen.html' import icoon %}
+
+{% macro _naam(w) %}{% if w.tijd %}<b>{{ w.tijd }}</b> {% endif %}<span>{{ w.naam }}</span>{% if w.afgelast %} <em>afgelast</em>{% endif %}{% endmacro %}
+
+{% macro _vinkje(w, formulier, uitleg) %}
+<input type="hidden" name="getoond" value="{{ w.id }}" form="{{ formulier }}">
+<label class="mw-naam"><input type="checkbox" name="agenda" value="{{ w.id }}" form="{{ formulier }}" data-vink="agenda-{{ w.id }}" aria-describedby="{{ uitleg }}"{{ ' checked' if w.in_agenda }}>{{ _naam(w) }}</label>
+{% endmacro %}
+
+{# Wat het vinkje doet: bij elke dag op de Agenda, op Agenda koppelen één keer boven de lijst (_koppelen_delen.html). #}
+{% macro _uitleg(waar, id) %}{% if waar == 'agenda' %}<p class="mw-uitleg" id="{{ id }}">Vink aan wat in je eigen agenda moet.</p>{% endif %}{% endmacro %}
+
+{% macro mijn_dag(m, waar='agenda', gekoppeld=true) %}
+{% set iso = m.datum.isoformat() %}
+{% set kiezen = iso >= vandaag and (m.thuis + m.uit)|rejectattr('afgelast')|list|length > 0 %}
+{% set beheer = waar == 'agenda' and sectie_toegang.voorraad %}
+{% set formulier = 'mijn-' ~ iso %}
+{% set uitleg = 'koppel-uitleg' if waar == 'koppelen' else formulier ~ '-uitleg' %}
+<div class="mw" id="wedstrijden-{{ iso }}">
+    {% if kiezen %}
+    <form id="{{ formulier }}" method="post" action="{{ url_for('agenda_mijn_dag', datum=iso) }}" class="mw-formulier" data-mijn>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="terug" value="{{ waar }}">
+        <input type="hidden" name="anker" value="dag-{{ iso }}">
+        {% if waar == 'agenda' %}<input type="hidden" name="dagen" value="{{ dagen }}"><input type="hidden" name="maand" value="{{ iso[:7] }}">{% endif %}
+    </form>
+    {% endif %}
+
+    {% if m.thuis %}
+    <section class="{{ 'mw-thuis' if m.thuis|rejectattr('afgelast')|list else 'mw-uit' }}">
+        <h3>{{ icoon('bal') }}<span>{{ 'Thuiswedstrijd' if m.thuis|length == 1 else 'Thuiswedstrijden' }}</span></h3>
+        {% if kiezen %}{{ _uitleg(waar, uitleg) }}{% endif %}
+        <ul>
+            {% for w in m.thuis %}
+            <li class="mw-wedstrijd{{ ' afgelast' if w.afgelast }}" data-item="{{ w.id }}">
+                {% if kiezen and not w.afgelast %}{{ _vinkje(w, formulier, uitleg) }}{% else %}<span class="mw-naam">{{ _naam(w) }}</span>{% endif %}
+                {% if (kiezen and not w.afgelast) or beheer %}
+                <div class="mw-knoppen">
+                    {% if kiezen and not w.afgelast %}<label class="mw-dienst"><input type="checkbox" name="bardienst" value="{{ w.id }}" form="{{ formulier }}" data-vink="bardienst-{{ w.id }}"{{ ' checked' if w.bardienst }}>Ik heb bardienst<span class="visueel-verborgen"> bij {{ w.naam }}</span></label>{% endif %}
+                    {% if beheer %}
+                    <form method="post" action="{{ url_for('wedstrijd_afgelast_wisselen', wedstrijd_id=w.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="terug" value="agenda"><input type="hidden" name="dagen" value="{{ dagen }}">
+                        <input type="hidden" name="anker" value="dag-{{ iso }}"><input type="hidden" name="maand" value="{{ iso[:7] }}">
+                        <input type="hidden" name="afgelast" value="{{ 0 if w.afgelast else 1 }}">
+                        <button type="submit" class="cs-tekstknop" title="{{ w.naam }}">{{ ('Toch gespeeld' if iso < vandaag else 'Gaat toch door') if w.afgelast else 'Afgelast?' }}</button>
+                    </form>
+                    {% if w.handmatig %}
+                    <form method="post" action="{{ url_for('wedstrijd_verwijderen', wedstrijd_id=w.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="terug" value="agenda"><input type="hidden" name="dagen" value="{{ dagen }}">
+                        <input type="hidden" name="anker" value="dag-{{ iso }}"><input type="hidden" name="maand" value="{{ iso[:7] }}">
+                        <button type="submit" class="cs-tekstknop" title="{{ w.naam }}">Weghalen</button>
+                    </form>
+                    {% endif %}
+                    {% endif %}
+                </div>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% if kiezen and m.meer_thuis %}
+        <button type="submit" class="mw-hele-dag" name="hele_dag" value="{{ 0 if m.hele_dag else 1 }}" form="{{ formulier }}" data-vink="hele-dag">{{ 'Toch geen bardienst' if m.hele_dag else 'Ik heb de hele dag bardienst' }}</button>
+        {% endif %}
+        {% if m.bardienst %}
+        <p class="mw-stand"><strong>Jouw bardienst{% if m.bardienst.begin %}: {{ m.bardienst.begin.strftime('%H:%M') }} tot {{ m.bardienst.eind.strftime('%H:%M') }}{% endif %}</strong> {{ m.bardienst.uitleg }}</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if m.uit %}
+    <section class="mw-uit">
+        <h3><span>{{ 'Uitwedstrijd' if m.uit|length == 1 else 'Uitwedstrijden' }}</span></h3>
+        {% if kiezen and not m.thuis %}{{ _uitleg(waar, uitleg) }}{% endif %}
+        <ul>
+            {% for w in m.uit %}
+            <li class="mw-wedstrijd{{ ' afgelast' if w.afgelast }}" data-item="{{ w.id }}">{% if kiezen and not w.afgelast %}{{ _vinkje(w, formulier, uitleg) }}{% else %}<span class="mw-naam">{{ _naam(w) }}</span>{% endif %}</li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if kiezen %}
+    <noscript><p class="mw-opslaan"><button type="submit" form="{{ formulier }}" class="btn btn-rand btn-klein">Opslaan</button></p></noscript>
+    {% if not gekoppeld and (m.thuis + m.uit)|selectattr('in_agenda')|list %}
+    <p class="mw-koppel">Dit staat nog niet in je telefoon. <a href="{{ url_for('agenda_koppelen') }}">Agenda koppelen</a></p>
+    {% endif %}
+    {% endif %}
+</div>
+{% endmacro %}

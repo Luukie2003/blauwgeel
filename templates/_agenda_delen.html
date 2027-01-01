@@ -1,7 +1,9 @@
 {# De bouwstenen van Start > Agenda (2.34.0), voor de hele pagina (agenda.html) en voor een maand die je erbij bladert
-   (_agenda_deel.html). Importeren met 'with context': ze gebruiken wat de route meegeeft (vandaag, dagen, gekozen_dag). #}
+   (_agenda_deel.html). Importeren met 'with context': ze gebruiken wat de route meegeeft (vandaag, dagen, gekozen_dag,
+   gekoppeld). #}
 {% from '_iconen.html' import icoon %}
 {% from '_voor_wie.html' import voor_wie %}
+{% from '_mijn_wedstrijden.html' import mijn_dag with context %}
 
 {# Wat elk formulier meestuurt: terug naar de agenda, bij deze dag, met dezelfde periode en maand (helpers.web.terug_url). #}
 {% macro terug_velden(anker='', maand='') %}
@@ -15,9 +17,13 @@
 {% macro dag_url(datum) %}{{ url_for('agenda', dag=datum, dagen=dagen if dagen != 21 else none) }}#dag-{{ datum }}{% endmacro %}
 {% macro maand_url(maand) %}{{ url_for('agenda', maand=maand, dagen=dagen if dagen != 21 else none) }}{% endmacro %}
 
-{# Wat er op een dag is, als label: geel een feest, lichtgeel iets rustigs, donkerblauw een thuiswedstrijd. Wat je dan uiterlijk
-   moet doen (agenda_doen.py) is niet gevuld maar omlijnd, met een karretje (bestellen) of een vinkje (een taak). #}
-{% macro label(l, lang=false) %}<span class="ag-label ag-{{ l.soort }}{{ ' te-laat' if l.te_laat }}">{% if l.soort == 'thuis' %}{{ icoon('bal') }}{% if l.tijd %}<b>{{ l.tijd }}</b> {% endif %}{% elif l.soort == 'bestel' %}{{ icoon('bestellen') }}{% elif l.soort == 'taak' %}{{ icoon('vink') }}{% endif %}<span>{{ l.lang if lang and l.lang else l.tekst }}</span></span>{% endmacro %}
+{# Wat er op een dag is, als label: donkerblauw een thuiswedstrijd (met de eerste aftrap), geel een feest, lichtgeel iets rustigs.
+   Wat je dan uiterlijk moet doen (agenda_doen.py) is niet gevuld maar omlijnd, met een karretje (bestellen) of een vinkje (een
+   taak). #}
+{% macro label(l, lang=false) %}<span class="ag-label ag-{{ l.soort }}{{ ' te-laat' if l.te_laat }}">{% if l.soort == 'thuis' %}<b><i>Thuis</i>{% if l.tijd %} {{ l.tijd }}{% endif %}</b> {% elif l.soort == 'bestel' %}{{ icoon('bestellen') }}{% elif l.soort == 'taak' %}{{ icoon('vink') }}{% endif %}<span>{{ l.lang if lang and l.lang else l.tekst }}</span></span>{% endmacro %}
+
+{# Of je die dag zelf bardienst hebt; static/mijn_agenda.js zet het aan of uit als je dat kiest. #}
+{% macro eigen_dienst(d, tekst='jouw bardienst') %}{% if d.mijn and d.mijn.thuis %}<span class="ag-label ag-dienst" data-dienst-op="{{ d.datum }}"{{ ' hidden' if not d.mijn.bardienst }}><span>{{ tekst }}</span></span>{% endif %}{% endmacro %}
 
 {# "Voor wie" meteen opslaan zodra je een naam kiest (static/agenda.js); zonder JavaScript met de knop. #}
 {% macro voor_wie_vraag(e, id, keuzes) %}
@@ -105,6 +111,8 @@
         {% if d.weer and not d.geweest %}<span class="ag-weer" title="{{ d.weer.label }}">{{ d.weer.icoon }} {{ '%.0f'|format(d.weer.max_temp) }}&deg;{% if d.weer.neerslag_kans %}<small>{{ d.weer.neerslag_kans }}% regen</small>{% endif %}</span>{% endif %}
     </header>
 
+    {% if d.mijn %}{{ mijn_dag(d.mijn, gekoppeld=gekoppeld) }}{% endif %}
+
     <div class="ag-kantine">
         {% if d.onbeslist %}
         <p><strong>Wordt er verkocht?</strong> <span class="cs-zacht">Er is een thuiswedstrijd, maar normaal is de kantine dan dicht.</span></p>
@@ -153,36 +161,9 @@
     </section>
     {% endif %}
 
-    {% if d.wedstrijden %}
-    <section class="ag-blok">
-        <h3>{{ icoon('bal') }}<span>{{ 'Thuiswedstrijd' if d.wedstrijden|length == 1 else 'Thuiswedstrijden' }}</span></h3>
-        <ul>
-            {% for w in d.wedstrijden %}
-            <li class="{{ 'ag-afgelast-regel' if w.afgelast }}">
-                <span class="ag-tijd">{{ w.tijd or '' }}</span>
-                <span class="ag-regel"><span class="ag-regel-tekst">{{ w.omschrijving }}</span>{% if w.afgelast %} <span class="badge badge-neutraal">afgelast</span>{% endif %}</span>
-                {% if mag %}
-                <form method="post" action="{{ url_for('wedstrijd_afgelast_wisselen', wedstrijd_id=w.id) }}">
-                    {{ terug_velden(d.anker, d.datum[:7]) }}
-                    <input type="hidden" name="afgelast" value="{{ 0 if w.afgelast else 1 }}">
-                    <button type="submit" class="cs-tekstknop" title="{{ w.omschrijving }}">{{ ('Toch gespeeld' if d.geweest else 'Gaat toch door') if w.afgelast else 'Afgelast?' }}</button>
-                </form>
-                {% if w.handmatig %}
-                <form method="post" action="{{ url_for('wedstrijd_verwijderen', wedstrijd_id=w.id) }}">
-                    {{ terug_velden(d.anker, d.datum[:7]) }}
-                    <button type="submit" class="cs-tekstknop" title="{{ w.omschrijving }}">Weghalen</button>
-                </form>
-                {% endif %}
-                {% endif %}
-            </li>
-            {% endfor %}
-        </ul>
-    </section>
-    {% endif %}
-
     {% if d.bardiensten %}
     <section class="ag-blok">
-        <h3><span>Bardienst</span></h3>
+        <h3><span>Bardienst volgens de planning</span></h3>
         <ul>{% for b in d.bardiensten %}<li><span class="ag-tijd">{{ b.start_tijd }}&ndash;{{ b.eind_tijd }}</span><span class="ag-regel">{{ b.namen }}</span></li>{% endfor %}</ul>
     </section>
     {% endif %}
@@ -193,10 +174,12 @@
 
 {# Eén dag als regel, voor de lijsten onder de kalender. #}
 {% macro dag_rij(d) %}
-<a class="ag-rij{{ ' ag-rij-dicht' if not d.open }}" href="{{ dag_url(d.datum) }}" data-dag="{{ d.datum }}" aria-label="{{ d.voorlezen }}">
+{% set thuis = d.labels|selectattr('soort', 'equalto', 'thuis')|list %}
+<a class="ag-rij{{ ' ag-rij-dicht' if not d.open }}{{ ' thuis' if thuis }}" href="{{ dag_url(d.datum) }}" data-dag="{{ d.datum }}" aria-label="{{ d.voorlezen }}">
     <span class="ag-rij-dag"><b>{{ d.dag.day }}</b><small>{{ 'vandaag' if d.vandaag else 'morgen' if d.morgen else d.weekdag[:2] }}</small></span>
     <span class="ag-rij-wat">
         {% for l in d.labels %}{{ label(l, lang=true) }}{% if l.bij %}<span class="cs-zacht">{{ l.bij }}</span>{% endif %}{% endfor %}
+        {{ eigen_dienst(d) }}
         {% if not d.labels %}<span class="cs-zacht">{{ 'gewone verkoopdag' if d.open else 'dicht' }}</span>{% endif %}
         {% for b in d.bardiensten %}<span class="cs-zacht">{{ b.namen }}, {{ b.start_tijd }}&ndash;{{ b.eind_tijd }}</span>{% endfor %}
     </span>

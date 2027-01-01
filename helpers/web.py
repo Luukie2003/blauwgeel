@@ -68,6 +68,7 @@ def veilig_redirect_pad(pad, fallback):
 # Waar een formulier na het opslaan heen gaat (2.31.0): het veld 'terug' noemt de pagina waar het vandaan kwam.
 TERUG_NAAR = {
     "agenda": "agenda",
+    "koppelen": "agenda_koppelen",
     "overzicht": "dashboard",
     "terugblik": "prognose_terugblik",
     "tellen": "tellen_dagen",

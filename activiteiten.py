@@ -22,7 +22,7 @@ from voorspelling.basis import (  # noqa: F401 (eerste_dag_na: voor routes/activ
     lees_verkoopdagen,
     lees_wedstrijddagen,
 )
-from wedstrijd_agenda import _team_kort
+from wedstrijd_agenda import team_kort, teams_kort, wedstrijd_naam
 
 DAG_NAMEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
 MAAND_NAMEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober",
@@ -62,7 +62,7 @@ def bouw_dagen(db, vandaag, van, tot, doen=None):
         for r in db.execute("SELECT datum, opmerking FROM verkoop_uitzonderingen WHERE datum >= ? AND datum <= ?", (van_iso, tot_iso))
     }
     wedstrijden = _per_datum([
-        {**dict(w), "kort": _team_kort(w)}
+        {**dict(w), "kort": team_kort(w)}
         for w in db.execute(
             """SELECT id, datum, tijd, team, omschrijving, afgelast, handmatig FROM wedstrijden
                WHERE thuis = 1 AND datum >= ? AND datum <= ? ORDER BY datum, COALESCE(tijd, ''), team""",
@@ -128,7 +128,7 @@ def bouw_dagen(db, vandaag, van, tot, doen=None):
         regel["leeg"] = not (open_ or regel["wedstrijden"] or regel["evenementen"] or regel["bardiensten"] or regel["doen"]
                              or regel["dicht_op_vaste_dag"])
         regel["band"] = None  # alleen op de kalender, zie _zet_banden
-        regel["labels"], regel["wanneer"], regel["voorlezen"] = _labels(regel), _wanneer(dag, vandaag), _voorlezen(regel)
+        regel["labels"], regel["wanneer"], regel["voorlezen"] = _labels(regel), wanneer(dag, vandaag), _voorlezen(regel)
         uitkomst.append(regel)
     return uitkomst
 
@@ -180,15 +180,17 @@ def _maand_link(maand):
 
 
 def _labels(d):
-    """Wat er in het vakje van een dag staat: [{"soort", "tekst", "tijd", "lang", "bij"}], het belangrijkste eerst. 'lang' (in
-    plaats van tekst) en 'bij' zijn voor de lijsten, waar meer ruimte is: voor wie een evenement is, hoe laat, en met hoeveel."""
-    uit = [{"soort": e["soort"], "tekst": e["naam"], "bij": e["details"]} for e in d["evenementen"]]
+    """Wat er in het vakje van een dag staat: [{"soort", "tekst", "tijd", "lang", "bij"}], het belangrijkste eerst: een
+    thuiswedstrijd (met de eerste aftrap en de teams), dan de evenementen. 'lang' (in plaats van tekst) en 'bij' zijn voor de
+    lijsten, waar meer ruimte is: voor wie een evenement is, hoe laat, en met hoeveel."""
+    uit = []
     spelen = [w for w in d["wedstrijden"] if not w["afgelast"]]
     if spelen:
-        uit.append({"soort": "thuis", "tekst": ", ".join(w["kort"] for w in spelen),
-                    "tijd": next((w["tijd"] for w in spelen if w["tijd"]), None)})
-    elif d["wedstrijden"]:
-        uit.append({"soort": "afgelast", "tekst": "afgelast"})
+        teams = teams_kort([w for w in spelen if w["kort"] != "Thuiswedstrijd"])  # dat staat er al
+        uit.append({"soort": "thuis", "tekst": teams, "tijd": next((w["tijd"] for w in spelen if w["tijd"]), None)})
+    uit += [{"soort": e["soort"], "tekst": e["naam"], "bij": e["details"]} for e in d["evenementen"]]
+    if d["wedstrijden"] and not spelen:
+        uit.append({"soort": "afgelast", "tekst": "wedstrijd afgelast"})
     if d["onbeslist"]:
         uit.append({"soort": "vraag", "tekst": "open of dicht?"})
     elif d["uitzondering"] == "open" and not d["evenementen"]:
@@ -202,7 +204,7 @@ def _labels(d):
     return uit
 
 
-def _wanneer(dag, vandaag):
+def wanneer(dag, vandaag):
     dagen = (dag - vandaag).days
     if abs(dagen) <= 1:
         return ("gisteren", "vandaag", "morgen")[dagen + 1]
@@ -211,8 +213,9 @@ def _wanneer(dag, vandaag):
 
 def _voorlezen(d):
     """Een dag in één regel, voor wie de kalender niet ziet en als je de muis erop houdt."""
-    delen = [e["naam"] + (f" ({e['details']})" if e["details"] else "") for e in d["evenementen"]]
-    delen += [w["omschrijving"] + (f" om {w['tijd']}" if w["tijd"] else "") + (" (afgelast)" if w["afgelast"] else "") for w in d["wedstrijden"]]
+    delen = [("afgelast: " if w["afgelast"] else "thuis: ") + wedstrijd_naam(w) + (f" om {w['tijd']}" if w["tijd"] else "")
+             for w in d["wedstrijden"]]
+    delen += [e["naam"] + (f" ({e['details']})" if e["details"] else "") for e in d["evenementen"]]
     if d["training"]:
         delen.append("trainingsavond")
     delen += [("te laat: " if x["te_laat"] else "te doen: ") + x["tekst"] for x in d["doen"]]

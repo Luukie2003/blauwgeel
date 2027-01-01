@@ -843,6 +843,11 @@ def _hash_rijen(rijen):
     return hashlib.sha1(repr([tuple(r) for r in rijen]).encode()).hexdigest()
 
 
+# De kolommen van wedstrijden voor de vingerafdruk. Geen *: een kolom die er voor iets anders bij komt (zoals het adres), hoort de
+# prognose niet opnieuw te laten rekenen.
+_WEDSTRIJD_KOLOMMEN = "id, team, datum, omschrijving, thuis, tijd, afgelast, afgelast_bron, handmatig"
+
+
 def historie_vingerafdruk(db):
     """Verandert zodra de telgeschiedenis, de kalender (wedstrijden, verkoopdagen) of het weer verandert:
     alles waar het zware deel van de prognose van afhangt (zie _prognose_model). De voorraad hoort
@@ -856,7 +861,7 @@ def historie_vingerafdruk(db):
                    FROM telling_regels"""
             ).fetchone()
         ),
-        _hash_rijen(db.execute("SELECT * FROM wedstrijden ORDER BY id")),
+        _hash_rijen(db.execute(f"SELECT {_WEDSTRIJD_KOLOMMEN} FROM wedstrijden ORDER BY id")),
         _hash_rijen(db.execute("SELECT * FROM weer_voorspelling ORDER BY datum")),
         tuple(db.execute("SELECT COUNT(*), COALESCE(MAX(datum), ''), TOTAL(max_temp), TOTAL(neerslag_kans) FROM weer_historie").fetchone()),
     ]
@@ -886,7 +891,7 @@ def model_vingerafdruk(db):
                    FROM telling_regels"""
             ).fetchone()
         ),
-        _hash_rijen(db.execute("SELECT * FROM wedstrijden WHERE substr(datum, 1, 10) <= ? ORDER BY id", (tot,))),
+        _hash_rijen(db.execute(f"SELECT {_WEDSTRIJD_KOLOMMEN} FROM wedstrijden WHERE substr(datum, 1, 10) <= ? ORDER BY id", (tot,))),
         _hash_rijen(db.execute("SELECT * FROM weer_voorspelling WHERE substr(datum, 1, 10) <= ? ORDER BY datum", (tot,))),
         tuple(db.execute(
             "SELECT COUNT(*), TOTAL(max_temp), TOTAL(neerslag_kans) FROM weer_historie WHERE substr(datum, 1, 10) <= ?", (tot,)

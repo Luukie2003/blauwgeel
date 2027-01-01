@@ -216,7 +216,7 @@ def test_alleen_wie_over_de_kantine_tv_gaat_krijgt_het_vinkje(client, db):
     _maak_vrijwilliger(db, "voorraad", "voorraad")
     _login(client, "voorraad")
     html = client.get("/agenda").get_data(as_text=True)
-    assert "op_tv_gevraagd" not in html and "Ook op de kantine-tv" not in html and "Iets toevoegen" in html
+    assert "op_tv_gevraagd" not in html and "Affiche op de kantine-tv" not in html and "Iets toevoegen" in html
     _post(client, f"/agenda/evenement/{nummer}/tv")
     _post(client, f"/agenda/evenement/{nummer}", **velden)
     assert _op_tv(db, nummer) == 1  # een ander kan het er niet afhalen
@@ -227,7 +227,7 @@ def test_alleen_wie_over_de_kantine_tv_gaat_krijgt_het_vinkje(client, db):
     _maak_vrijwilliger(db, "tv", "kantine_tv")
     _login(client, "tv")
     html = client.get("/agenda").get_data(as_text=True)
-    assert "Ook op de kantine-tv" in html and "Feest klaarzetten" not in html and "Iets toevoegen" not in html
+    assert "Affiche op de kantine-tv" in html and "Feest klaarzetten" not in html and "Iets toevoegen" not in html
     _post(client, f"/agenda/evenement/{nummer}/tv")
     assert _op_tv(db, nummer) == 0
 

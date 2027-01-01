@@ -349,7 +349,7 @@ def test_hoe_het_de_vorige_keer_ging(ingelogde_client, db, geteld):  # noqa: F81
 
     _wedstrijd(db, date(2026, 11, 14), "Blauw Geel'15 1", "14:30")  # dan zegt het bedrag niets per persoon
     tekst = _hulp(ingelogde_client, "vorige-keer", evenement=toen["id"])
-    assert "per persoon" not in tekst and "verkocht, samen met een thuiswedstrijd (1 om 14:30)." in tekst
+    assert "per persoon" not in tekst and "verkocht, samen met een thuiswedstrijd (team 1 om 14:30)." in tekst
     db.execute("UPDATE evenementen SET personen = NULL WHERE id = ?", (toen["id"],))
     db.commit()
     assert "hoeveel mensen er waren, is niet ingevuld, er is ongeveer" in _hulp(ingelogde_client, "vorige-keer", evenement=toen["id"])

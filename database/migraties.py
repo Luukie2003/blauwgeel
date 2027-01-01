@@ -231,6 +231,14 @@ KOLOM_MIGRATIES = [
     # raakt de synchronisatie niet aan; zodra de agenda van hetzelfde team op die dag wel een thuiswedstrijd heeft,
     # vervangt die de handmatige (zie agenda.py).
     ("wedstrijden", "handmatig", "INTEGER NOT NULL DEFAULT 0"),
+    # Waar een wedstrijd is, zoals de teamagenda het meegeeft (2.36.0): het adres bij een uitwedstrijd in je eigen agenda.
+    ("wedstrijden", "locatie", "TEXT"),
+    # Wat er bij een wedstrijd is aangevinkt (2.36.0, zie schema.sql). Tot dan was er één vinkje, "ik ben erbij", met de
+    # tijden van een bardienst: wat er al stond, is dus een bardienst.
+    ("wedstrijd_aanwezig", "bardienst", "INTEGER NOT NULL DEFAULT 1"),
+    ("wedstrijd_aanwezig", "erbij", "INTEGER"),
+    # Wanneer een agenda-app de eigen link het laatst ophaalde, zodat je ziet dat de koppeling werkt (2.36.0).
+    ("wedstrijd_agenda_links", "opgehaald_op", "TEXT"),
     # Welke categorie-kop in welke van de 3 vaste kolommen van het
     # prijzenscherm staat, en in welke volgorde -- JSON {"1": [...namen],
     # "2": [...], "3": [...]}, versleept via de drag-and-drop-indeling op
