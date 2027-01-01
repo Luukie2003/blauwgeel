@@ -1,10 +1,11 @@
-"""Je eigen agenda met wedstrijden en bardiensten (2.32.0, herschreven in 2.36.0).
+"""Je eigen agenda met wedstrijden, bardiensten en evenementen (2.32.0, herschreven in 2.36.0, evenementen sinds 2.37.0).
 
 Op de Agenda en op de pagina Agenda koppelen kiest iedereen voor zichzelf wat er in zijn telefoonagenda komt:
 
 - een team volgen: vanaf dan komen al zijn thuis- of uitwedstrijden er vanzelf in (wedstrijd_volgen);
 - een losse wedstrijd erin zetten, of hem er juist uit laten (wedstrijd_aanwezig.erbij);
-- "ik heb bardienst" bij een thuiswedstrijd (wedstrijd_aanwezig.bardienst).
+- "ik heb bardienst" bij een thuiswedstrijd (wedstrijd_aanwezig.bardienst);
+- de feesten en andere evenementen van de Agenda, allemaal (evenement_volgen) of per stuk (evenement_agenda).
 
 Met je eigen, geheime link haalt een agenda-app (Apple Agenda, Google Agenda) het op als iCalendar-bestand (RFC 5545). Zo'n
 app kan niet inloggen, dus het token in de link is de sleutel. Wat erin staat:
@@ -15,6 +16,7 @@ app kan niet inloggen, dus het token in de link is de sleutel. Wat erin staat:
 - Thuis of Uit: elke andere wedstrijd die je erin wilt, van aftrap tot eind, als vrije tijd.
 - Afgelast: een wedstrijd van vandaag of later die niet doorgaat, zodat je ziet waarom hij er niet meer staat. Hij telt niet
   mee voor je bardienst.
+- Een evenement: met de tijden die op de Agenda staan, ook als vrije tijd. Zonder begintijd staat het er de hele dag.
 
 Een wedstrijd duurt 1 u 45 (2 x 45 minuten en een kwartier rust): de teamagenda's geven alleen de aanvang. De agenda-app haalt
 de link zelf opnieuw op (de link vraagt om elk uur), dus een andere aanvang of een afgelasting komt vanzelf door. Verzet de
@@ -33,6 +35,7 @@ from helpers.wedstrijden import OVERIG_TEAM, agenda_teams
 WEDSTRIJD_DUUR = timedelta(minutes=105)  # 2 x 45 minuten en een kwartier rust
 VOOR_DE_EERSTE = timedelta(hours=1)  # bij de eerste thuiswedstrijd van de dag begint je bardienst een uur eerder
 NA_DE_LAATSTE = timedelta(hours=1)  # en na de laatste blijf je nog een uur
+EVENEMENT_DUUR = timedelta(hours=3)  # staat er bij een evenement alleen een begintijd, dan duurt het in je agenda zo lang
 TERUG_DAGEN = 365  # zo lang blijft staan wat geweest is
 VERVERSEN = "PT1H"  # hoe vaak de agenda-app de link opnieuw ophaalt (Google Agenda bepaalt dat zelf)
 GEKOPPELD_DAGEN = 30  # heeft een agenda-app de link zo lang niet opgehaald, dan is hij niet (meer) gekoppeld
@@ -337,6 +340,64 @@ def zet_hele_dag(db, gebruiker_id, dag, aan):
     return gewijzigd
 
 
+# ---------- Evenementen: feesten, borrels en wat er verder op de Agenda staat ----------
+
+
+def volgt_evenementen(db, gebruiker_id):
+    """Vanaf welke dag ('jjjj-mm-dd') dit account alle evenementen in zijn agenda wil, of None."""
+    rij = db.execute("SELECT sinds FROM evenement_volgen WHERE gebruiker_id = ?", (gebruiker_id,)).fetchone()
+    return rij["sinds"] if rij else None
+
+
+def zet_volgen_evenementen(db, gebruiker_id, aan, vandaag):
+    """Alle evenementen in de eigen agenda, net als bij een team vanaf vandaag, of niet meer. Committen doet de aanroeper."""
+    if aan:
+        db.execute("INSERT OR IGNORE INTO evenement_volgen (gebruiker_id, sinds) VALUES (?, ?)", (gebruiker_id, vandaag.isoformat()))
+    else:
+        db.execute("DELETE FROM evenement_volgen WHERE gebruiker_id = ?", (gebruiker_id,))
+
+
+def evenementen_met_keuze(db, gebruiker_id, van, tot=None):
+    """De evenementen van 'van' tot en met 'tot' (dates; tot None: alles wat komt), op volgorde: id, datum, naam, titel (zoals
+    hij in de agenda-app heet), tijd en details (in woorden), begin en eind (datetimes, of None), en standaard en in_agenda (zie
+    wedstrijden_met_keuze). Wat alleen op de site hoort, zoals de bijzonderheden, gaat niet mee."""
+    import feesten  # hier pas: evenementen.py gebruikt zelf teams_kort uit dit bestand
+    from evenementen import details_tekst, naam_met_type, tijd_tekst
+
+    sinds = volgt_evenementen(db, gebruiker_id)
+    evenementen = []
+    for rij in db.execute(
+        """SELECT e.id, e.datum, e.naam, e.type, e.groep, e.begin_tijd, e.eind_tijd, e.personen, a.erbij
+           FROM evenementen e LEFT JOIN evenement_agenda a ON a.evenement_id = e.id AND a.gebruiker_id = ?
+           WHERE e.datum >= ? AND e.datum <= ? ORDER BY e.datum, COALESCE(e.begin_tijd, ''), e.id""",
+        (gebruiker_id, van.isoformat(), tot.isoformat() if tot else "9999-12-31"),
+    ):
+        begin, eind = feesten.tijden(rij)
+        standaard = sinds is not None and sinds <= rij["datum"]
+        evenementen.append({
+            "id": rij["id"], "datum": rij["datum"], "naam": rij["naam"], "titel": naam_met_type(rij), "tijd": tijd_tekst(rij),
+            "details": details_tekst(rij), "begin": begin, "eind": eind, "standaard": standaard,
+            "in_agenda": standaard if rij["erbij"] is None else bool(rij["erbij"]),
+        })
+    return evenementen
+
+
+def zet_evenement(db, gebruiker_id, evenement_id, aan):
+    """Eén evenement wel (aan) of niet in de eigen agenda. Committen doet de aanroeper; geeft het evenement terug zoals het er nu
+    voor staat (zie evenementen_met_keuze), of None als het niet meer bestaat."""
+    rij = db.execute("SELECT datum FROM evenementen WHERE id = ?", (evenement_id,)).fetchone()
+    if rij is None:
+        return None
+    dag = date.fromisoformat(rij["datum"])
+    evenement = next(e for e in evenementen_met_keuze(db, gebruiker_id, dag, dag) if e["id"] == evenement_id)
+    if aan == evenement["standaard"]:  # dan hoeft er niets bewaard te worden, zie _zet_keuze
+        db.execute("DELETE FROM evenement_agenda WHERE gebruiker_id = ? AND evenement_id = ?", (gebruiker_id, evenement_id))
+    else:
+        db.execute("INSERT OR REPLACE INTO evenement_agenda (gebruiker_id, evenement_id, erbij) VALUES (?, ?, ?)",
+                   (gebruiker_id, evenement_id, int(aan)))
+    return {**evenement, "in_agenda": aan}
+
+
 # ---------- De dagen en de afspraken ----------
 
 
@@ -404,14 +465,17 @@ def _uitleg(dienst):
 
 
 def mijn_dagen(db, gebruiker_id, van, tot=None):
-    """{'jjjj-mm-dd': dag} voor elke dag met een wedstrijd, op volgorde. Een dag: datum, thuis en uit (de wedstrijden met je
-    keuze, zie wedstrijden_met_keuze), uit_kort (de teams die uit spelen, voor op de kalender), bardienst (zie _bardienst, of
-    None), meer_thuis (twee of meer thuiswedstrijden die doorgaan) en hele_dag (bij al die wedstrijden bardienst)."""
+    """{'jjjj-mm-dd': dag} voor elke dag met een wedstrijd of evenement, op volgorde. Een dag: datum, thuis en uit (de
+    wedstrijden met je keuze, zie wedstrijden_met_keuze), uit_kort (de teams die uit spelen, voor op de kalender), bardienst (zie
+    _bardienst, of None), meer_thuis (twee of meer thuiswedstrijden die doorgaan), hele_dag (bij al die wedstrijden bardienst) en
+    evenementen (zie evenementen_met_keuze)."""
     per_dag = {}
     for w in wedstrijden_met_keuze(db, gebruiker_id, van, tot):
-        per_dag.setdefault(w["datum"], []).append(w)
+        per_dag.setdefault(w["datum"], ([], []))[0].append(w)
+    for e in evenementen_met_keuze(db, gebruiker_id, van, tot):
+        per_dag.setdefault(e["datum"], ([], []))[1].append(e)
     dagen = {}
-    for iso, lijst in per_dag.items():
+    for iso, (lijst, evenementen) in sorted(per_dag.items()):
         thuis, uit = [w for w in lijst if w["thuis"]], [w for w in lijst if not w["thuis"]]
         eindes, datum = _eindes(lijst), date.fromisoformat(iso)
         for w in lijst:
@@ -425,14 +489,15 @@ def mijn_dagen(db, gebruiker_id, van, tot=None):
             "bardienst": _bardienst(datum, thuis, eindes),
             "meer_thuis": len(gaat_door) > 1,
             "hele_dag": bool(gaat_door) and all(w["bardienst"] for w in gaat_door),
+            "evenementen": evenementen,
         }
     return dagen
 
 
 def afspraken(dagen, vandaag):
-    """Wat er in de agenda-app komt, op volgorde: per dag de bardienst, en elke andere wedstrijd die je erin wilt. Meer
-    wedstrijden van één team op een dag (7 tegen 7) worden één afspraak. Een wedstrijd die niet doorgaat staat er alleen nog
-    bij als hij vandaag of later zou zijn, en niet als je bardienst er die dag toch is: die noemt hem dan zelf."""
+    """Wat er in de agenda-app komt, op volgorde: per dag de bardienst, en elke andere wedstrijd en elk evenement dat je erin
+    wilt. Meer wedstrijden van één team op een dag (7 tegen 7) worden één afspraak. Een wedstrijd die niet doorgaat staat er
+    alleen nog bij als hij vandaag of later zou zijn, en niet als je bardienst er die dag toch is: die noemt hem dan zelf."""
     lijst = []
     for dag in dagen.values():
         if dag["bardienst"]:
@@ -453,12 +518,18 @@ def afspraken(dagen, vandaag):
                 "eind": max(w["eind"] for w in met_tijd) if met_tijd else None,
                 "wedstrijden": groep,
             })
+        for e in dag["evenementen"]:
+            if e["in_agenda"]:
+                eind = (e["eind"] or e["begin"] + EVENEMENT_DUUR) if e["begin"] else None
+                lijst.append({"soort": "evenement", "datum": dag["datum"], "begin": e["begin"], "eind": eind, "evenement": e})
     return sorted(lijst, key=lambda a: (a["datum"], a["begin"] or datetime.min, a["soort"]))
 
 
 def titel(afspraak):
-    """Wat er in de agenda staat, met vooraan wat het is: "Bardienst: Blauw-Geel 1, 2 en O23-1" of "Uit: Potetos 4 - Blauw-Geel
-    2"."""
+    """Wat er in de agenda staat, met vooraan wat het is: "Bardienst: Blauw-Geel 1, 2 en O23-1", "Uit: Potetos 4 - Blauw-Geel 2"
+    of "Kerstborrel"."""
+    if afspraak["soort"] == "evenement":
+        return afspraak["evenement"]["titel"]
     namen = namen_samen(afspraak["wedstrijden"])
     if afspraak["soort"] == "thuis" and namen.lower().startswith("thuis"):
         return namen  # zelf toegevoegd zonder naam: "Thuiswedstrijd"
@@ -466,10 +537,13 @@ def titel(afspraak):
 
 
 def beschrijving(afspraak, pagina_url=None):
-    """De tekst onder een afspraak: de wedstrijden met hun aanvang, bij een bardienst waarom hij zo laat begint en eindigt, en
-    waar je het wijzigt."""
-    blokken, wedstrijden = [], afspraak["wedstrijden"]
-    if len(wedstrijden) > 1 or afspraak["soort"] == "bardienst":
+    """De tekst onder een afspraak: de wedstrijden met hun aanvang, bij een bardienst waarom hij zo laat begint en eindigt, bij
+    een evenement voor wie het is, en waar je het wijzigt."""
+    blokken, wedstrijden = [], afspraak.get("wedstrijden", [])
+    if afspraak["soort"] == "evenement":
+        details = afspraak["evenement"]["details"]
+        blokken += [details[0].upper() + details[1:]] if details else []
+    elif len(wedstrijden) > 1 or afspraak["soort"] == "bardienst":
         regels = [f"{w['tijd']} {w['naam']}" if w["tijd"] else f"{w['naam']} (aanvang nog niet bekend)" for w in wedstrijden]
         regels += [f"Afgelast: {w['naam']}" for w in afspraak.get("afgelast", [])]
         blokken.append("\n".join(regels))
@@ -513,9 +587,11 @@ def _lokaal(moment):
 
 
 def _uid(afspraak, gebruiker_id):
-    """Vast per account: de bardienst per dag (nog hetzelfde als voor 2.36.0), een wedstrijd op zijn nummer."""
+    """Vast per account: de bardienst per dag (nog hetzelfde als voor 2.36.0), een wedstrijd en een evenement op zijn nummer."""
     if afspraak["soort"] == "bardienst":
         return f"wedstrijddag-{afspraak['datum']:%Y%m%d}-{gebruiker_id}@{UID_DOMEIN}"
+    if afspraak["soort"] == "evenement":
+        return f"evenement-{afspraak['evenement']['id']}-{gebruiker_id}@{UID_DOMEIN}"
     return f"wedstrijd-{min(w['id'] for w in afspraak['wedstrijden'])}-{gebruiker_id}@{UID_DOMEIN}"
 
 
@@ -532,7 +608,7 @@ def maak_ics(lijst, gebruiker_id, nu=None, pagina_url=None):
         "METHOD:PUBLISH",
         "NAME:Blauw-Geel",
         "X-WR-CALNAME:Blauw-Geel",
-        f"X-WR-CALDESC:{_tekst('Je bardiensten en de wedstrijden die je zelf hebt gekozen, uit Kantine Beheer')}",
+        f"X-WR-CALDESC:{_tekst('Je bardiensten, en de wedstrijden en evenementen die je zelf hebt gekozen, uit Kantine Beheer')}",
         f"X-WR-TIMEZONE:{TIJDZONE}",
         "X-APPLE-CALENDAR-COLOR:#1E3A8A",
         f"REFRESH-INTERVAL;VALUE=DURATION:{VERVERSEN}",
@@ -540,7 +616,8 @@ def maak_ics(lijst, gebruiker_id, nu=None, pagina_url=None):
         *_VTIMEZONE,
     ]
     for afspraak in lijst:
-        dag, plek = afspraak["datum"], adres(afspraak["wedstrijden"][0])
+        dag = afspraak["datum"]
+        plek = THUIS_ADRES if afspraak["soort"] == "evenement" else adres(afspraak["wedstrijden"][0])
         regels += ["BEGIN:VEVENT", f"UID:{_uid(afspraak, gebruiker_id)}", f"DTSTAMP:{stempel}"]
         if afspraak["begin"]:
             regels += [

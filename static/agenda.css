@@ -237,6 +237,11 @@ label.mw-naam { cursor: pointer; }
 .mw-opslaan, .mw-koppel { margin: 0; padding: 0.3rem 1.1rem 0.8rem; }
 .mw-thuis + .mw-opslaan, .mw-thuis + .mw-koppel { padding-top: 0.7rem; }
 .mw-koppel { font-size: 0.92rem; }
+.mw-evenement { margin: 0.3rem 0 0; }
+.mw-evenement .cs-vink { min-height: 2.4rem; font-weight: 600; }
+.mw-evenement input[type=checkbox] { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--blauw-donker); cursor: pointer; }
+.mw-evenement p { margin: 0 0 0.2rem; font-size: 0.92rem; }
+.ag-evenement .mw-evenement + .ag-knoppen { margin-top: 0.3rem; }
 .ag-dag > .mw { border-top: 1px solid var(--rand-licht); }
 @container (min-width: 32rem) {  /* ruimte genoeg: alles van een wedstrijd op één regel */
     .mw-thuis .mw-wedstrijd { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -252,6 +257,7 @@ label.mw-naam { cursor: pointer; }
 .kp-zij { grid-area: zij; display: grid; gap: 1.4rem; }
 .kp-wedstrijden { grid-area: wedstrijden; min-width: 0; }
 .kp-volgen { margin: 0; }
+.kp-evenementen label { display: flex; align-items: center; gap: 0.6rem; min-height: 2.9rem; padding: 0 1.1rem; border-bottom: 1px solid var(--rand-licht); font-weight: 700; cursor: pointer; }
 .kp-volgen th, .kp-volgen td { padding-top: 0; padding-bottom: 0; }
 .kp-volgen td, .kp-volgen tr > :last-child { padding-left: 0; padding-right: 0; }
 .kp-volgen table { table-layout: fixed; }
@@ -262,7 +268,7 @@ label.mw-naam { cursor: pointer; }
 .kp-volgen tbody th { padding-left: 1.1rem; color: var(--tekst); font-size: 1rem; font-weight: 500; letter-spacing: 0; text-align: left; text-transform: none; }
 .kp-volgen .kp-alle th { font-weight: 700; }
 .kp-volgen td label { display: grid; place-items: center; min-height: 2.6rem; cursor: pointer; }
-.kp-volgen input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--blauw-donker); cursor: inherit; }
+.kp-volgen input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--blauw-donker); cursor: inherit; }
 .kp-volgen label:has(input:disabled) { opacity: 0.5; cursor: default; }
 .kp-opslaan { margin: 0; padding: 0.7rem 1.1rem; }
 .kp-abonneren { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 1rem 1.1rem 0; }
@@ -284,6 +290,7 @@ label.mw-naam { cursor: pointer; }
 .bardienst .kp-afspraak { border-left-color: var(--geel); background: var(--blauw-donker); color: #ffffff; }
 .bardienst .kp-afspraak > span { color: #c4cde6; }
 .uit .kp-afspraak { border-left-color: #b5ae9d; background: #f3efe5; }
+.evenement .kp-afspraak { border-left-color: var(--geel); background: #fdf8e1; }
 .afgelast .kp-afspraak { border-left-color: var(--rood); background: none; }
 .kp-dag { display: grid; grid-template-columns: 7.6rem minmax(0, 1fr); gap: 0.4rem 1.1rem; padding: 1rem 1.1rem; border-top: 1px solid var(--rand-licht); scroll-margin-top: 1rem; }
 .kp-dag > h3 { display: flex; align-items: flex-start; gap: 0.55rem; margin: 0; font: 600 1rem/1.15 var(--cs-letter); }
@@ -292,6 +299,10 @@ label.mw-naam { cursor: pointer; }
 .kp-dag .mw-thuis { border-radius: var(--radius); }
 .kp-dag .mw-uit { padding: 0.1rem 1.1rem 0; }
 .kp-dag .mw-thuis + .mw-uit { padding-top: 0.8rem; }
+.kp-dag > h3 ~ * { grid-column: -2; }
+.kp-dag .mw-evenement { margin: 0; padding: 0.7rem 1.1rem 0.75rem; border-radius: var(--radius); background: #fdf8e1; box-shadow: inset 4px 0 0 var(--geel); }
+.kp-dag .mw-evenement label { display: flex; align-items: flex-start; gap: 0.55rem; font-weight: 600; line-height: 1.3; cursor: pointer; }
+.kp-dag .mw-evenement small { display: block; color: var(--tekst-zacht); font-size: 0.9rem; font-weight: 400; }
 .kp-bron { margin: 0.8rem 0 0; }
 
 /* ---------- Iets op de agenda zetten ---------- */
@@ -346,6 +357,7 @@ label.mw-naam { cursor: pointer; }
 .ag-rij-rechts .ag-bedrag { font: 700 1.2rem/1 var(--cs-koppen); }
 
 /* ---------- Alle evenementen, en de stand per naam ---------- */
+.ag-tabel td, .ag-tabel thead th { padding-left: 0.5rem; padding-right: 0.5rem; }
 .ag-tabel .ag-soort-kolom { width: 1%; padding-right: 0; }
 .ag-tabel .ag-soort-kolom .cs-i { width: 22px; height: 22px; color: var(--blauw); vertical-align: middle; }
 .ag-tabel small { display: block; color: var(--tekst-zacht); font-weight: 400; }
@@ -388,13 +400,16 @@ label.mw-naam { cursor: pointer; }
     .ag-dag-voet { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
     .ag-dag, .ag-toevoegen { scroll-margin-top: 3.5rem; }  /* niet onder de knop Sluiten, als je met een link binnenkomt */
 }
+@media (max-width: 1120px) {  /* naast het menu te smal voor twee kolommen */
+    .ag-onder { grid-template-columns: minmax(0, 1fr); }
+    .kp-raster { grid-template: "kiezen" auto "zij" auto "wedstrijden" auto / minmax(0, 1fr); }
+}
 @media (max-width: 720px) {
     .ag-straks { gap: 0.8rem; }
     .ag-straks-kop { font-size: 1.8rem; }
-    .kp-raster { grid-template: "kiezen" auto "zij" auto "wedstrijden" auto / minmax(0, 1fr); }
     .kp-dag { grid-template-columns: minmax(0, 1fr); padding: 0.9rem 0 0; }
     .kp-dag > h3 { padding: 0 1.1rem; }
-    .kp-dag .mw-thuis { border-radius: 0; }
+    .kp-dag .mw-thuis, .kp-dag .mw-evenement { border-radius: 0; }
     .ag-seizoen { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .ag-seizoen li:nth-child(n+7) { border-top: 1px solid var(--rand-licht); }
     .ag-weekdagen, .ag-week { grid-template-columns: repeat(7, minmax(0, 1fr)); }

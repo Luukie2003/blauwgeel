@@ -1,8 +1,17 @@
 {# De wedstrijden van één dag met wat jij ervan in je eigen agenda wilt (2.36.0, zie wedstrijd_agenda.mijn_dagen): thuis in een
    blauw blok (niet als er die dag niets doorgaat), uit eronder. Voor het paneel op de Agenda (waar='agenda') en voor de lijst op Agenda koppelen (waar='koppelen').
    Een vinkje wordt meteen bewaard (static/mijn_agenda.js); zonder JavaScript met de knop Opslaan. Het formulier staat los van de
-   vinkjes (form="..."), want bij een thuiswedstrijd staan ook de formulieren voor een afgelasting. Importeren met 'with context'. #}
+   vinkjes (form="..."), want bij een thuiswedstrijd staan ook de formulieren voor een afgelasting. Onderaan hetzelfde voor een
+   evenement (2.37.0). Importeren met 'with context'. #}
 {% from '_iconen.html' import icoon %}
+
+{# Waar je na het vinkje terugkomt (helpers.web.terug_url). #}
+{% macro _terug(waar, iso) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="terug" value="{{ waar }}">
+<input type="hidden" name="anker" value="dag-{{ iso }}">
+{% if waar == 'agenda' %}<input type="hidden" name="dagen" value="{{ dagen }}"><input type="hidden" name="maand" value="{{ iso[:7] }}">{% endif %}
+{% endmacro %}
 
 {% macro _naam(w) %}{% if w.tijd %}<b>{{ w.tijd }}</b> {% endif %}<span>{{ w.naam }}</span>{% if w.afgelast %} <em>afgelast</em>{% endif %}{% endmacro %}
 
@@ -22,12 +31,7 @@
 {% set uitleg = 'koppel-uitleg' if waar == 'koppelen' else formulier ~ '-uitleg' %}
 <div class="mw" id="wedstrijden-{{ iso }}">
     {% if kiezen %}
-    <form id="{{ formulier }}" method="post" action="{{ url_for('agenda_mijn_dag', datum=iso) }}" class="mw-formulier" data-mijn>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="terug" value="{{ waar }}">
-        <input type="hidden" name="anker" value="dag-{{ iso }}">
-        {% if waar == 'agenda' %}<input type="hidden" name="dagen" value="{{ dagen }}"><input type="hidden" name="maand" value="{{ iso[:7] }}">{% endif %}
-    </form>
+    <form id="{{ formulier }}" method="post" action="{{ url_for('agenda_mijn_dag', datum=iso) }}" class="mw-formulier" data-mijn>{{ _terug(waar, iso) }}</form>
     {% endif %}
 
     {% if m.thuis %}
@@ -91,4 +95,19 @@
     {% endif %}
     {% endif %}
 </div>
+{% endmacro %}
+
+{# Eén evenement (zie wedstrijd_agenda.evenementen_met_keuze) wel of niet in je eigen agenda. Op de Agenda staat dit bij het
+   evenement zelf; op Agenda koppelen staan de naam en de tijden erbij. #}
+{% macro mijn_evenement(e, waar='agenda', gekoppeld=true) %}
+<form id="mijn-evenement-{{ e.id }}" class="mw-evenement" method="post" action="{{ url_for('agenda_mijn_evenement', evenement_id=e.id) }}" data-mijn data-item="{{ e.id }}">
+    {{ _terug(waar, e.datum) }}
+    {% if waar == 'koppelen' %}
+    <label><input type="checkbox" name="agenda" value="1" data-vink="agenda" aria-describedby="koppel-uitleg"{{ ' checked' if e.in_agenda }}><span>{{ e.naam }}{% if e.details %} <small>{{ e.details }}</small>{% endif %}</span></label>
+    {% else %}
+    <label class="cs-vink"><input type="checkbox" name="agenda" value="1" data-vink="agenda"{{ ' checked' if e.in_agenda }}><span>In mijn eigen agenda<span class="visueel-verborgen">: {{ e.naam }}</span></span></label>
+    {% endif %}
+    <noscript><button type="submit" class="btn btn-rand btn-klein">Opslaan</button></noscript>
+    {% if e.in_agenda and not gekoppeld %}<p>Dit staat nog niet in je telefoon. <a href="{{ url_for('agenda_koppelen') }}">Agenda koppelen</a></p>{% endif %}
+</form>
 {% endmacro %}

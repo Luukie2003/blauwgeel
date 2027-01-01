@@ -325,7 +325,7 @@
         <div class="cs-paneel-kop"><h2>Ook voor de agenda</h2></div>
         <ul class="cs-rapportlijst">
             <li><a href="{{ url_for('wedstrijden_overzicht') }}"><strong>Wedstrijden</strong><small>Komen vanzelf uit {{ teamagenda.aantal }} gekoppelde agenda{{ '' if teamagenda.aantal == 1 else "'s" }}{% if teamagenda.tekst %}, {{ teamagenda.tekst }}{% endif %}{% if not teamagenda.ok %} (de laatste keer is niet alles gelukt){% endif %}</small></a></li>
-            <li><a href="{{ url_for('agenda_koppelen') }}"><strong>Agenda koppelen</strong><small>Je bardiensten en de wedstrijden die je kiest, in de agenda op je telefoon</small></a></li>
+            <li><a href="{{ url_for('agenda_koppelen') }}"><strong>Agenda koppelen</strong><small>Je bardiensten, wedstrijden en feesten in de agenda op je telefoon</small></a></li>
             {% if beheerder %}<li><a href="{{ url_for('feesten_overzicht') }}"><strong>Feesten</strong><small>Dia's, bardienst, taken en bestelling voor een feest</small></a></li>{% endif %}
             {% if sectie_toegang.kantine_tv %}<li><a href="{{ url_for('kiosk_bardienst') }}"><strong>Bardiensten</strong><small>Wie er wanneer achter de bar staat</small></a></li>{% endif %}
             {% if sectie_toegang.club %}<li><a href="{{ url_for('club_instellingen') }}"><strong>Teamagenda's koppelen</strong><small>Zodat nieuwe wedstrijden er vanzelf bij komen</small></a></li>{% endif %}
@@ -338,7 +338,7 @@
 {% else %}
 <p class="cs-zacht">
     {% if sectie_toegang.kantine_tv %}Bardiensten staan bij <a href="{{ url_for('kiosk_bardienst') }}">Kantine-tv, Bardienst</a>.{% endif %}
-    De wedstrijden komen van voetbal.nl. Wat je daarvan aanvinkt, staat met <a href="{{ url_for('agenda_koppelen') }}">Agenda koppelen</a> in de agenda op je telefoon.
+    De wedstrijden komen van voetbal.nl. Wat je hier aanvinkt, staat met <a href="{{ url_for('agenda_koppelen') }}">Agenda koppelen</a> in de agenda op je telefoon.
 </p>
 {% endif %}
 <script src="{{ url_for('static', filename='agenda.js') }}?v={{ agenda_versie }}"></script>

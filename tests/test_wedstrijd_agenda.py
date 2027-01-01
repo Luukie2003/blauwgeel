@@ -1,6 +1,7 @@
-"""Je eigen agenda met wedstrijden en bardiensten (2.32.0, herschreven in 2.36.0, wedstrijd_agenda.py): een team volgen, losse
-wedstrijden kiezen en "ik heb bardienst", hoe dat in je telefoonagenda staat (iCalendar, RFC 5545) achter een geheime link, en
-de vinkjes die meegaan als de teamagenda een wedstrijd verzet. Alles met verzonnen teams en tegenstanders."""
+"""Je eigen agenda met wedstrijden, bardiensten en evenementen (2.32.0, herschreven in 2.36.0, wedstrijd_agenda.py): een team
+volgen, losse wedstrijden en evenementen kiezen en "ik heb bardienst", hoe dat in je telefoonagenda staat (iCalendar, RFC 5545)
+achter een geheime link, en de vinkjes die meegaan als de teamagenda een wedstrijd verzet. Alles met verzonnen teams,
+tegenstanders en feesten."""
 
 import re
 import sqlite3
@@ -11,6 +12,7 @@ from conftest import stel_csrf_token_in
 from test_afgelaste_wedstrijden import _ics, _ververs
 from test_secties_rechten import _login, _maak_vrijwilliger
 
+import feesten
 import wedstrijd_agenda
 from database.migraties import _migreer_kolommen
 from helpers.tijd import vandaag_amsterdam
@@ -426,7 +428,7 @@ def test_een_vrijwilliger_zonder_voorraad_kan_kiezen_en_krijgt_een_eigen_link(cl
     token = _token(db, "vrijwilliger_b")
     assert f'value="http://localhost/wedstrijden/agenda/{token}.ics"' in html
     assert f'href="webcal://localhost/wedstrijden/agenda/{token}.ics"' in html
-    assert "Nog niet gekoppeld." in html and "Nog niets. Kies een team, of vink een wedstrijd aan." in html
+    assert "Nog niet gekoppeld." in html and "Nog niets. Vink aan wat je wilt volgen, of kies het per dag." in html
     _html(client)
     assert _token(db, "vrijwilliger_b") == token and _token(db) is None  # de link blijft, en is alleen van deze vrijwilliger
 
@@ -502,7 +504,7 @@ def test_de_vinkjes_van_een_dag_bewaren(ingelogde_client, db):
     assert 'data-bardienst="1" data-tijd=", van 11:00 tot 17:15"' in antwoord and "Toch geen bardienst" in antwoord
     antwoord = _post(ingelogde_client, url, AJAX, terug="koppelen", hele_dag="0").get_data(as_text=True)
     assert 'data-bardienst=""' in antwoord and 'id="koppel-voorbeeld"' in antwoord
-    assert "staat er niets meer in je agenda." in antwoord
+    assert "staat er geen wedstrijd meer in je agenda." in antwoord
 
     antwoord = _post(ingelogde_client, url, AJAX, terug="agenda", getoond=[een, twee], agenda=[een, twee]).get_data(as_text=True)
     assert "staan er 2 wedstrijden in je agenda." in antwoord
@@ -521,11 +523,180 @@ def test_een_dag_die_niet_bestaat_of_niet_ingelogd(app, ingelogde_client, db):
     assert _post(ingelogde_client, "/agenda/mijn/2027-02-31", hele_dag="1").status_code == 404
 
     buiten = app.test_client()
-    for url in (f"/agenda/mijn/{_over(10).isoformat()}", "/agenda/koppelen/volgen", "/agenda/koppelen/link"):
-        resp = _post(buiten, url, getoond=[wedstrijd], bardienst=[wedstrijd])
+    evenement = _evenement(db, _over(10), "Nieuwjaarsborrel")
+    for url in (f"/agenda/mijn/{_over(10).isoformat()}", f"/agenda/mijn/evenement/{evenement}", "/agenda/koppelen/volgen",
+                "/agenda/koppelen/link"):
+        resp = _post(buiten, url, getoond=[wedstrijd], bardienst=[wedstrijd], agenda="1")
         assert resp.status_code == 302 and "/login" in resp.headers["Location"]
     assert "/login" in buiten.get("/agenda/koppelen").headers["Location"]
-    assert db.execute("SELECT COUNT(*) FROM wedstrijd_aanwezig").fetchone()[0] == 0 and _token(db) is None
+    for tabel in ("wedstrijd_aanwezig", "evenement_agenda", "wedstrijd_agenda_links"):
+        assert db.execute(f"SELECT COUNT(*) FROM {tabel}").fetchone()[0] == 0
+
+
+# ---------- Feesten en andere evenementen (2.37.0) ----------
+
+
+def _evenement(db, dag, naam, begin=None, eind=None, **velden):
+    velden = {"datum": dag.isoformat(), "naam": naam, "begin_tijd": begin, "eind_tijd": eind, "aangemaakt_op": "x", **velden}
+    db.execute(f"INSERT INTO evenementen ({', '.join(velden)}) VALUES ({', '.join('?' * len(velden))})", list(velden.values()))
+    db.commit()
+    return db.execute("SELECT MAX(id) FROM evenementen").fetchone()[0]
+
+
+def _volg_evenementen(db, aan=True, wie="admin"):
+    wedstrijd_agenda.zet_volgen_evenementen(db, _id(db, wie), aan, BEGIN)
+    db.commit()
+
+
+def _kies_evenement(db, evenement, aan, wie="admin"):
+    uit = wedstrijd_agenda.zet_evenement(db, _id(db, wie), evenement, aan)
+    db.commit()
+    return uit
+
+
+def test_evenementen_volgen_zet_ze_erin_ook_die_er_later_bij_komen(db):
+    _evenement(db, BEGIN - timedelta(days=3), "Kerstborrel")
+    _evenement(db, ZATERDAG, "Nieuwjaarsborrel", "16:00", "20:00")
+    assert _agenda(db) == []  # wie niets kiest, krijgt ook niets
+
+    _volg_evenementen(db)
+    assert _agenda(db) == [("Nieuwjaarsborrel", "16:00", "20:00")]  # wat al geweest is, komt er niet alsnog in
+    _evenement(db, ZATERDAG + timedelta(days=7), "Pubquiz", "20:00", "00:30")
+    assert _titels(db) == ["Nieuwjaarsborrel", "Pubquiz"]
+
+    _volg_evenementen(db, aan=False)
+    assert _agenda(db) == []
+
+
+def test_een_los_evenement_erbij_of_er_juist_uit(db):
+    borrel, overleg = _evenement(db, ZATERDAG, "Nieuwjaarsborrel"), _evenement(db, ZATERDAG, "Overleg jeugd")
+    assert _kies_evenement(db, borrel, True)["in_agenda"] and _titels(db) == ["Nieuwjaarsborrel"]
+
+    _volg_evenementen(db)
+    _kies_evenement(db, overleg, False)
+    assert _titels(db) == ["Nieuwjaarsborrel"]
+    _kies_evenement(db, overleg, True)  # dat geldt al omdat hij alles volgt, dus er hoeft niets bewaard te blijven
+    assert [tuple(r) for r in db.execute("SELECT evenement_id, erbij FROM evenement_agenda")] == [(borrel, 1)]
+
+    _volg_evenementen(db, aan=False)
+    assert _titels(db) == ["Nieuwjaarsborrel"]  # die had hij zelf gekozen
+    assert _kies_evenement(db, 99999, True) is None
+
+
+@pytest.mark.parametrize("begin, eind, start, stop, tekst", [
+    ("16:00", "20:00", "20270109T160000", "20270109T200000", "Voor de hele club\\, 16:00 tot 20:00\\, 120 mensen"),
+    ("20:00", "01:00", "20270109T200000", "20270110T010000", "Voor de hele club\\, 20:00 tot 01:00\\, 120 mensen"),  # na middernacht
+    ("20:00", None, "20270109T200000", "20270109T230000", "Voor de hele club\\, vanaf 20:00\\, 120 mensen"),
+    (None, "23:00", "20270109", "20270110", "Voor de hele club\\, tot 23:00\\, 120 mensen"),  # zonder begin: de hele dag
+    (None, None, "20270109", "20270110", "Voor de hele club\\, 120 mensen"),
+])
+def test_een_evenement_staat_met_zijn_eigen_tijden_in_je_agenda(db, begin, eind, start, stop, tekst):
+    nummer = _evenement(db, ZATERDAG, "Nieuwjaarsborrel", begin, eind, groep="De hele club", personen=120,
+                        bijzonderheden="De sleutel ligt bij de buren", notitie="Nog bellen")
+    _volg_evenementen(db)
+
+    ics = agenda_voor(db, _id(db), BEGIN, pagina_url="https://voorbeeld.test/agenda/koppelen")
+    [afspraak] = _gebeurtenissen(ics)
+
+    soort = "TZID=Europe/Amsterdam" if begin else "VALUE=DATE"
+    assert (afspraak[f"DTSTART;{soort}"], afspraak[f"DTEND;{soort}"]) == (start, stop)
+    assert afspraak["SUMMARY"] == "Nieuwjaarsborrel"
+    assert afspraak["DESCRIPTION"] == f"{tekst}\\n\\nWijzigen: https://voorbeeld.test/agenda/koppelen"
+    assert afspraak["LOCATION"] == "Sportpark Coendersborg\\, Kooiweg 4\\, 9722 BZ Groningen"
+    assert afspraak["UID"] == f"evenement-{nummer}-{_id(db)}@kantineblauwgeel.nl" and afspraak["TRANSP"] == "TRANSPARENT"
+    assert "sleutel" not in ics and "bellen" not in ics  # wat je moet weten blijft op de site: een link kan uitlekken
+
+
+@pytest.mark.parametrize("naam, type_, staat_er", [
+    ("Kerstborrel", "borrel", "Kerstborrel"),
+    ("UC 50 jaar", "feest", "Feest: UC 50 jaar"),
+    ("Jeugdcommissie", "vergadering", "Vergadering: Jeugdcommissie"),
+    ("Verjaardag Kees", "verhuur", "Verjaardag Kees"),  # dan zegt de naam zelf al genoeg
+    ("Opruimen", "anders", "Opruimen"),
+    ("Opruimen", None, "Opruimen"),
+])
+def test_vooraan_staat_wat_het_is_als_de_naam_dat_niet_zegt(db, naam, type_, staat_er):
+    _evenement(db, ZATERDAG, naam, type=type_)
+    _volg_evenementen(db)
+    assert _titels(db) == [staat_er]
+
+
+def test_een_verzet_evenement_schuift_mee_en_een_weggehaald_evenement_verdwijnt(db):
+    nummer = _evenement(db, ZATERDAG, "Pubquiz", "20:00", "00:30")
+    _kies_evenement(db, nummer, True)
+    [voor] = _gebeurtenissen(agenda_voor(db, _id(db), BEGIN))
+
+    feesten.wijzig(db, feesten.vind(db, nummer), "Pubquiz", date(2027, 1, 23), "19:30", "00:30", vandaag=BEGIN)
+    [na] = _gebeurtenissen(agenda_voor(db, _id(db), BEGIN))
+    assert na["DTSTART;TZID=Europe/Amsterdam"] == "20270123T193000" and na["UID"] == voor["UID"]
+
+    feesten.verwijder(db, nummer)
+    assert _agenda(db) == [] and db.execute("SELECT COUNT(*) FROM evenement_agenda").fetchone()[0] == 0
+
+
+def test_wedstrijd_bardienst_en_feest_op_een_dag_staan_op_volgorde(db):
+    vroeg, _, laat, _ = _zaterdag(db)
+    _vink(db, agenda=[laat], bardienst=[vroeg])
+    _evenement(db, ZATERDAG, "Nieuwjaarsborrel", "13:00", "20:00")
+    _volg_evenementen(db)
+
+    assert _titels(db) == ["Bardienst: Blauw-Geel JO19-1 - VV Voorbeeld JO19-1", "Nieuwjaarsborrel", "Thuis: Blauw-Geel 1 - VV Voorbeeld 1"]
+
+
+def test_evenementen_kiezen_op_agenda_koppelen(ingelogde_client, db):
+    _wedstrijd(db, _over(10), "14:30", "Blauw Geel'15 1-VV Voorbeeld 1")
+    borrel = _evenement(db, _over(10), "Nieuwjaarsborrel", "16:00", "20:00", groep="De hele club", bijzonderheden="De sleutel")
+    _evenement(db, _over(12), "Jeugdcommissie", type="vergadering")  # een dag zonder wedstrijd
+    html = _html(ingelogde_client)
+    assert f'id="mijn-evenement-{borrel}"' in html and "voor de hele club, 16:00 tot 20:00" in html and "De sleutel" not in html
+    assert f'id="dag-{_over(12).isoformat()}"' in html and f'id="wedstrijden-{_over(12).isoformat()}"' not in html
+
+    def volgt():
+        return wedstrijd_agenda.volgt_evenementen(db, _id(db)), set(wedstrijd_agenda.volgt(db, _id(db)))
+
+    resp = _post(ingelogde_client, "/agenda/koppelen/volgen", getoond=["evenementen", f"thuis|{EEN}"], volg=["evenementen"])
+    assert resp.status_code == 302 and volgt() == (_over(0).isoformat(), set())
+    voorbeeld = re.search(r'id="koppel-voorbeeld".*?</section>', _html(ingelogde_client), re.S).group(0)
+    assert re.findall(r"<strong>(.*?)</strong><span>(.*?)</span>", voorbeeld) == [
+        ("Nieuwjaarsborrel", "16:00 tot 20:00"), ("Vergadering: Jeugdcommissie", "hele dag")]
+
+    # Met JavaScript gaat alleen het vinkje mee dat je aanraakt: een team erbij laat de evenementen dus staan.
+    _post(ingelogde_client, "/agenda/koppelen/volgen", AJAX, getoond="uit|*", volg="uit|*")
+    assert volgt() == (_over(0).isoformat(), {(ALLE_TEAMS, "uit")})
+    antwoord = _post(ingelogde_client, "/agenda/koppelen/volgen", AJAX, getoond="evenementen").get_data(as_text=True)
+    assert volgt() == (None, {(ALLE_TEAMS, "uit")}) and "Nog niets." in antwoord and f'id="mijn-evenement-{borrel}"' in antwoord
+
+
+def test_het_vinkje_bij_een_evenement_met_en_zonder_javascript(client, db):
+    dag = _over(10)
+    nummer = _evenement(db, dag, "Nieuwjaarsborrel", "16:00", "20:00", bijzonderheden="De sleutel")
+    url, paneel = f"/agenda/mijn/evenement/{nummer}", f"/agenda?dag={dag.isoformat()}"
+    _maak_vrijwilliger(db, "vrijwilliger_e", "keuken")  # mag op de Agenda niets veranderen, wel voor zichzelf kiezen
+    _login(client, "vrijwilliger_e")
+    html = _html(client, paneel)
+    assert f'id="mijn-evenement-{nummer}"' in html and "In mijn eigen agenda" in html and "De sleutel" not in html
+    assert f'id="wedstrijden-{dag.isoformat()}"' not in html  # er wordt niet gespeeld
+
+    resp = _post(client, url, terug="agenda", anker=f"dag-{dag.isoformat()}", agenda="1")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"#dag-{dag.isoformat()}")
+    html = _html(client, paneel)
+    assert "Nieuwjaarsborrel staat in je agenda." in html and "Dit staat nog niet in je telefoon." in html
+    assert _titels(db, wie="vrijwilliger_e", vandaag=_over(0)) == ["Nieuwjaarsborrel"] and _titels(db, vandaag=_over(0)) == []
+
+    antwoord = _post(client, url, AJAX, terug="koppelen", agenda="1").get_data(as_text=True)
+    assert f'id="mijn-evenement-{nummer}"' in antwoord and 'id="koppel-voorbeeld"' in antwoord and "<html" not in antwoord
+    antwoord = _post(client, url, AJAX, terug="agenda").get_data(as_text=True)  # het vinkje uit: dan stuurt de browser het niet mee
+    assert 'data-melding="Nieuwjaarsborrel staat niet meer in je agenda."' in antwoord and "koppel-voorbeeld" not in antwoord
+    assert "checked" not in antwoord and "data-dag" not in antwoord  # de bardienst op de kalender verandert er niet door
+    assert _titels(db, wie="vrijwilliger_e", vandaag=_over(0)) == []
+
+    assert _post(client, "/agenda/mijn/evenement/99999", agenda="1").status_code == 404
+
+
+def test_een_evenement_dat_geweest_is_heeft_geen_vinkje_meer(ingelogde_client, db):
+    nummer = _evenement(db, _over(-3), "Kerstborrel")
+    html = _html(ingelogde_client, f"/agenda?dag={_over(-3).isoformat()}")
+    assert "Kerstborrel" in html and f'id="mijn-evenement-{nummer}"' not in html
 
 
 # ---------- De link ----------
@@ -598,28 +769,31 @@ def test_met_een_account_verdwijnt_ook_alles_van_zijn_agenda(app, ingelogde_clie
     _maak_vrijwilliger(db, "vrijwilliger_d", "keuken")
     wie = _id(db, "vrijwilliger_d")
     wedstrijd = _wedstrijd(db, _over(10), "14:30", "Blauw Geel'15 1-VV Voorbeeld 1")
+    evenement = _evenement(db, _over(10), "Nieuwjaarsborrel")
     for naam in ("vrijwilliger_d", "admin"):
         _vink(db, bardienst=[wedstrijd], dag=_over(10), wie=naam)
         _volg(db, (EEN, "uit"), wie=naam)
+        _kies_evenement(db, evenement, True, wie=naam)
+        _volg_evenementen(db, wie=naam)
         wedstrijd_agenda.maak_link(db, _id(db, naam))
     db.commit()
     token = _token(db, "vrijwilliger_d")
-    tabellen = ("wedstrijd_aanwezig", "wedstrijd_volgen", "wedstrijd_agenda_links")
+    tabellen = ("wedstrijd_aanwezig", "wedstrijd_volgen", "evenement_agenda", "evenement_volgen", "wedstrijd_agenda_links")
 
     def bewaard():
         return [[r[0] for r in db.execute(f"SELECT gebruiker_id FROM {tabel} ORDER BY 1")] for tabel in tabellen]
 
-    assert bewaard() == [[_id(db), wie]] * 3
+    assert bewaard() == [[_id(db), wie]] * len(tabellen)
     _post(ingelogde_client, f"/accounts/{wie}/verwijderen")
 
-    assert bewaard() == [[_id(db)]] * 3  # en die van een ander blijven
+    assert bewaard() == [[_id(db)]] * len(tabellen)  # en die van een ander blijven
     assert app.test_client().get(f"/wedstrijden/agenda/{token}.ics").status_code == 404
 
 
 def test_alleen_de_link_zelf_staat_open_en_telt_niet_als_bezoek():
     assert "wedstrijden_agenda_ics" in OPEN_ENDPOINTS and "wedstrijden_agenda_ics" in GEBRUIK_NIET_LOGGEN
     assert "wedstrijden_agenda_ics" not in KORT_LEZEN  # hij schrijft op wanneer hij is opgehaald
-    assert not OPEN_ENDPOINTS & {"agenda_koppelen", "agenda_volgen", "agenda_mijn_dag", "agenda_link_nieuw"}
+    assert not OPEN_ENDPOINTS & {"agenda_koppelen", "agenda_volgen", "agenda_mijn_dag", "agenda_mijn_evenement", "agenda_link_nieuw"}
 
 
 # ---------- De vinkjes van voor 2.36.0 ----------

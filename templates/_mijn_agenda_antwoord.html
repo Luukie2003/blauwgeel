@@ -1,10 +1,11 @@
 {# Het antwoord op een vinkje (routes/wedstrijd_agenda.py): de stukken pagina die erdoor veranderen. static/mijn_agenda.js zet elk
    stuk op de plek van het element met hetzelfde id, en laat de melding horen. #}
 {% from '_koppelen_delen.html' import volgen, voorbeeld_vak, lijst_vak with context %}
-{% from '_mijn_wedstrijden.html' import mijn_dag with context %}
+{% from '_mijn_wedstrijden.html' import mijn_dag, mijn_evenement with context %}
 <div data-melding="{{ melding }}"{% if mijn %} data-dag="{{ mijn.datum.isoformat() }}" data-bardienst="{{ 1 if mijn.bardienst else '' }}" data-tijd="{% if mijn.bardienst and mijn.bardienst.begin %}, van {{ mijn.bardienst.begin.strftime('%H:%M') }} tot {{ mijn.bardienst.eind.strftime('%H:%M') }}{% endif %}"{% endif %}>
     {% if mijn %}{{ mijn_dag(mijn, waar=waar, gekoppeld=gekoppeld) }}{% endif %}
-    {% if 'volgen' in delen %}{{ volgen(teams, alles) }}{% endif %}
+    {% if evenement %}{{ mijn_evenement(evenement, waar=waar, gekoppeld=gekoppeld) }}{% endif %}
+    {% if 'volgen' in delen %}{{ volgen(teams, volgt_evenementen, alles) }}{% endif %}
     {% if 'voorbeeld' in delen %}{{ voorbeeld_vak(voorbeeld) }}{% endif %}
     {% if 'lijst' in delen %}{{ lijst_vak(lijst, later, alles) }}{% endif %}
 </div>

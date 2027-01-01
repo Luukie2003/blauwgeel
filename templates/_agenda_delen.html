@@ -3,7 +3,7 @@
    gekoppeld). #}
 {% from '_iconen.html' import icoon %}
 {% from '_voor_wie.html' import voor_wie %}
-{% from '_mijn_wedstrijden.html' import mijn_dag with context %}
+{% from '_mijn_wedstrijden.html' import mijn_dag, mijn_evenement with context %}
 
 {# Wat elk formulier meestuurt: terug naar de agenda, bij deze dag, met dezelfde periode en maand (helpers.web.terug_url). #}
 {% macro terug_velden(anker='', maand='') %}
@@ -80,6 +80,7 @@
         {% if mag and e.bijzonderheden %}<div><dt>Weten</dt><dd>{{ e.bijzonderheden }}</dd></div>{% endif %}
         {% if mag and e.op_tv and not d.geweest %}<div><dt>Tv</dt><dd>affiche aangevinkt</dd></div>{% endif %}
     </dl>
+    {% if not d.geweest %}{{ mijn_evenement(d.mijn.evenementen|selectattr('id', 'equalto', e.id)|first, gekoppeld=gekoppeld) }}{% endif %}
     {% if mag %}
     <div class="ag-knoppen">
         {% if e.soort == 'druk' and beheerder %}<a href="{{ url_for('feest_detail', evenement_id=e.id) if e.feest or d.geweest else url_for('feest_nieuw', voor=e.id) }}" class="btn btn-rand btn-klein">{{ 'Zo ging het' if d.geweest else 'Naar het feest' if e.feest else 'Feest klaarzetten' }}</a>{% endif %}
@@ -111,7 +112,7 @@
         {% if d.weer and not d.geweest %}<span class="ag-weer" title="{{ d.weer.label }}">{{ d.weer.icoon }} {{ '%.0f'|format(d.weer.max_temp) }}&deg;{% if d.weer.neerslag_kans %}<small>{{ d.weer.neerslag_kans }}% regen</small>{% endif %}</span>{% endif %}
     </header>
 
-    {% if d.mijn %}{{ mijn_dag(d.mijn, gekoppeld=gekoppeld) }}{% endif %}
+    {% if d.mijn and (d.mijn.thuis or d.mijn.uit) %}{{ mijn_dag(d.mijn, gekoppeld=gekoppeld) }}{% endif %}
 
     <div class="ag-kantine">
         {% if d.onbeslist %}

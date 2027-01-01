@@ -299,6 +299,19 @@ CREATE TABLE IF NOT EXISTS wedstrijd_volgen (
     PRIMARY KEY (gebruiker_id, team, waar)
 );
 
+-- Wie ook de feesten en andere evenementen van de Agenda in zijn eigen agenda wil (2.37.0), vanaf de dag dat hij het aanvinkte
+-- (sinds), en bij welk evenement iemand zelf iets anders koos: juist wel (erbij 1) of juist niet (0).
+CREATE TABLE IF NOT EXISTS evenement_volgen (
+    gebruiker_id INTEGER PRIMARY KEY REFERENCES gebruikers(id) ON DELETE CASCADE,
+    sinds TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS evenement_agenda (
+    gebruiker_id INTEGER NOT NULL REFERENCES gebruikers(id) ON DELETE CASCADE,
+    evenement_id INTEGER NOT NULL REFERENCES evenementen(id) ON DELETE CASCADE,
+    erbij INTEGER NOT NULL,
+    PRIMARY KEY (gebruiker_id, evenement_id)
+);
+
 -- De geheime link waarmee een agenda-app iemands wedstrijden ophaalt, want zo'n app kan niet inloggen. Een nieuwe link
 -- vervangt het token: de oude werkt dan niet meer.
 CREATE TABLE IF NOT EXISTS wedstrijd_agenda_links (

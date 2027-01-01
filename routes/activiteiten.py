@@ -1,6 +1,6 @@
 """Start > Agenda: wat er in de kantine gebeurt, en sinds 2.31.0 ook waar je het allemaal instelt (zie activiteiten.py). Sinds
 2.34.0 een kalender per maand en alle evenementen met voor wie het was (evenementen.py), en sinds 2.36.0 bij elke dag wat jij
-van de wedstrijden in je eigen agenda wilt (wedstrijd_agenda.py).
+ervan in je eigen agenda wilt (wedstrijd_agenda.py).
 
 De formulieren voor een nieuw evenement, uitzonderingen, de vaste verkoopdagen en thuiswedstrijden gebruiken de bestaande
 routes (routes/prognose.py, routes/dashboard.py) en komen met terug=agenda hier terug, bij de dag waar je was."""
@@ -95,8 +95,8 @@ def _volgend_evenement(db, vandaag, beheerder):
 
 
 def _zet_mijn(db, dagen):
-    """Zet bij elke dag de wedstrijden, thuis en uit, met wat jij ervan in je eigen agenda wilt ('mijn', zie
-    wedstrijd_agenda.mijn_dagen), of None als er niet gespeeld wordt."""
+    """Zet bij elke dag de wedstrijden, thuis en uit, en de evenementen met wat jij ervan in je eigen agenda wilt ('mijn', zie
+    wedstrijd_agenda.mijn_dagen), of None als er die dag niets is."""
     mijn = wedstrijd_agenda.mijn_dagen(db, session["gebruiker_id"], min(d["dag"] for d in dagen), max(d["dag"] for d in dagen))
     for d in dagen:
         d["mijn"] = mijn.get(d["datum"])

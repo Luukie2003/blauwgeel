@@ -1,6 +1,7 @@
 {% extends basis_template %}
-{# Start > Agenda > Agenda koppelen (2.36.0, zie wedstrijd_agenda.py): kiezen welke thuis- en uitwedstrijden in je eigen agenda
-   komen en waar je bardienst hebt, en die agenda met je eigen link in je telefoon zetten. Voor iedereen die is ingelogd. #}
+{# Start > Agenda > Agenda koppelen (2.36.0, zie wedstrijd_agenda.py): kiezen welke thuis- en uitwedstrijden en evenementen in je
+   eigen agenda komen en waar je bardienst hebt, en die agenda met je eigen link in je telefoon zetten. Voor iedereen die is
+   ingelogd. #}
 {% from '_iconen.html' import icoon %}
 {% block titel %}Agenda koppelen{% endblock %}
 {% block venster_titel %}
@@ -12,13 +13,13 @@
 {% block inhoud %}
 {% from '_koppelen_delen.html' import volgen, voorbeeld_vak, lijst_vak with context %}
 <link rel="stylesheet" href="{{ url_for('static', filename='agenda.css') }}?v={{ agenda_versie }}">
-<p class="kp-inleiding">Je bardiensten en de wedstrijden die je kiest, in de agenda op je telefoon. Verzet voetbal.nl een wedstrijd of gaat hij niet door, dan past je agenda zich vanzelf aan.</p>
+<p class="kp-inleiding">Je bardiensten, en de wedstrijden en feesten die je kiest, in de agenda op je telefoon. Wordt er iets verzet of gaat het niet door, dan past je agenda zich vanzelf aan.</p>
 
 <div class="kp-raster">
     <section class="cs-paneel kp-kiezen" id="kiezen">
         <div class="cs-paneel-kop"><h2>Kies wat erin komt</h2></div>
-        <p class="cs-paneel-tekst cs-zacht">Vink een team aan, dan staan al zijn wedstrijden erin, ook die er later bij komen. Heb je bardienst? Dat kies je hieronder bij de wedstrijd, of op de Agenda.</p>
-        {{ volgen(teams, alles) }}
+        <p class="cs-paneel-tekst cs-zacht">Vink aan wat je wilt volgen. Wat er later bij komt, staat er dan vanzelf ook in. Heb je bardienst? Dat kies je hieronder bij de wedstrijd, of op de Agenda.</p>
+        {{ volgen(teams, volgt_evenementen, alles) }}
     </section>
 
     <div class="kp-zij">

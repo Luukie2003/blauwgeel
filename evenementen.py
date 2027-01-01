@@ -148,6 +148,13 @@ def type_van(evenement):
     return evenement["type"] if evenement["type"] in TYPES else raad_type(evenement["naam"]) or "anders"
 
 
+def naam_met_type(evenement):
+    """De naam met vooraan wat voor iets het is: 'Feest: UC 50 jaar'. Zegt de naam dat zelf al ('Kerstborrel'), dan alleen de
+    naam."""
+    naam, type_ = evenement["naam"], type_van(evenement)
+    return naam if type_ == "anders" or raad_type(naam) else f"{TYPES[type_]['naam']}: {naam}"
+
+
 def tijd_tekst(evenement):
     begin, einde = evenement["begin_tijd"], evenement["eind_tijd"]
     if begin and einde:
@@ -155,16 +162,22 @@ def tijd_tekst(evenement):
     return f"vanaf {begin}" if begin else f"tot {einde}" if einde else ""
 
 
-def beschrijf(evenement, klaargezet):
-    """Een evenement zoals de agenda het laat zien. 'feest': er is al iets klaargezet bij Start > Feesten."""
-    type_, personen = type_van(evenement), evenement["personen"]
+def details_tekst(evenement):
+    """Wat er bij de naam staat: 'voor UC, 20:00 tot 01:00, 60 mensen', of niets als er niets bekend is."""
+    personen = evenement["personen"]
     delen = [voor_tekst(evenement["groep"]), tijd_tekst(evenement),
              f"{personen} {'persoon' if personen == 1 else 'mensen'}" if personen else ""]
+    return ", ".join(d for d in delen if d)
+
+
+def beschrijf(evenement, klaargezet):
+    """Een evenement zoals de agenda het laat zien. 'feest': er is al iets klaargezet bij Start > Feesten."""
+    type_ = type_van(evenement)
     return {
         "id": evenement["id"], "datum": evenement["datum"], "naam": evenement["naam"], "soort": evenement["soort"] or "druk",
         "groep": evenement["groep"], "feest": klaargezet, "type": type_, "type_naam": TYPES[type_]["naam"],
-        "begin_tijd": evenement["begin_tijd"], "eind_tijd": evenement["eind_tijd"], "personen": personen,
-        "bijzonderheden": evenement["bijzonderheden"], "op_tv": evenement["op_tv"], "details": ", ".join(d for d in delen if d),
+        "begin_tijd": evenement["begin_tijd"], "eind_tijd": evenement["eind_tijd"], "personen": evenement["personen"],
+        "bijzonderheden": evenement["bijzonderheden"], "op_tv": evenement["op_tv"], "details": details_tekst(evenement),
     }
 
 
@@ -299,7 +312,7 @@ def die_dag(db, datum, behalve=None):
     om 14:30)', of None. behalve: het id van het evenement dat je aan het wijzigen bent."""
     delen = []
     for e in db.execute("SELECT * FROM evenementen WHERE datum = ? AND id != ? ORDER BY id", (datum, behalve or 0)).fetchall():
-        details = beschrijf(e, False)["details"]
+        details = details_tekst(e)
         delen.append(e["naam"] + (f" ({details})" if details else ""))
     spelen = db.execute(
         """SELECT * FROM wedstrijden WHERE thuis = 1 AND afgelast = 0 AND datum = ?

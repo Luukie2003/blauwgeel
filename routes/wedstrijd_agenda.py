@@ -1,7 +1,7 @@
-"""Je eigen agenda met wedstrijden en bardiensten (2.36.0, zie wedstrijd_agenda.py): de pagina Agenda koppelen, de vinkjes per
-dag (daar en op de Agenda), en het iCalendar-bestand dat je agenda-app met je eigen link ophaalt. Dat laatste kan zonder
-inloggen (OPEN_ENDPOINTS): het token in de link is de sleutel. De rest is voor iedereen die is ingelogd, en altijd alleen voor
-zichzelf.
+"""Je eigen agenda met wedstrijden, bardiensten en evenementen (2.36.0, zie wedstrijd_agenda.py): de pagina Agenda koppelen, de
+vinkjes per dag en per evenement (daar en op de Agenda), en het iCalendar-bestand dat je agenda-app met je eigen link ophaalt.
+Dat laatste kan zonder inloggen (OPEN_ENDPOINTS): het token in de link is de sleutel. De rest is voor iedereen die is ingelogd,
+en altijd alleen voor zichzelf.
 
 Een vinkje wordt meteen bewaard (static/mijn_agenda.js): het antwoord is dan een stukje pagina met alles wat erdoor verandert
 (templates/_mijn_agenda_antwoord.html). Zonder JavaScript is het een gewoon formulier dat terugkomt waar je was."""
@@ -18,8 +18,9 @@ from helpers.web import externe_url, is_ajax_verzoek, terug_url
 from routes.activiteiten import teamagenda_stand
 from wedstrijd_agenda import ALLE_TEAMS
 
-VOORUIT_DAGEN = 56  # zo ver vooruit staan de wedstrijden op Agenda koppelen; de rest met één klik
+VOORUIT_DAGEN = 56  # zo ver vooruit staan de dagen op Agenda koppelen; de rest met één klik
 VOORBEELD = 6  # zo veel afspraken staan er bij "Zo staat het in je agenda"
+EVENEMENTEN = "evenementen"  # het vinkje voor alle evenementen, tussen die van de teams ('thuis|<team>')
 
 
 def _toestel():
@@ -46,14 +47,20 @@ def _volgen(db, gebruiker_id, vandaag):
     return rijen
 
 
+def _tijd(afspraak):
+    """Hoe laat een afspraak is, zoals het bij het voorbeeld staat."""
+    if afspraak["soort"] == "evenement":
+        return afspraak["evenement"]["tijd"] or "hele dag"
+    return f"{afspraak['begin']:%H:%M} tot {afspraak['eind']:%H:%M}" if afspraak["begin"] else "aanvang nog niet bekend"
+
+
 def _voorbeeld(dagen, vandaag):
     """De eerstvolgende afspraken zoals ze in de agenda-app komen, en hoeveel het er samen zijn."""
     alles = wedstrijd_agenda.afspraken(dagen, vandaag)
     eerste = [
         {
             "soort": a["soort"], "titel": wedstrijd_agenda.titel(a), "iso": a["datum"].isoformat(), "nr": a["datum"].day,
-            "maand": _MAANDEN_KORT[a["datum"].month - 1],
-            "tijd": f"{a['begin']:%H:%M} tot {a['eind']:%H:%M}" if a["begin"] else "aanvang nog niet bekend",
+            "maand": _MAANDEN_KORT[a["datum"].month - 1], "tijd": _tijd(a),
         }
         for a in alles[:VOORBEELD]
     ]
@@ -68,6 +75,7 @@ def _context(db, alles=False, delen=("volgen", "voorbeeld", "lijst")):
     context = {"vandaag": vandaag.isoformat(), "alles": alles, "delen": delen}
     if "volgen" in delen:
         context["teams"] = _volgen(db, gebruiker_id, vandaag)
+        context["volgt_evenementen"] = wedstrijd_agenda.volgt_evenementen(db, gebruiker_id) is not None
     if "voorbeeld" in delen:
         context["voorbeeld"] = _voorbeeld(dagen, vandaag)
     if "lijst" in delen:
@@ -76,14 +84,13 @@ def _context(db, alles=False, delen=("volgen", "voorbeeld", "lijst")):
     return context
 
 
-def _dag_antwoord(db, dag, melding):
-    """Na een vinkje: de wedstrijden van die dag opnieuw, en op Agenda koppelen ook het voorbeeld."""
-    vandaag, waar = vandaag_amsterdam(), "koppelen" if request.form.get("terug") == "koppelen" else "agenda"
-    context = _context(db, delen=("voorbeeld",)) if waar == "koppelen" else {"vandaag": vandaag.isoformat(), "delen": ()}
+def _antwoord(db, melding, mijn=None, evenement=None):
+    """Na een vinkje: de wedstrijden van die dag (mijn) of het evenement opnieuw, en op Agenda koppelen ook het voorbeeld."""
+    waar = "koppelen" if request.form.get("terug") == "koppelen" else "agenda"
+    context = _context(db, delen=("voorbeeld",)) if waar == "koppelen" else {"vandaag": vandaag_amsterdam().isoformat(), "delen": ()}
     return render_template(
         "_mijn_agenda_antwoord.html", **context, melding=melding, waar=waar, dagen=kies_dagen(request.form.get("dagen")),
-        gekoppeld=wedstrijd_agenda.is_gekoppeld(db, session["gebruiker_id"]),
-        mijn=wedstrijd_agenda.mijn_dagen(db, session["gebruiker_id"], dag, dag).get(dag.isoformat()),
+        gekoppeld=wedstrijd_agenda.is_gekoppeld(db, session["gebruiker_id"]), mijn=mijn, evenement=evenement,
     )
 
 
@@ -106,19 +113,21 @@ def register_routes(app):
 
     @app.route("/agenda/koppelen/volgen", methods=["POST"])
     def agenda_volgen():
-        """Alle thuis- of uitwedstrijden van een team (of van alle teams) in je agenda, of niet meer. Een vinkje is
-        'thuis|<team>'; getoond zijn de vinkjes die in het formulier stonden."""
+        """Alle thuis- of uitwedstrijden van een team (of van alle teams) in je agenda, of niet meer, en net zo alle
+        evenementen. Een vinkje is 'thuis|<team>' of EVENEMENTEN; getoond zijn de vinkjes die in het formulier stonden."""
         def lees(veld):
             return {(team, waar) for waar, _, team in (w.partition("|") for w in request.form.getlist(veld)) if waar in ("thuis", "uit")}
 
-        db = get_db()
-        bekend = {ALLE_TEAMS, *wedstrijd_agenda.teams_om_te_volgen(db, vandaag_amsterdam())}
+        db, gebruiker_id, vandaag = get_db(), session["gebruiker_id"], vandaag_amsterdam()
+        bekend = {ALLE_TEAMS, *wedstrijd_agenda.teams_om_te_volgen(db, vandaag)}
         getoond = {(team, waar) for team, waar in lees("getoond") if team in bekend}
-        wedstrijd_agenda.zet_volgen(db, session["gebruiker_id"], getoond, lees("volg"), vandaag_amsterdam())
+        wedstrijd_agenda.zet_volgen(db, gebruiker_id, getoond, lees("volg"), vandaag)
+        if EVENEMENTEN in request.form.getlist("getoond"):
+            wedstrijd_agenda.zet_volgen_evenementen(db, gebruiker_id, EVENEMENTEN in request.form.getlist("volg"), vandaag)
         db.commit()
         if is_ajax_verzoek():
             return render_template("_mijn_agenda_antwoord.html", **_context(db, alles=request.form.get("alles") == "1"), waar="koppelen",
-                                   gekoppeld=True, mijn=None, melding="Opgeslagen. Je agenda is bijgewerkt.")
+                                   gekoppeld=True, melding="Opgeslagen. Je agenda is bijgewerkt.")
         flash("Opgeslagen. Je agenda haalt het vanzelf op.", "success")
         return redirect(url_for("agenda_koppelen"))
 
@@ -139,8 +148,23 @@ def register_routes(app):
         mijn = wedstrijd_agenda.mijn_dagen(db, gebruiker_id, dag, dag).get(dag.isoformat())
         melding = _dag_melding(mijn, dag)
         if is_ajax_verzoek():
-            return _dag_antwoord(db, dag, melding)
+            return _antwoord(db, melding, mijn=mijn)
         flash(melding, "success")
+        return redirect(terug_url(url_for("agenda") + f"#dag-{dag.isoformat()}", dag=dag))
+
+    @app.route("/agenda/mijn/evenement/<int:evenement_id>", methods=["POST"])
+    def agenda_mijn_evenement(evenement_id):
+        """Het vinkje bij een evenement: wel of niet in mijn agenda."""
+        db = get_db()
+        evenement = wedstrijd_agenda.zet_evenement(db, session["gebruiker_id"], evenement_id, "agenda" in request.form)
+        if evenement is None:
+            abort(404)
+        db.commit()
+        melding = f"{evenement['naam']} staat {'' if evenement['in_agenda'] else 'niet meer '}in je agenda."
+        if is_ajax_verzoek():
+            return _antwoord(db, melding, evenement=evenement)
+        flash(melding, "success")
+        dag = lees_dag(evenement["datum"])
         return redirect(terug_url(url_for("agenda") + f"#dag-{dag.isoformat()}", dag=dag))
 
     @app.route("/agenda/koppelen/link", methods=["POST"])
@@ -171,12 +195,12 @@ def register_routes(app):
 
 
 def _dag_melding(mijn, dag):
-    """Wat er na een vinkje van die dag in je agenda staat, in één zin."""
+    """Welke wedstrijden er na een vinkje van die dag in je agenda staan, in één zin."""
     wanneer = f"{dag.day} {_MAANDEN_KORT[dag.month - 1]}"
     if mijn and mijn["bardienst"]:
         d = mijn["bardienst"]
         return f"Bardienst op {wanneer}" + (f", van {d['begin']:%H:%M} tot {d['eind']:%H:%M}." if d["begin"] else ".")
     aantal = sum(w["in_agenda"] and not w["afgelast"] for w in mijn["thuis"] + mijn["uit"]) if mijn else 0
     if not aantal:
-        return f"Op {wanneer} staat er niets meer in je agenda."
+        return f"Op {wanneer} staat er geen wedstrijd meer in je agenda."
     return f"Op {wanneer} {'staat er 1 wedstrijd' if aantal == 1 else f'staan er {aantal} wedstrijden'} in je agenda."
