@@ -597,7 +597,8 @@ def _uid(afspraak, gebruiker_id):
 
 def maak_ics(lijst, gebruiker_id, nu=None, pagina_url=None):
     """Het hele bestand, met CRLF aan het eind van elke regel. lijst: zie afspraken. nu: het tijdstip van maken (DTSTAMP, in
-    UTC). Alleen een bardienst houdt je agenda bezet (TRANSP)."""
+    UTC). Alleen een bardienst houdt je agenda bezet (TRANSP). De link naar de site staat alleen in de tekst: met een URL-regel
+    erbij toont Apple Agenda hem drie keer."""
     nu = nu or datetime.now(timezone.utc)
     stempel = f"{nu.astimezone(timezone.utc):%Y%m%dT%H%M%SZ}"
     regels = [
@@ -632,8 +633,6 @@ def maak_ics(lijst, gebruiker_id, nu=None, pagina_url=None):
             regels.append(f"DESCRIPTION:{_tekst(tekst)}")
         if plek:
             regels.append(f"LOCATION:{_tekst(plek)}")
-        if pagina_url:
-            regels.append(f"URL:{pagina_url}")
         bezet = afspraak["soort"] == "bardienst" and afspraak["begin"]
         regels += ["STATUS:CONFIRMED", f"TRANSP:{'OPAQUE' if bezet else 'TRANSPARENT'}", "END:VEVENT"]
     regels.append("END:VCALENDAR")

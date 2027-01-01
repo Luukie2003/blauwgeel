@@ -353,7 +353,6 @@ def test_het_bestand_volgt_rfc_5545(db):
         "DESCRIPTION": "10:00 Blauw-Geel JO19-1 - VV Voorbeeld JO19-1\\n14:30 Blauw-Geel 1 - VV Voorbeeld 1\\n\\nVan een uur voor "
                        "de eerste thuiswedstrijd tot een uur na de laatste.\\n\\nWijzigen: https://voorbeeld.test/agenda/koppelen",
         "LOCATION": "Sportpark Coendersborg\\, Kooiweg 4\\, 9722 BZ Groningen",
-        "URL": "https://voorbeeld.test/agenda/koppelen",
         "STATUS": "CONFIRMED",
         "TRANSP": "OPAQUE",
     }
@@ -361,6 +360,7 @@ def test_het_bestand_volgt_rfc_5545(db):
     assert uit["DTEND;TZID=Europe/Amsterdam"] == "20270116T134500" and uit["DESCRIPTION"].startswith("Aftrap 12:00\\n\\nWijzigen:")
     assert uit["LOCATION"] == "Sportpark Het Voorbeeld Dorpsstraat 12\\, 1234 AB Testdorp GN"
     assert uit["TRANSP"] == "TRANSPARENT"  # alleen je bardienst houdt je agenda bezet
+    assert "URL" not in uit and "\n".join(logisch).count("/agenda/koppelen") == 2  # de link één keer per afspraak
 
 
 def test_vouwen_breekt_nooit_midden_in_een_teken():
@@ -713,7 +713,7 @@ def test_de_link_werkt_zonder_inloggen_en_een_nieuwe_vervangt_de_oude(app, ingel
     assert resp.status_code == 200 and resp.headers["Content-Type"] == "text/calendar; charset=utf-8"
     [dienst] = _gebeurtenissen(resp.get_data(as_text=True))
     assert dienst["DTSTART;TZID=Europe/Amsterdam"] == f"{_over(10):%Y%m%d}T133000"
-    assert dienst["URL"] == "http://localhost/agenda/koppelen"
+    assert dienst["DESCRIPTION"].endswith("Wijzigen: http://localhost/agenda/koppelen")
     assert db.execute("SELECT COUNT(*) FROM paginabezoeken WHERE endpoint = 'wedstrijden_agenda_ics'").fetchone()[0] == 0
     assert "Gekoppeld: je agenda heeft hem" in _html(ingelogde_client)
     assert "Dit staat nog niet in je telefoon." not in _html(ingelogde_client, f"/agenda?dag={_over(10).isoformat()}")
@@ -746,7 +746,8 @@ def test_live_is_de_link_altijd_https(app, db):
 
     resp = app.test_client().get(f"/wedstrijden/agenda/{token}.ics", base_url="http://www.voorbeeld.test")
 
-    assert "URL:https://www.voorbeeld.test/agenda/koppelen" in resp.get_data(as_text=True)
+    [dienst] = _gebeurtenissen(resp.get_data(as_text=True))
+    assert dienst["DESCRIPTION"].endswith("Wijzigen: https://www.voorbeeld.test/agenda/koppelen")
 
 
 def test_een_onbekende_link_of_een_geblokkeerd_account_vindt_niets(app, db):

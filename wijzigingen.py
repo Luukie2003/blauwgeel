@@ -6,8 +6,15 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.37.0"
+HUIDIGE_VERSIE = "2.37.1"
 WIJZIGINGEN = [
+    {
+        "versie": "2.37.1",
+        "datum": "1 januari 2027",
+        "punten": [
+            "In de Agenda-app op een Mac stond het linkje naar de site drie keer bij elke afspraak uit Agenda koppelen. Nu staat het er één keer, onderaan de tekst. Je hoeft daar niets voor te doen.",
+        ],
+    },
     {
         "versie": "2.37.0",
         "datum": "1 januari 2027",
@@ -1840,7 +1847,7 @@ MODULES = [
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
     {"naam": "Feesten", "versie": "0.3.0", "sinds": "2.30.0", "laatst": "2.35.0",
      "inhoud": "Een feest klaarzetten met voor wie en voor hoeveel mensen, het affiche op de tv, dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging, ook per persoon"},
-    {"naam": "Wedstrijdagenda", "versie": "0.3.0", "sinds": "2.32.0", "laatst": "2.37.0",
+    {"naam": "Wedstrijdagenda", "versie": "0.3.1", "sinds": "2.32.0", "laatst": "2.37.1",
      "inhoud": "Agenda koppelen: met je eigen link in je telefoonagenda de thuis- en uitwedstrijden van de teams die je volgt, losse wedstrijden, de feesten en andere evenementen, en je bardienst met van hoe laat tot hoe laat; alles schuift mee als er iets verzet of afgelast wordt"},
     {"naam": "Techniek & beveiliging", "versie": "1.10.5", "sinds": "1.1.0", "laatst": "2.31.0",
      "inhoud": "Geautomatiseerde tests, beveiligingsheaders, de noodstop, bereikbaarheidscontrole, systeemstatus, snelheid"},
