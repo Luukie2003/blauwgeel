@@ -1,4 +1,4 @@
-"""De systeemstatus (taakstatus.py, Beheer > Systeemstatus): de geplande taken leggen vast wanneer ze draaiden en of het
+"""De geplande taken (taakstatus.py, Beheer > Geplande taken) leggen vast wanneer ze draaiden en of het
 lukte. Een taak die twee keer mislukt of niet meer draait, valt op bij de systeembeheerder, met één mail per probleem."""
 
 from datetime import datetime, timedelta
@@ -47,7 +47,7 @@ def alleen(monkeypatch):
 
 
 def _volg_vanaf(db, moment):
-    """Alsof de systeemstatus de taken al volgt sinds 'moment'."""
+    """Alsof de site de taken al volgt sinds 'moment'."""
     db.execute("UPDATE taak_status SET bekend_sinds = ?", (moment.strftime(taakstatus.TIJD),))
     db.commit()
 
@@ -244,7 +244,8 @@ def test_een_andere_beheerder_ziet_hem_niet(client, db):
     _tweede_beheerder(db)
     _login(client, "beheerder2")
     tekst = client.get("/").data.decode()
-    assert "niet gelukt sinds" not in tekst and "/beheer/systeemstatus" not in tekst  # ook niet in het menu
+    assert "niet gelukt sinds" not in tekst
+    assert "/beheer/systeemstatus" not in client.get("/beheer").data.decode()
 
 
 def test_de_pagina_voor_de_systeembeheerder(ingelogde_client, db):
@@ -256,7 +257,7 @@ def test_de_pagina_voor_de_systeembeheerder(ingelogde_client, db):
     assert resp.status_code == 200
     for stuk in ("Geplande taken", "Teamagenda", "Weerbericht", "Bereikbaarheid", "HTTP Error 404", "luuk@club.nl"):
         assert stuk in tekst
-    assert 'href="/beheer/systeemstatus"' in ingelogde_client.get("/").data.decode()  # in het menu
+    assert 'href="/beheer/systeemstatus"' in ingelogde_client.get("/beheer").data.decode()
 
 
 def test_zonder_e_mailadres_zegt_de_pagina_waar_de_mails_heen_gaan(ingelogde_client):

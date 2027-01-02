@@ -32,11 +32,6 @@ def test_de_pagina_toont_voor_elk_product_een_prijsveld(ingelogde_client, db):
     assert "Prijzen aanpassen" in tekst and "Alles opslaan" in tekst
 
 
-def test_producten_pagina_heeft_een_knop_naar_de_prijzen(ingelogde_client):
-    tekst = ingelogde_client.get("/producten").data.decode()
-    assert 'href="/producten/prijzen"' in tekst
-
-
 def test_een_gewijzigde_prijs_wordt_opgeslagen_en_gelogd(ingelogde_client, db):
     pid = _product(db, "Testbier", verkoop=2.0)
     resp = _post(ingelogde_client, {f"prijs_{pid}": "2,75"}, follow_redirects=True)
@@ -112,17 +107,17 @@ def test_het_staat_in_het_logboek(ingelogde_client, db):
     assert db.execute("SELECT actie FROM logboek WHERE endpoint = 'producten_prijzen'").fetchone()[0] == "Verkoopprijzen in bulk gewijzigd of klaargezet"
 
 
-def test_alleen_beheerders_en_het_menu(client, db):
+def test_prijzen_aanpassen_is_alleen_voor_beheerders(client, db):
     _maak_vrijwilliger(db, "vrijwilliger", "voorraad")
     _login(client, "vrijwilliger")
     assert "alleen voor beheerders" in client.get("/producten/prijzen", follow_redirects=True).data.decode()
     resp = client.post("/producten/prijzen", data={"csrf_token": _csrf(client)}, follow_redirects=True)
     assert "alleen voor beheerders" in resp.data.decode()
-    assert 'href="/producten/prijzen"' not in client.get("/").data.decode()
+    assert 'href="/producten/prijzen"' not in client.get("/prijslijst").data.decode()
 
 
-def test_beheerder_ziet_prijzen_aanpassen_in_het_menu(ingelogde_client):
-    assert re.search(r'href="/producten/prijzen"[^>]*>\s*Prijzen aanpassen', ingelogde_client.get("/").data.decode())
+def test_beheerder_ziet_prijzen_aanpassen_naast_de_prijslijst(ingelogde_client):
+    assert re.search(r'href="/producten/prijzen"[^>]*>\s*Aanpassen', ingelogde_client.get("/prijslijst").data.decode())
 
 
 def test_de_inkoopprijs_op_de_pagina_is_per_stuk_voor_de_marge(ingelogde_client, db):

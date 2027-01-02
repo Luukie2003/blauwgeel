@@ -51,7 +51,7 @@ def test_de_pagina_laadt_de_vergelijking_apart(ingelogde_client, db):
     assert 'data-lazy-bron="/prognose/terugblik/resultaat"' in tekst
     assert "te weinig tellingen" in ingelogde_client.get("/prognose/terugblik/resultaat").data.decode()
     # Sinds 1.72.0 geen eigen menu-item meer, maar een tabblad naast de prognose.
-    assert 'tab-knop actief">Prognose en verkoop<' in tekst
+    assert 'class="actief" aria-current="page">Prognose en verkoop<' in tekst
     assert 'href="/prognose/terugblik"' in ingelogde_client.get("/prognose").data.decode()
     assert 'href="/prognose/terugblik"' not in ingelogde_client.get("/").data.decode()
 

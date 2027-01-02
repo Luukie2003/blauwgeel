@@ -1,4 +1,4 @@
-"""Start > Agenda: wat er in de kantine gebeurt, per dag op één plek, en sinds 2.31.0 ook waar je het allemaal instelt. Sinds
+"""Agenda: wat er in de kantine gebeurt, per dag op één plek, en sinds 2.31.0 ook waar je het allemaal instelt. Sinds
 2.34.0 staat het op een kalender per maand (bouw_maand), met daarnaast de lijst van de komende weken (bouw_agenda).
 
 Per dag: of de kantine open is (de vaste verkoopdagen en de uitzonderingen), de thuiswedstrijden (uit de gekoppelde

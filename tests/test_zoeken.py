@@ -93,7 +93,7 @@ def test_resultaten_volgen_de_rechten_van_het_account(client, db):
     assert "Accounts" not in titels
 
 
-def test_paginas_zijn_alleen_wat_het_account_in_de_zijbalk_ziet(client, db):
+def test_paginas_zijn_alleen_wat_het_account_mag_zien(client, db):
     _vrijwilliger(client, db, "voorraad")
     titels = _titels(_zoek(client, "back-ups"))
     assert "Pagina's" not in titels

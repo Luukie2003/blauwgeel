@@ -15,7 +15,7 @@ een time-out na 15 seconden terwijl de site een uur later gewoon reageerde).
 Daarom wordt het na een mislukte poging nog een paar keer geprobeerd, met een
 minuut ertussen, en gaat de mail pas uit als geen enkele poging lukt.
 
-Elke controle komt ook in de systeemstatus (taakstatus.py), ook een hapering
+Elke controle komt ook bij de geplande taken (taakstatus.py), ook een hapering
 die vanzelf over ging. Omdat deze taak elk uur draait, merkt hij daarbij ook op
 dat een dagelijkse taak is stilgevallen.
 """
@@ -84,7 +84,7 @@ def ontvanger():
 
 
 def samenvatting(bereikbaar, fouten):
-    """Wat de controle meldt, in één zin: voor de systeemstatus en de uitvoer van de taak."""
+    """Wat de controle meldt, in één zin: voor de geplande taken en de uitvoer van de taak."""
     if bereikbaar and not fouten:
         return "Site bereikbaar"
     if bereikbaar:

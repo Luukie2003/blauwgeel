@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titel %}{{ lid.naam if lid else 'Nieuw lid' }} · Club van 20{% endblock %}
+{% block titel %}{{ lid.naam if lid else 'Nieuw lid' }}{% endblock %}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>{{ self.titel() }}</h1>

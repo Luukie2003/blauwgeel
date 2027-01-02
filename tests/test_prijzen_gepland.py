@@ -1,5 +1,6 @@
 """Prijzen die op een afgesproken datum ingaan, de prijslijst om te bekijken en de pdf voor aan de bar."""
 
+import re
 from datetime import timedelta
 
 from conftest import stel_csrf_token_in as _csrf
@@ -229,5 +230,5 @@ def test_een_lege_prijslijst_pdf_geeft_een_melding(ingelogde_client, db):
 
 
 def test_het_prijzenmenu_heeft_een_prijslijst_voor_iedereen_met_voorraad(ingelogde_client):
-    assert "Prijslijst" in ingelogde_client.get("/producten").data.decode()
+    assert re.search(r'href="/prijslijst"[^>]*>\s*Prijzen', ingelogde_client.get("/producten").data.decode())
     assert prijzen  # de module bestaat

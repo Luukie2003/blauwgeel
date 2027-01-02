@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titel %}Scherm &amp; werving · Club van 20{% endblock %}
+{% block titel %}Scherm &amp; werving{% endblock %}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>{{ self.titel() }}</h1>
@@ -8,7 +8,7 @@
 {% block inhoud %}
 <p class="subtitel">
     Hoe de Club van 20 op het kantine scherm en op de publieke pagina verschijnt. Waar het blok in de diashow
-    staat, stel je in bij <a href="{{ url_for('kiosk_sponsoren_leden') }}">Kantine-tv &rarr; Dia's</a>.
+    staat, stel je in bij <a href="{{ url_for('kiosk_diashow') }}">Kantine-tv &rarr; Diashow</a>.
 </p>
 
 <style>

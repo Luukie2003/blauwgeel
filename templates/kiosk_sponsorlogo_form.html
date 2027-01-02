@@ -1,16 +1,15 @@
 {% extends "base.html" %}
-{% block titel %}{{ sponsor.naam }} · Sponsoren{% endblock %}
+{% from '_iconen.html' import icoon %}
+{% block titel %}{{ sponsor.naam }}{% endblock %}
+{% block venster_titel %}
+<a href="{{ url_for('kiosk_sponsorlogos') }}" class="cs-terug">{{ icoon('terug') }}Sponsoren</a>
+<div class="cs-titel"><h1>{{ self.titel() }}</h1></div>
+{% endblock %}
 {% block inhoud %}
 <div class="kt">
-{% include '_kt_kop.html' %}
+<link rel="stylesheet" href="{{ url_for('static', filename='kantine_tv_beheer.css') }}?v={{ kt_stijl_versie }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='kiosk_scherm_stijl.css') }}?v={{ kiosk_stijl_versie }}">
-<p class="subtitel"><a href="{{ url_for('kiosk_sponsorlogos') }}">&larr; Terug naar sponsoren</a></p>
-
 <style>
-    /* kiosk_scherm_stijl.css (voor het voorbeeld) zet een paar kleuren voor
-       het donkere tv-scherm; op deze beheerpagina gelden weer de gewone. */
-    :root { --tekst-zacht: #5b6270; --blauw-donker: #142a63; }
-    .dia-voorbeeld { --tekst-zacht: #b9c2e0; --blauw-donker: #0f1f4d; }
     .dia-voorbeeld { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #1e3a8a; }
     .dia-voorbeeld .slide { width: 1920px; height: 1080px; inset: auto; top: 0; left: 0; transform-origin: top left; opacity: 1; }
     .dia-voorbeeld .sponsordia-logo { opacity: 1; }

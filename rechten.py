@@ -114,7 +114,7 @@ IN_EEN_KADER = {
 # zodat niemand vast komt te zitten.
 TABLET_CODE_UITGEZONDERD = {"tablet_code_instellen", "logout"}
 
-# Endpoints die niet meetellen als paginabezoek voor Club > Gebruiksstatistieken
+# Endpoints die niet meetellen als paginabezoek voor Beheer > Gebruiksstatistieken
 # (zie log_paginabezoek hieronder en routes/gebruik.py) -- puur technisch
 # verkeer zonder betekenis voor "wie gebruikt welk onderdeel". De _versie-
 # polls draaien elke 10s zolang een kiosk-scherm openstaat; het scherm zelf
@@ -238,7 +238,7 @@ KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
     "club_van_20_overzicht", "club_van_20_aanmeldingen", "club_van_20_publiek", "club_van_20_aanmelden", "stemmen_overzicht",
     "stem_pagina", "stem_overzicht_publiek",
     # Beheer
-    "accounts_lijst", "categorieen_lijst", "instellingen_pagina", "logboek", "gebruiksstatistieken", "fouten_lijst",
+    "beheer_overzicht", "accounts_lijst", "categorieen_lijst", "instellingen_pagina", "logboek", "gebruiksstatistieken", "fouten_lijst",
     "systeemstatus",
     # De apps op de handterminal en de tablet
     "api_app_start", "api_app_producten", "api_app_product", "api_app_bestellijst", "api_app_bestelling",
@@ -255,6 +255,8 @@ KORT_LEZEN = KIOSK_SCHERMEN | KIOSK_POLLS | {
 # boeken, bestellijst, bijzonderheden) maar niet het assortiment, accounts,
 # categorieën of back-ups beheren.
 BEHEERDER_ENDPOINTS = {
+    # Alles van het beheer op een rij; de technische standen daarop ziet alleen de eigenaar (routes/beheer.py).
+    "beheer_overzicht",
     "accounts_lijst",
     "account_nieuw",
     "account_verwijderen",

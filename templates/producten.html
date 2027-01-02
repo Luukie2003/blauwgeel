@@ -10,8 +10,6 @@
         {% if not categorie_vergrendeld %}
         <a href="{{ url_for('categorieen_lijst') }}" class="btn btn-rand">Categorieën</a>
         <a href="{{ url_for('producten_bulk_bewerken') }}" class="btn btn-rand">Bulk bewerken</a>
-        <a href="{{ url_for('producten_minimumvoorraad') }}" class="btn btn-rand">Minimumvoorraad</a>
-        <a href="{{ url_for('producten_prijzen') }}" class="btn btn-rand">Prijzen aanpassen</a>
         {% endif %}
         <a href="{{ url_for('product_nieuw', categorie=categorie_vergrendeld) }}" class="btn btn-geel">Nieuw {{ (categorie_vergrendeld|lower ~ '-product') if categorie_vergrendeld else 'product' }}</a>
     </div>
@@ -19,7 +17,6 @@
 </div>
 {% endblock %}
 {% block inhoud %}
-{% if categorie_vergrendeld == 'Keuken' %}{% include '_keuken_subnav.html' %}{% endif %}
 {% if keuken_wacht %}
 <div class="cs-melding info">
     <div class="cs-melding-tekst">
@@ -137,7 +134,7 @@
                             {% if not categorie_vergrendeld %}<th class="kolom-breed">Inkoop</th>{% endif %}
                             <th>Verkoop</th>
                             {% if huidige_gebruiker_rol == 'beheerder' and not categorie_vergrendeld %}<th class="kolom-breed">Marge</th>{% endif %}
-                            <th></th>
+                            {% if huidige_gebruiker_rol == 'beheerder' %}<th></th>{% endif %}
                         </tr>
                     </thead>
                     <tbody>
@@ -210,8 +207,8 @@
                                 {% else %}<span class="tekst-zacht">&mdash;</span>{% endif %}
                             </td>
                             {% endif %}
+                            {% if huidige_gebruiker_rol == 'beheerder' %}
                             <td class="tabel-acties">
-                                {% if huidige_gebruiker_rol == 'beheerder' %}
                                 <a href="{{ url_for('product_bewerken', product_id=p.id) }}" class="btn btn-rand btn-klein">Bewerken</a>
                                 {# Staat het in een telling of bestelling, dan kan het niet weg (zie producten_met_geschiedenis). #}
                                 {% if p.id not in met_geschiedenis %}
@@ -228,8 +225,8 @@
                                     <button type="submit" class="btn btn-rand btn-klein">Archiveren</button>
                                 </form>
                                 {% endif %}
-                                {% endif %}
                             </td>
+                            {% endif %}
                         </tr>
                         {% endfor %}
                     </tbody>

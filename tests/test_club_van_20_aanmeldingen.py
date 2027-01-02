@@ -264,8 +264,8 @@ def test_concepttabel_toont_openstaande_aanmeldingen_en_teller(ingelogde_client,
     tekst = ingelogde_client.get("/club-van-20/aanmeldingen").data.decode()
     assert "Wachten op goedkeuring (2)" in tekst
     assert "Jan &amp; Co" in tekst and "Bardienst: Piet" in tekst and "Els Bakker" in tekst
-    # Teller in de zijbalk en banner op het ledenoverzicht.
-    assert '<span class="nav-badge"' in tekst
+    # Een getal in het menu en op het tabblad, en een banner op het ledenoverzicht.
+    assert tekst.count('<span class="nav-badge"') == 2
     overzicht = ingelogde_client.get("/club-van-20").data.decode()
     assert "2</strong> aanmeldingen wachten op goedkeuring" in overzicht
 

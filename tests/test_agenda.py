@@ -1,4 +1,4 @@
-"""Start > Agenda: de komende weken in de kantine per dag."""
+"""Agenda: de komende weken in de kantine per dag."""
 
 from datetime import date, timedelta
 

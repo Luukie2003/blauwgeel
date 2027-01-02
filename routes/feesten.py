@@ -1,4 +1,4 @@
-"""Feesten (Start > Feesten, 2.30.0): per feest één pagina met de dia's, de acties, de bardienst, de taken en de bestelling,
+"""Feesten (Agenda > Feesten, 2.30.0): per feest één pagina met de dia's, de acties, de bardienst, de taken en de bestelling,
 en achteraf hoe het ging. Alleen voor beheerders; het rekenwerk staat in feesten.py."""
 
 from datetime import date, datetime

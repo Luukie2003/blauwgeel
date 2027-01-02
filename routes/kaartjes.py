@@ -1,4 +1,4 @@
-"""Kaartjes printen: kies een ontwerp, typ de hardlopers en maak de pdf om uit te knippen."""
+"""Turfkaartjes (Producten > Prijzen): kies een ontwerp, typ de hardlopers en maak de pdf om uit te knippen."""
 
 from flask import Response, flash, redirect, render_template, request, url_for
 

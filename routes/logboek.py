@@ -6,7 +6,7 @@ from database import get_db
 from helpers import csv_response, format_datum, is_ajax_verzoek, now_str
 from pdf import logboek_pdf
 
-# Endpoint -> korte omschrijving van de actie, voor Club > Logboek. Alleen
+# Endpoint -> korte omschrijving van de actie, voor Beheer > Logboek. Alleen
 # POSTs die iets belangrijks wijzigen: rechten, geld, assortiment, back-ups
 # en instellingen. Gewone dagelijkse handelingen (boeken, tellen, prikbord)
 # staan er bewust niet in -- die hebben hun eigen geschiedenis en zouden het

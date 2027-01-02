@@ -245,9 +245,8 @@ def test_alleen_beheerders_komen_bij_opslag(client, db):
     assert "alleen voor beheerders" in resp.data.decode()
 
 
-def test_de_pagina_staat_in_het_menu_van_beheerders(ingelogde_client):
-    menu = ingelogde_client.get("/").data.decode()
-    assert re.search(r'href="/opslag"[^>]*>\s*Opslag', menu)
+def test_de_pagina_staat_bij_beheer(ingelogde_client):
+    assert re.search(r'href="/opslag"[^>]*>\s*<span><strong>Opslag', ingelogde_client.get("/beheer").data.decode())
 
 
 # ---------- De melding op het dashboard ----------

@@ -1,4 +1,4 @@
-"""Evenementen op de agenda (de tabel evenementen): voor wie, wat voor iets, en hoe vaak (2.34.0, zie Start > Agenda).
+"""Evenementen op de agenda (de tabel evenementen): voor wie, wat voor iets, en hoe vaak (2.34.0, zie Agenda).
 
 Voor wie een evenement is (de kolom groep, zoals 'UC') kies je overal uit de namen die je eerder gebruikte, zie
 templates/_voor_wie.html. Zo heet dezelfde groep altijd hetzelfde, en leert de prognose per groep hoe druk het wordt
@@ -171,7 +171,7 @@ def details_tekst(evenement):
 
 
 def beschrijf(evenement, klaargezet):
-    """Een evenement zoals de agenda het laat zien. 'feest': er is al iets klaargezet bij Start > Feesten."""
+    """Een evenement zoals de agenda het laat zien. 'feest': er is al iets klaargezet bij Agenda > Feesten."""
     type_ = type_van(evenement)
     return {
         "id": evenement["id"], "datum": evenement["datum"], "naam": evenement["naam"], "soort": evenement["soort"] or "druk",

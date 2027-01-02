@@ -215,6 +215,6 @@ def test_subnav_markeert_actieve_pagina(ingelogde_client):
 
 def test_diaspagina_bevat_tabbladen(ingelogde_client):
     tekst = ingelogde_client.get("/kiosk/sponsoren-leden").data.decode()
-    assert 'href="/kiosk/sponsoren-leden" class="kt-tab actief"' in tekst and 'href="/kiosk/diashow"' in tekst
+    assert 'href="/kiosk/sponsoren-leden" class="actief" aria-current="page"' in tekst and 'href="/kiosk/diashow"' in tekst
     diashow = ingelogde_client.get("/kiosk/diashow").data.decode()
     assert 'id="onderdelen"' in diashow and 'id="sjablonen"' in diashow and 'id="club-van-20"' in diashow

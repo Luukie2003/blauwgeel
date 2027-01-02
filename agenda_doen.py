@@ -1,4 +1,4 @@
-"""Wat je wanneer moet doen, voor de kalender op Start > Agenda (2.35.0). De rest van de kalender (activiteiten.py) zegt wat er in de
+"""Wat je wanneer moet doen, voor de kalender op Agenda (2.35.0). De rest van de kalender (activiteiten.py) zegt wat er in de
 kantine gebeurt; dit wat er voor die dag geregeld moet zijn:
 
 - het laatste moment waarop je kunt bestellen voor een feest dat komt, zolang dat op de pagina van dat feest nog open staat;

@@ -97,9 +97,8 @@ def test_de_toppers_van_het_verkooprapport_zijn_netto(ingelogde_client, db):
 # ---------- Alle rapporten ----------
 
 
-def test_het_menu_houdt_vier_rapporten(ingelogde_client):
-    rapporten = _menu(ingelogde_client.get("/").data.decode())["Rapporten"]
-    assert rapporten == ["Alle rapporten", "Verkooprapport", "Marge", "Weekoverzicht"]
+def test_in_het_menu_staat_alleen_het_overzicht_van_de_rapporten(ingelogde_client):
+    assert _menu(ingelogde_client.get("/rapporten/derving").data.decode())["Rapporten"] == ["Rapporten"]
 
 
 def test_alle_rapporten_staan_op_het_overzicht_met_uitleg(ingelogde_client):
@@ -110,12 +109,6 @@ def test_alle_rapporten_staan_op_het_overzicht_met_uitleg(ingelogde_client):
             assert item["url_endpoint"] in RAPPORT_UITLEG, item["url_endpoint"]
     for rubriek in ("Omzet", "Winst en inkoop", "Voorraad", "Overig"):
         assert f"<h2>{rubriek}</h2>" in html
-
-
-def test_op_een_rapport_buiten_het_menu_licht_alle_rapporten_op(ingelogde_client):
-    html = ingelogde_client.get("/rapporten/derving").data.decode()
-    zijbalk = html.split('data-groep="Rapporten"')[1].split("</ul>")[0]
-    assert 'class="actief">Alle rapporten' in zijbalk
 
 
 def test_een_vrijwilliger_ziet_geen_rapporten_voor_beheerders(client, db):

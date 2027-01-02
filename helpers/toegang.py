@@ -49,7 +49,7 @@ SECTIE_LABELS = {
     "stemmen": "Stemmen",
     "kantine_tv": "Kantine-tv",
     "club_van_20": "Club van 20",
-    "club": "Club instellingen",
+    "club": "Teamagenda's",
 }
 
 

@@ -54,11 +54,11 @@ def test_een_andere_beheerder_kan_niet_bij_de_noodstop(client, db):
     assert client.get("/beheer/noodstop").headers["Location"].endswith("/")
     _dicht(client, wachtwoord="test1234")
     assert not noodstop.is_actief(db)
-    assert "/beheer/noodstop" not in client.get("/").data.decode()  # ook niet in het menu
+    assert "/beheer/noodstop" not in client.get("/beheer").data.decode()  # en hij staat er ook niet bij
 
 
-def test_eigenaar_ziet_de_noodstop_in_het_menu(ingelogde_client, db):
-    assert "/beheer/noodstop" in ingelogde_client.get("/").data.decode()
+def test_eigenaar_ziet_de_noodstop_bij_beheer(ingelogde_client, db):
+    assert "/beheer/noodstop" in ingelogde_client.get("/beheer").data.decode()
     noodstop.zet_code(db, CODE)
     assert "Noodstop: alles afsluiten" in ingelogde_client.get("/beheer/noodstop").data.decode()
 

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{# Kaartjes printen in 2.0 (clubstijl.css): links de keuzes (ontwerp, hardlopers, afdrukken), rechts het voorbeeld; de pdf
+{# Turfkaartjes in 2.0 (clubstijl.css): links de keuzes (ontwerp, hardlopers, afdrukken), rechts het voorbeeld; de pdf
    om te printen staat bovenaan als hoofdknop. #}
 {% from '_iconen.html' import icoon %}
-{% block titel %}Kaartjes printen{% endblock %}
+{% block titel %}Turfkaartjes{% endblock %}
 {% block venster_titel %}
 <div class="cs-titel">
-    <h1>Kaartjes printen</h1>
+    <h1>Turfkaartjes</h1>
     <span class="cs-titel-tekst">Turfkaartjes voor de bar, op A4 om uit te knippen</span>
     <div class="cs-rechts">
         <a href="{{ url_for('kaartjes_pdf_route', download=1) }}" class="btn btn-rand">Downloaden</a>

@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% from '_iconen.html' import icoon %}
 {% block titel %}{{ 'Sjabloon bewerken' if sjabloon else 'Nieuw sjabloon' }}{% endblock %}
+{% block venster_titel %}
+<a href="{{ url_for('kiosk_diashow') }}#sjablonen" class="cs-terug">{{ icoon('terug') }}Diashow</a>
+<div class="cs-titel"><h1>{{ self.titel() }}</h1></div>
+{% endblock %}
 {% block inhoud %}
 <div class="kt">
-{% include '_kt_kop.html' %}
-<h1>{{ 'Sjabloon bewerken' if sjabloon else 'Nieuw sjabloon' }}</h1>
-<p class="subtitel"><a href="{{ url_for('kiosk_diashow') }}#sjablonen">&larr; Terug naar Diashow</a></p>
-
+<link rel="stylesheet" href="{{ url_for('static', filename='kantine_tv_beheer.css') }}?v={{ kt_stijl_versie }}">
 <div class="kaart" style="max-width:760px; margin-bottom:1.2rem">
     <p style="margin:0">
         Sleep elementen naar de gewenste plek en verklein/vergroot via de gele hoek rechtsonder. Titel/Tekst/Foto

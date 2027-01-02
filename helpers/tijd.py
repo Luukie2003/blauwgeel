@@ -20,10 +20,10 @@ def format_datum(value):
 
 def format_laatst_actief(value, nu=None):
     """'vandaag 14:05', 'gisteren 20:13', '3 dagen geleden' of anders de datum, voor een tijdstip in het formaat van
-    now_str() (dezelfde klok, zodat 'vandaag' klopt met wat er is opgeslagen)."""
+    now_str() (dezelfde klok, zodat 'vandaag' klopt met wat er is opgeslagen). Seconden erachter mogen ook."""
     if not value:
         return ""
-    dt = datetime.strptime(value, "%Y-%m-%d %H:%M")
+    dt = datetime.strptime(value[:16], "%Y-%m-%d %H:%M")
     nu = nu or datetime.strptime(now_str(), "%Y-%m-%d %H:%M")
     dagen = (nu.date() - dt.date()).days
     if dagen <= 0:

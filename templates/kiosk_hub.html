@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block titel %}Kantine-tv{% endblock %}
+{% block venster_titel %}{% set kt_titel = "Kantine-tv" %}{% include '_kt_kop.html' %}{% endblock %}
 {% block inhoud %}
 {# Nu (1.79.0): wat er op de tv's staat (met een live beeld), de momenten van vanavond met Nu groot en +15 min, en de
    snelknoppen (thema, wisselscherm, uitverkocht, uitgelicht product, timer). Tv's instellen en koppelen: bij Tv's. #}
 <div class="kt">
-{% include '_kt_kop.html' %}
 {% from '_kt_ikonen.html' import ikoon %}
 {% set thema = kiosk_thema() %}
 

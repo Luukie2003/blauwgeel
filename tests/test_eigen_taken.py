@@ -337,10 +337,10 @@ def test_vrijwilligers_kunnen_geen_taken_beheren(app, db):
         assert "alleen voor beheerders" in klant.post(pad, data={"csrf_token": _csrf(klant)}, follow_redirects=True).data.decode()
 
 
-def test_taken_staat_in_het_menu_van_de_beheerder_maar_niet_van_een_vrijwilliger(ingelogde_client, app, db):
-    assert re.search(r'href="/taken"[^>]*>\s*Taken', ingelogde_client.get("/producten").data.decode())
+def test_taken_is_een_tabblad_naast_het_prikbord_maar_niet_voor_een_vrijwilliger(ingelogde_client, app, db):
+    assert re.search(r'href="/taken"[^>]*>\s*Taken', ingelogde_client.get("/bijzonderheden").data.decode())
     klant, _ = _vrijwilliger(app, db)
-    assert not re.search(r'href="/taken"[^>]*>\s*Taken', klant.get("/").data.decode())
+    assert 'href="/taken"' not in klant.get("/bijzonderheden").data.decode()
 
 
 def test_vraag_kandidaten_kijkt_alleen_naar_taken_van_die_persoon(app, db):

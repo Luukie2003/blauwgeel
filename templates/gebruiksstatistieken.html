@@ -1,174 +1,149 @@
 {% extends "base.html" %}
+{# Beheer > Gebruiksstatistieken (routes/gebruik.py): bovenaan hoeveel de site gebruikt wordt, dan per pagina uit het menu hoe
+   vaak en wat niemand opende, en daaronder wat er buiten het menu om gebeurt: de app, de schermen, het inloggen, de snelheid. #}
 {% block titel %}Gebruiksstatistieken{% endblock %}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>Gebruiksstatistieken</h1>
+    <div class="cs-rechts">
+        {% for optie in periodes %}
+        <a href="{{ url_for('gebruiksstatistieken', dagen=optie) }}" class="btn btn-klein {{ 'btn-geel' if s.dagen == optie else 'btn-rand' }}"{% if s.dagen == optie %} aria-current="true"{% endif %}>Laatste {{ optie }} dagen</a>
+        {% endfor %}
+    </div>
 </div>
 {% endblock %}
+{% macro keer(aantal) %}{{ aantal }} keer{% endmacro %}
+{% macro seconden(ms) %}{{ '%.1f'|format(ms / 1000)|replace('.', ',') }} s{% endmacro %}
+{# Een korte lijst van wat er geopend is, met hoe vaak. #}
+{% macro lijst(regels, leeg) %}
+{% if regels %}
+<div class="tabel-wrap"><table>
+    <tbody>{% for r in regels %}<tr><td>{{ r.naam }}</td><td class="cs-getal">{{ r.aantal }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="cs-leeg">{{ leeg }}</p>{% endif %}
+{% endmacro %}
 {% block inhoud %}
-<p class="subtitel">
-    Inzicht in welke onderdelen van de app daadwerkelijk gebruikt worden en door wie &mdash;
-    puur intern, gebaseerd op paginabezoeken binnen deze site. Geen externe trackingdienst.
-</p>
-
-<div class="actiebalk">
-    <div style="display:flex; gap:0.5rem">
-        {% for optie in [7, 30, 90] %}
-        <a href="{{ url_for('gebruiksstatistieken', dagen=optie) }}"
-           class="btn btn-klein {{ 'btn-geel' if gekozen_dagen == optie else 'btn-rand' }}">
-            Laatste {{ optie }} dagen
-        </a>
-        {% endfor %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>Per dag</h2>
+        {% if s.totaal %}<span class="cs-zacht">{{ keer(s.totaal) }} een pagina geopend, door {{ s.accounts|length }} {{ 'account' if s.accounts|length == 1 else 'accounts' }}</span>{% endif %}
     </div>
-    <span class="tekst-zacht">
-        Totaal <strong>{{ statistieken.totaal_bezoeken }}</strong> paginabezoeken
-        ({{ statistieken.anoniem_aantal }} zonder account, bijv. kiosk-schermen en QR-scans)
-    </span>
-</div>
-
-<div class="kaart">
-    <h2 style="margin-top:0">Bezoeken per dag</h2>
-    {% if statistieken.totaal_bezoeken %}
-    <div class="omzet-trend-grafiek">
-        {% for balk in statistieken.balken %}
-        <div class="omzet-bar-kolom">
-            <span class="omzet-bar-waarde">{{ balk.aantal }}</span>
-            <div class="omzet-bar" style="height: {{ balk.hoogte_pct }}%" title="{{ balk.aantal }} bezoeken"></div>
-            <span class="omzet-bar-label">{{ balk.datum_kort }}</span>
+    {% if s.totaal %}
+    <div class="cs-paneel-tekst">
+        <div class="gs-dagen" role="img" aria-label="Bezoeken per dag; de drukste dag was {{ s.drukste.datum_kort }}, met {{ keer(s.drukste.aantal) }}.">
+            {% for b in s.balken %}<span title="{{ b.datum_kort }}: {{ keer(b.aantal) }}"><i style="height:{{ '%.1f'|format(b.hoogte_pct) }}%"></i></span>{% endfor %}
         </div>
-        {% endfor %}
+        <p class="gs-as cs-zacht"><span>{{ s.balken[0].datum_kort }}</span><span>drukste dag: {{ s.drukste.datum_kort }}, {{ keer(s.drukste.aantal) }}</span><span>vandaag</span></p>
     </div>
     {% else %}
-    <p class="leeg">Nog geen bezoeken geregistreerd in deze periode.</p>
+    <p class="cs-leeg">In deze periode heeft nog niemand een pagina geopend.</p>
     {% endif %}
-</div>
+</section>
 
-<div class="formgrid" style="align-items:start">
-    <div class="kaart">
-        <h2 style="margin-top:0">Meest gebruikte functies</h2>
-        {% if statistieken.top_functies %}
-        <div class="tabel-wrap">
-            <table>
-                <thead>
-                    <tr><th>Functie</th><th>Bezoeken</th><th>Aandeel</th></tr>
-                </thead>
-                <tbody>
-                    {% for functie in statistieken.top_functies %}
-                    <tr>
-                        <td>{{ functie.label }}</td>
-                        <td>{{ functie.aantal }}</td>
-                        <td>{{ '%.0f'|format(functie.aandeel_pct) }}%</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p class="leeg">Nog geen bezoeken geregistreerd in deze periode.</p>
+{% macro paginatabel(paginas) %}
+<div class="tabel-wrap"><table class="gs-paginas">
+    <thead><tr><th>Pagina</th><th class="cs-getal">Keer</th><th class="cs-getal cs-verberg-smal">Accounts</th><th class="cs-getal cs-verberg-smal">Laatst</th></tr></thead>
+    <tbody>
+    {% for p in paginas %}
+        <tr>
+            <td>{% if p.groep %}<a href="{{ url_for(p.endpoint) }}" class="cs-stil">{{ p.naam }}</a>{% if p.groep != p.naam %} <span class="cs-zacht">{{ p.groep }}</span>{% endif %}{% else %}{{ p.naam }} <span class="cs-zacht">niet in het menu</span>{% endif %}</td>
+            <td class="cs-getal">{{ p.aantal }}</td>
+            <td class="cs-getal cs-verberg-smal">{{ p.accounts }}</td>
+            <td class="cs-getal cs-nowrap cs-verberg-smal">{{ p.laatst|laatst_actief }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+{% endmacro %}
+<div class="cs-raster">
+    <section class="cs-paneel">
+        <div class="cs-paneel-kop"><h2>Per pagina</h2><span class="cs-zacht">op de site, door wie is ingelogd</span></div>
+        {% if s.paginas %}
+        {% set eerst = 15 if s.paginas|length > 18 else 18 %}
+        {{ paginatabel(s.paginas[:eerst]) }}
+        {% if s.paginas|length > eerst %}
+        <details class="gs-rest"><summary>Nog {{ s.paginas|length - eerst }} pagina's</summary>{{ paginatabel(s.paginas[eerst:]) }}</details>
         {% endif %}
-    </div>
-
-    <div class="kaart">
-        <h2 style="margin-top:0">Gebruik per account</h2>
-        {% if statistieken.gebruik_per_account %}
-        <div class="tabel-wrap">
-            <table>
-                <thead>
-                    <tr><th>Account</th><th>Bezoeken</th><th>Laatst actief</th></tr>
-                </thead>
-                <tbody>
-                    {% for regel in statistieken.gebruik_per_account %}
-                    <tr>
-                        <td>{{ regel.naam }}</td>
-                        <td>{{ regel.aantal }}</td>
-                        <td>{{ regel.laatste_bezoek|datum_nl }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p class="leeg">Nog geen bezoeken van een ingelogd account in deze periode.</p>
-        {% endif %}
+        {% else %}<p class="cs-leeg">Nog niets geopend in deze periode.</p>{% endif %}
+    </section>
+    <div class="cs-kolom">
+        <section class="cs-paneel">
+            <div class="cs-paneel-kop"><h2>Niet geopend</h2><span class="cs-zacht">in {{ s.dagen }} dagen</span></div>
+            {% if s.niet_geopend %}
+            <dl class="gs-niet">{% for g in s.niet_geopend %}<div><dt>{{ g.groep }}</dt><dd>{{ g.paginas|join(', ') }}</dd></div>{% endfor %}</dl>
+            {% else %}<p class="cs-leeg">Alles uit het menu is in deze periode geopend.</p>{% endif %}
+        </section>
+        <section class="cs-paneel">
+            <div class="cs-paneel-kop"><h2>Per account</h2></div>
+            {% if s.accounts %}
+            <div class="tabel-wrap"><table>
+                <thead><tr><th>Account</th><th class="cs-getal">Keer</th><th class="cs-getal">Laatst</th></tr></thead>
+                <tbody>{% for a in s.accounts %}<tr><td>{{ a.naam }}</td><td class="cs-getal">{{ a.aantal }}</td><td class="cs-getal cs-nowrap">{{ a.laatst|laatst_actief }}</td></tr>{% endfor %}</tbody>
+            </table></div>
+            {% if s.terminal_weergave %}<p class="cs-paneel-tekst cs-zacht">De site stond {{ keer(s.terminal_weergave) }} in de weergave voor de handterminal.</p>{% endif %}
+            {% else %}<p class="cs-leeg">Niemand heeft in deze periode iets geopend.</p>{% endif %}
+        </section>
     </div>
 </div>
 
-<div class="kaart">
-    <h2 style="margin-top:0">Desktop vs. handterminal</h2>
-    {% if statistieken.weergave_verdeling %}
-    <div class="tabel-wrap">
-        <table>
-            <thead>
-                <tr><th>Weergave</th><th>Bezoeken</th><th>Aandeel</th></tr>
-            </thead>
-            <tbody>
-                {% for regel in statistieken.weergave_verdeling %}
-                <tr>
-                    <td>{{ 'Handterminal (PDA)' if regel.modus == 'pda' else 'Desktop' }}</td>
-                    <td>{{ regel.aantal }}</td>
-                    <td>{{ '%.0f'|format(regel.aandeel_pct) }}%</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<div class="cs-raster gelijk">
+    <section class="cs-paneel">
+        <div class="cs-paneel-kop"><h2>App op de Zebra</h2></div>
+        {{ lijst(s.app, "De app is in deze periode niet gebruikt.") }}
+    </section>
+    <div class="cs-kolom">
+        <section class="cs-paneel">
+            <div class="cs-paneel-kop"><h2>Schermen</h2><span class="cs-zacht">hoe vaak een tv of tablet de pagina laadde</span></div>
+            {{ lijst(s.schermen, "Er heeft in deze periode geen scherm aangestaan.") }}
+        </section>
+        <section class="cs-paneel">
+            <div class="cs-paneel-kop"><h2>Zonder account</h2><span class="cs-zacht">pagina's die voor iedereen open zijn</span></div>
+            {{ lijst(s.voor_iedereen, "Niemand heeft in deze periode zo'n pagina geopend.") }}
+        </section>
     </div>
+</div>
+
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>Snelheid</h2><span class="cs-zacht">hoe lang de server over een pagina doet</span></div>
+    {% if s.snelheid %}
+    <p class="cs-paneel-tekst cs-zacht">De meeste pagina's horen onder de halve seconde te zitten. De traagste staan bovenaan.</p>
+    <div class="tabel-wrap"><table>
+        <thead><tr><th>Pagina</th><th class="cs-getal">Keer</th><th class="cs-getal">Meestal</th><th class="cs-getal">1 op 10 duurt</th></tr></thead>
+        <tbody>
+        {% for r in s.snelheid %}
+            <tr><td>{{ r.label }}</td><td class="cs-getal">{{ r.aantal }}</td><td class="cs-getal">{{ komma(r.mediaan / 1000) }} s</td>
+                <td class="cs-getal">{% if r.p90 >= 2000 %}<span class="cs-tekort">{{ seconden(r.p90) }}</span>{% else %}{{ seconden(r.p90) }}{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
     {% else %}
-    <p class="leeg">Nog geen bezoeken geregistreerd in deze periode.</p>
+    <p class="cs-leeg">Nog geen pagina is in deze periode vaak genoeg geopend om er iets over te zeggen.</p>
     {% endif %}
-</div>
-<div class="kaart">
-    <h2 style="margin-top:0">Snelheid</h2>
-    <p class="tekst-zacht" style="margin-top:-0.4rem">Hoe lang de server over een pagina doet (zonder het laden in de browser). De meeste pagina's horen onder de halve seconde te zitten.</p>
-    {% if statistieken.snelheid %}
-    <div class="tabel-wrap">
-        <table>
-            <thead><tr><th>Pagina</th><th style="text-align:right">Bezoeken</th><th style="text-align:right">Meestal</th><th style="text-align:right">1 op 10 duurt</th></tr></thead>
-            <tbody>
-                {% for r in statistieken.snelheid %}
-                <tr>
-                    <td>{{ r.label }}</td><td style="text-align:right">{{ r.aantal }}</td>
-                    <td style="text-align:right">{{ komma(r.mediaan / 1000) }} s</td>
-                    <td style="text-align:right">{% if r.p90 >= 2000 %}<span class="badge badge-laag">{% endif %}{{ '%.1f'|format(r.p90 / 1000)|replace('.', ',') }} s{% if r.p90 >= 2000 %}</span>{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% else %}
-    <p class="leeg">Nog geen laadtijden gemeten (dat gebeurt sinds versie 1.45.0).</p>
+    {% if s.trage_verzoeken %}
+    <p class="cs-paneel-tekst cs-zacht">Wat los van een pagina langer dan 3 seconden duurde, zoals het rekenwerk van de prognose:</p>
+    <div class="tabel-wrap"><table>
+        <thead><tr><th>Onderdeel</th><th class="cs-getal">Keer</th><th class="cs-getal">Gemiddeld</th><th class="cs-getal">Langste</th></tr></thead>
+        <tbody>
+        {% for r in s.trage_verzoeken %}
+            <tr><td>{{ r.label }}</td><td class="cs-getal">{{ r.aantal }}</td><td class="cs-getal">{{ seconden(r.gemiddeld) }}</td><td class="cs-getal">{{ seconden(r.langste) }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
     {% endif %}
-    {% if statistieken.trage_verzoeken %}
-    <h3>Trage delen van pagina's</h3>
-    <p class="tekst-zacht" style="margin-top:-0.4rem">Wat los van een paginabezoek langer dan 3 seconden duurde, bijvoorbeeld het rekenwerk van de prognose.</p>
-    <div class="tabel-wrap">
-        <table>
-            <thead><tr><th>Onderdeel</th><th style="text-align:right">Keer</th><th style="text-align:right">Gemiddeld</th><th style="text-align:right">Langste</th></tr></thead>
-            <tbody>
-                {% for r in statistieken.trage_verzoeken %}
-                <tr><td>{{ r.label }}</td><td style="text-align:right">{{ r.aantal }}</td>
-                    <td style="text-align:right">{{ '%.1f'|format(r.gemiddeld / 1000)|replace('.', ',') }} s</td>
-                    <td style="text-align:right">{{ '%.1f'|format(r.langste / 1000)|replace('.', ',') }} s</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% endif %}
-</div>
+</section>
 
-{% set inlog = statistieken.inloggen %}
-<div class="kaart">
-    <h2 style="margin-top:0">Inlogpagina</h2>
+{% set inlog = s.inloggen %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>Inlogpagina</h2>{% if inlog.totaal %}<span class="cs-zacht">{{ keer(inlog.totaal) }} geopend</span>{% endif %}</div>
     {% if inlog.totaal %}
-    <p style="margin-top:0">{{ inlog.totaal }} keer geopend in deze periode:</p>
-    <ul>
-        <li><strong>{{ inlog.doorverwezen }}</strong> keer door iemand die een pagina opende zonder (nog) ingelogd te zijn, bijvoorbeeld een tablet waarvan de sessie verlopen was</li>
-        <li><strong>{{ inlog.direct }}</strong> keer rechtstreeks naar de inlogpagina</li>
-        <li><strong>{{ inlog.bot }}</strong> keer door een zoekmachine of ander programma (die tellen verder nergens mee)</li>
+    <ul class="gs-inloggen">
+        <li><strong>{{ inlog.doorverwezen }}</strong> keer door iemand die een pagina opende zonder (nog) ingelogd te zijn, bijvoorbeeld op een tablet waar je weer moest inloggen</li>
+        <li><strong>{{ inlog.direct }}</strong> keer rechtstreeks</li>
+        <li><strong>{{ inlog.bot }}</strong> keer door een zoekmachine of ander programma</li>
         {% if inlog.onbekend %}<li><strong>{{ inlog.onbekend }}</strong> keer van voor versie 1.45.0, toen dit nog niet werd bijgehouden</li>{% endif %}
     </ul>
     {% else %}
-    <p class="leeg">De inlogpagina is in deze periode niet geopend.</p>
+    <p class="cs-leeg">De inlogpagina is in deze periode niet geopend.</p>
     {% endif %}
-    {% if inlog.bots_totaal %}<p class="tekst-zacht" style="margin-bottom:0">In totaal kwamen er {{ inlog.bots_totaal }} bezoeken van programma's; die staan niet in de cijfers hierboven.</p>{% endif %}
-</div>
+    {% if inlog.bots_totaal %}<p class="cs-paneel-tekst cs-zacht">In totaal kwamen er {{ inlog.bots_totaal }} bezoeken van programma's; die tellen nergens anders mee.</p>{% endif %}
+</section>
 {% endblock %}

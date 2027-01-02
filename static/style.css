@@ -83,10 +83,6 @@ a:hover { text-decoration: underline; }
     color: var(--tekst);
 }
 
-.menu-trigger-pijl {
-    font-size: 0.7em;
-}
-
 .site-banner {
     background: var(--geel);
     color: var(--tekst);
@@ -200,16 +196,6 @@ a:hover { text-decoration: underline; }
     min-height: calc(100vh - 90px);
 }
 
-.zijbalk-kop {
-    padding: 0.6rem 0.9rem;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--tekst-zacht);
-    border-bottom: 1px solid var(--rand-licht);
-}
-
 .zijbalk-groepkop {
     display: flex;
     align-items: center;
@@ -252,16 +238,6 @@ a:hover { text-decoration: underline; }
     text-align: center;
     font-size: 1rem;
     line-height: 1;
-}
-
-.zijbalk-groep-pijl {
-    font-size: 0.65rem;
-    color: var(--tekst-zacht);
-    transition: transform 0.15s ease;
-}
-
-.zijbalk-groep.dicht .zijbalk-groep-pijl {
-    transform: rotate(-90deg);
 }
 
 .zijbalk-groep.dicht ul {
@@ -340,15 +316,6 @@ a:hover { text-decoration: underline; }
     font-size: 0.88rem;
     padding: 0.7rem 0.9rem;
     cursor: pointer;
-}
-
-.zijbalk-toggle-pijl {
-    font-size: 0.7rem;
-    transition: transform 0.15s ease;
-}
-
-.app-zijbalk.open .zijbalk-toggle-pijl {
-    transform: rotate(180deg);
 }
 
 main {
@@ -1378,7 +1345,6 @@ footer {
     .app-layout { flex-direction: column; align-items: stretch; }
     .app-zijbalk { width: 100%; min-height: auto; border-right: none; border-bottom: 1px solid var(--rand); }
     .zijbalk-toggle { display: flex; }
-    .zijbalk-kop { display: none; }
     .zijbalk-groep { display: none; }
     .app-zijbalk.open .zijbalk-groep { display: block; }
     .app-zijbalk ul {
@@ -1388,6 +1354,9 @@ footer {
         border-top: 1px solid var(--rand);
     }
     .app-zijbalk.open .zijbalk-groep:not(.dicht) ul { display: flex; }
+    /* De eenvoudige weergave: met het menu open eerst de favorieten, met het menu dicht niets. */
+    .app-zijbalk.open .zijbalk-favorieten { display: flex; }
+    .app-zijbalk:not(.open) .zijbalk-alles-knop { display: none; }
     .app-zijbalk li + li { border-top: 1px solid var(--rand-licht); }
     .app-zijbalk a {
         padding: 0.75rem 1rem;
@@ -1850,7 +1819,7 @@ footer {
 
 .tab-paneel[hidden] { display: none; }
 
-/* Teller in de zijbalk (bijv. aantal aanmeldingen dat op goedkeuring wacht). */
+/* Teller in het menu en op een tabblad (bijv. aantal aanmeldingen dat op goedkeuring wacht). */
 .nav-badge {
     display: inline-block;
     min-width: 1.3em;

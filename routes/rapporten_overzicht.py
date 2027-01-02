@@ -1,5 +1,5 @@
-"""Alle rapporten (2.27.0): één pagina met alle rapporten per onderwerp, met in één zin wat je er ziet. Het menu houdt
-alleen de rapporten die vaak gebruikt worden (navigatie.py, "verborgen"); de rest staat hier."""
+"""Rapporten (2.27.0): één pagina met alle rapporten per onderwerp, met in één zin wat je er ziet. In het menu staat sinds
+2.38.0 alleen deze pagina (navigatie.py, "onder"); elk rapport heeft een link terug hierheen."""
 
 from flask import current_app, render_template
 

@@ -4,6 +4,9 @@
 {% macro icoon(naam, klasse='') -%}
 <svg class="cs-i {{ klasse }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 {%- if naam == 'start' %}<path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/>
+{%- elif naam in ('agenda', 'anders') %}<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/>
+{%- elif naam == 'prikbord' %}<path d="M9 3.5h6l-.7 5.5 3.2 4.2H6.5L9.7 9z"/><path d="M12 13.2V21"/>
+{%- elif naam == 'menu' %}<path d="M4 7h16M4 12h16M4 17h16"/>
 {%- elif naam == 'voorraad' %}<path d="M3 7 12 3l9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>
 {%- elif naam == 'bestellen' %}<path d="M3 4h2l2 12h11l2-8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>
 {%- elif naam == 'producten' %}<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>
@@ -31,7 +34,6 @@
 {%- elif naam == 'verhuur' %}<circle cx="7.8" cy="16.2" r="4.3"/><path d="m11 13 8.8-8.8M16.4 7.6l2.9 2.9M13.6 10.4l2 2"/>
 {%- elif naam == 'eten' %}<path d="M7 11.5V21M4 3v5a3 3 0 0 0 6 0V3M7 3v5"/><path d="M17.5 21v-6.5M17.5 3c-2.3 1.4-3.5 4-3.5 7.5 0 2.4 1.2 4 3.5 4z"/>
 {%- elif naam == 'vergadering' %}<path d="M3.5 4.5h11.8v8.3H8.9l-3 2.7v-2.7H3.5z"/><path d="M18 8.2h2.5v8.3h-2.2v2.7l-3-2.7h-4.1v-1"/>
-{%- elif naam == 'anders' %}<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/>
 {%- else %}<circle cx="12" cy="12" r="2"/>
 {%- endif %}
 </svg>

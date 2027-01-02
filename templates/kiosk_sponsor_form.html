@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% from '_iconen.html' import icoon %}
 {% block titel %}{{ 'Dia bewerken' if sponsor else 'Nieuwe dia' }}{% endblock %}
+{% block venster_titel %}
+<a href="{{ url_for('kiosk_sponsoren_leden') }}" class="cs-terug">{{ icoon('terug') }}Dia's</a>
+<div class="cs-titel"><h1>{{ self.titel() }}</h1></div>
+{% endblock %}
 {% block inhoud %}
 <div class="kt">
-{% include '_kt_kop.html' %}
-<h1>{{ 'Sponsor bewerken' if sponsor else 'Nieuwe sponsor' }}</h1>
-<p class="subtitel"><a href="{{ url_for('kiosk_sponsoren_leden') }}">&larr; Terug naar Dia's</a></p>
-
+<link rel="stylesheet" href="{{ url_for('static', filename='kantine_tv_beheer.css') }}?v={{ kt_stijl_versie }}">
 <div class="kaart" style="max-width:640px; margin-bottom:1.2rem">
     <h2 style="margin-top:0">Wat kun je hier laten zien?</h2>
     <ul style="margin:0; padding-left:1.2rem; line-height:1.7">

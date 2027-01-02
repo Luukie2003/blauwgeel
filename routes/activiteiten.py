@@ -1,4 +1,4 @@
-"""Start > Agenda: wat er in de kantine gebeurt, en sinds 2.31.0 ook waar je het allemaal instelt (zie activiteiten.py). Sinds
+"""Agenda: wat er in de kantine gebeurt, en sinds 2.31.0 ook waar je het allemaal instelt (zie activiteiten.py). Sinds
 2.34.0 een kalender per maand en alle evenementen met voor wie het was (evenementen.py), en sinds 2.36.0 bij elke dag wat jij
 ervan in je eigen agenda wilt (wedstrijd_agenda.py).
 

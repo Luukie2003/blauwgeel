@@ -1,4 +1,4 @@
-// Start > Agenda (2.34.0, templates/agenda.html). Een dag aanwijzen opent hem in het paneel naast de kalender (op een telefoon
+// Agenda (2.34.0, templates/agenda.html). Een dag aanwijzen opent hem in het paneel naast de kalender (op een telefoon
 // schuift dat van onderen omhoog), een andere maand komt erbij zonder de pagina te herladen, "Voor wie" wordt bewaard zodra je
 // een naam kiest, en het formulier in hetzelfde paneel zet iets op de agenda of wijzigt een evenement.
 (function () {

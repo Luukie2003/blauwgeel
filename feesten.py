@@ -1,6 +1,6 @@
-"""Feesten (2.30.0, Start > Feesten): een feest in één keer klaarzetten, en achteraf zien hoe het ging.
+"""Feesten (2.30.0, Agenda > Feesten): een feest in één keer klaarzetten, en achteraf zien hoe het ging.
 
-Een feest is een druk evenement (de tabel evenementen, zie Start > Agenda): de prognose, de agenda en het overzicht
+Een feest is een druk evenement (de tabel evenementen, zie Agenda): de prognose, de agenda en het overzicht
 kennen het dus meteen, en elk druk evenement van eerder is ook een feest. Daarbij horen:
 
 - dia's: een map op de kantine-tv (kiosk_momenten.py) die alleen tijdens het feest draait;
@@ -522,7 +522,7 @@ def met_iets_klaar(db):
 
 
 def is_klaargezet(db, feest, bezig=None):
-    """Of iemand al met dit feest bezig is bij Start > Feesten. Een evenement dat alleen op de agenda staat, is dat niet, ook
+    """Of iemand al met dit feest bezig is bij Agenda > Feesten. Een evenement dat alleen op de agenda staat, is dat niet, ook
     niet met tijden erbij. bezig: de uitkomst van met_iets_klaar, voor een hele lijst."""
     if any(feest[veld] for veld in ("klaargezet", "map_id", "voorbeeld_id", "besteld_op", "niet_nodig", "notitie")):
         return True

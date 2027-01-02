@@ -10,7 +10,6 @@
 </div>
 {% endblock %}
 {% block inhoud %}
-{% include '_keuken_subnav.html' %}
 {% if producten %}
 <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

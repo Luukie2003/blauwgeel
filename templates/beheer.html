@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{# Beheer (2.38.0, routes/beheer.py): alle onderdelen van het beheer bij elkaar, met rechts hoe het ervoor staat. De stip met
+   een kleur staat alleen bij wat goed of fout kan gaan, en alleen voor de systeembeheerder. #}
+{% block titel %}Beheer{% endblock %}
+{% block venster_titel %}
+<div class="cs-titel">
+    <h1>Beheer</h1>
+    {% if eigenaar %}<span class="cs-titel-tekst"><span class="cs-punt {{ 'cs-rood' if aandacht else 'cs-groen' }}">{% if aandacht %}{{ aandacht }} {{ 'onderdeel vraagt' if aandacht == 1 else 'onderdelen vragen' }} aandacht{% else %}Alles in orde{% endif %}</span></span>{% endif %}
+</div>
+{% endblock %}
+{% macro paneel(blok) %}
+<section class="cs-paneel">
+    <div class="cs-paneel-kop"><h2>{{ blok.naam }}</h2></div>
+    <ul class="cs-rapportlijst met-stand">
+        {% for o in blok.onderdelen %}
+        <li><a href="{{ url_for(o.endpoint, _anchor=o.plek) }}">
+            <span><strong>{{ o.naam }}</strong><small>{{ o.uitleg }}</small></span>
+            {% if o.stand %}<span class="{{ 'cs-punt cs-' ~ o.stand.kleur if o.stand.kleur else 'cs-zacht' }}">{{ o.stand.tekst }}</span>{% endif %}
+        </a></li>
+        {% endfor %}
+    </ul>
+</section>
+{% endmacro %}
+{% block inhoud %}
+{# De techniek in een eigen kolom, de rest ernaast onder elkaar: zo zijn de kolommen ongeveer even lang. #}
+<div class="cs-beheer">
+    <div>{% for blok in blokken if blok.naam != 'Techniek' %}{{ paneel(blok) }}{% endfor %}</div>
+    <div>{% for blok in blokken if blok.naam == 'Techniek' %}{{ paneel(blok) }}{% endfor %}</div>
+</div>
+{% endblock %}

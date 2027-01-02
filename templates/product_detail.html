@@ -3,6 +3,7 @@
 {% macro euro(bedrag) %}&euro; {{ komma(bedrag) }}{% endmacro %}
 {% macro getal(waarde) %}{{ ('%.1f'|format(waarde)).replace('.0', '').replace('.', ',') }}{% endmacro %}
 {% set beheerder = huidige_gebruiker_rol == 'beheerder' %}
+{% block venster_titel %}{% endblock %}{# de naam staat bij de foto #}
 {% block inhoud %}
 {% set vat = product.eenheid|lower if (product.eenheid or '')|lower in ('fles', 'flesje') else 'fust' %}
 <p class="subtitel"><a href="javascript:history.back()">&larr; Terug</a></p>

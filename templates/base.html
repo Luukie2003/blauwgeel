@@ -33,7 +33,7 @@
         <div class="menu-item">
             <button type="button" class="menu-trigger titelbalk-account-trigger" aria-label="Account van {{ huidige_gebruiker }}">
                 <span class="titelbalk-avatar" aria-hidden="true">{{ huidige_gebruiker[:1]|upper }}</span>
-                <span class="titelbalk-gebruiker">{{ huidige_gebruiker }}</span> <span class="menu-trigger-pijl">&#9662;</span>
+                <span class="titelbalk-gebruiker">{{ huidige_gebruiker }}</span> <span class="menu-trigger-pijl" aria-hidden="true"></span>
             </button>
             <div class="menu-dropdown menu-dropdown-rechts">
                 <span class="menu-label">Ingelogd als {{ huidige_gebruiker }} ({{ huidige_gebruiker_rol }})</span>
@@ -66,12 +66,14 @@
     <script src="{{ url_for('static', filename='gedeeld.js') }}?v={{ gedeeld_js_versie }}"></script>
     {% include "_taak_vraag.html" %}
     <div class="app-layout">
-        <nav class="app-zijbalk{{ ' eenvoudig' if eenvoudig else '' }}" id="app-zijbalk">
-            <button type="button" class="zijbalk-toggle" id="zijbalk-toggle">
-                <span>{{ actieve_nav.label if actieve_nav else 'Navigatie' }}</span>
-                <span class="zijbalk-toggle-pijl">&#9662;</span>
+        {# Het menu (navigatie.bouw_menu): een onderdeel met één regel is meteen een link, een onderdeel met meer regels klapt
+           uit. De groep van de pagina waar je bent staat al open als de pagina binnenkomt. Schuif je naar beneden, dan blijft
+           het menu staan. #}
+        <nav class="app-zijbalk{{ ' eenvoudig' if eenvoudig else '' }}" id="app-zijbalk" aria-label="Menu"><div class="zijbalk-vast">
+            <button type="button" class="zijbalk-toggle" id="zijbalk-toggle" aria-expanded="false">
+                <span class="zijbalk-groepnaam">{{ icoon('menu') }}{{ menu.hier or 'Menu' }}</span>
+                <span class="zijbalk-toggle-pijl" aria-hidden="true"></span>
             </button>
-            <div class="zijbalk-kop">Navigatie</div>
             {% if eenvoudig %}
             {# Eenvoudige weergave (Mijn voorkeuren): eerst de favorieten, de rest achter "Alle onderdelen". #}
             <ul class="zijbalk-favorieten">
@@ -81,33 +83,42 @@
             </ul>
             <button type="button" class="zijbalk-alles-knop" id="zijbalk-alles-knop" aria-expanded="false">Alle onderdelen</button>
             {% endif %}
-            {% set ns = namespace(vorige_groep=None, eerste=True) %}
-            {# Een verborgen pagina (navigatie.py) staat niet in het menu; staat hij open, dan licht "Alle rapporten" op. #}
-            {% set menu_actief = 'rapporten_overzicht' if actieve_nav and actieve_nav.verborgen else (actieve_nav.url_endpoint if actieve_nav else None) %}
-            {% for item in nav_items if not item.verborgen %}
-            {% if item.groep != ns.vorige_groep %}
-            {% if not ns.eerste %}
-                </ul>
+            {% macro teller(aantal) %}{% if aantal %} <span class="nav-badge" title="Wachten op goedkeuring">{{ aantal }}</span>{% endif %}{% endmacro %}
+            {% for groep in menu.groepen %}
+            {% if groep.regels|length == 1 %}
+            {% set regel = groep.regels[0] %}
+            <div class="zijbalk-groep{{ ' nieuw-blok' if groep.nieuw_blok }}{{ ' heeft-actief' if groep.actief }}" data-groep="{{ regel.naam }}">
+                <a href="{{ url_for(regel.endpoint) }}" class="zijbalk-groepkop{{ ' actief' if regel.actief }}">
+                    <span class="zijbalk-groepnaam"><span class="zijbalk-icoon" aria-hidden="true">{{ icoon(groep.icoon) }}</span>{{ regel.naam }}</span>{{ teller(regel.teller) }}
+                </a>
             </div>
-            {% endif %}
-            {% set ns.eerste = False %}
-            {% set ns.vorige_groep = item.groep %}
-            <div class="zijbalk-groep" data-groep="{{ item.groep }}">
-                <button type="button" class="zijbalk-groepkop" aria-expanded="false">
-                    <span class="zijbalk-groepnaam"><span class="zijbalk-icoon" aria-hidden="true">{{ icoon(nav_groep_icoon.get(item.groep, '')) }}</span>{{ item.groep }}</span>
-                    <span class="zijbalk-groep-pijl">&#9662;</span>
+            {% else %}
+            <div class="zijbalk-groep{{ ' nieuw-blok' if groep.nieuw_blok }}{{ ' heeft-actief' if groep.actief else ' dicht' }}" data-groep="{{ groep.naam }}">
+                <button type="button" class="zijbalk-groepkop" aria-expanded="{{ 'true' if groep.actief else 'false' }}">
+                    <span class="zijbalk-groepnaam"><span class="zijbalk-icoon" aria-hidden="true">{{ icoon(groep.icoon) }}</span>{{ groep.naam }}</span>
+                    <span class="zijbalk-groep-pijl" aria-hidden="true"></span>
                 </button>
                 <ul>
-            {% endif %}
-                    <li>
-                        <a href="{{ url_for(item.url_endpoint) }}"
-                           class="{{ 'actief' if item.url_endpoint == menu_actief else '' }}">{{ item.label }}{% if item.url_endpoint == 'club_van_20_aanmeldingen' and club_aanmeldingen_open %} <span class="nav-badge" title="Wachten op goedkeuring">{{ club_aanmeldingen_open }}</span>{% endif %}</a>
-                    </li>
-            {% endfor %}
+                    {% for regel in groep.regels %}
+                    <li><a href="{{ url_for(regel.endpoint) }}" class="{{ 'actief' if regel.actief else '' }}">{{ regel.naam }}{{ teller(regel.teller) }}</a></li>
+                    {% endfor %}
                 </ul>
             </div>
-        </nav>
+            {% endif %}
+            {% endfor %}
+        </div></nav>
         <main>
+            {# De pagina's die in het menu samen één regel zijn, als tabbladen; van een rapport of een pagina van Beheer een link
+               terug naar het overzicht. #}
+            {% if menu.tabs %}
+            <nav class="tabbladen" aria-label="{{ menu.hier }}">
+                {% for tab in menu.tabs %}
+                <a href="{{ url_for(tab.endpoint) }}"{% if tab.actief %} class="actief" aria-current="page"{% endif %}>{{ tab.naam }}{{ teller(tab.teller) }}</a>
+                {% endfor %}
+            </nav>
+            {% elif menu.terug %}
+            <a href="{{ url_for(menu.terug.endpoint) }}" class="cs-terug">{{ icoon('terug') }}{{ menu.terug.naam }}</a>
+            {% endif %}
             {# De titel van de pagina; een pagina met een eigen kop (zoals het overzicht) vult dit blok zelf. #}
             {% block venster_titel %}
             {% if actieve_nav %}

@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% from '_iconen.html' import icoon %}
 {% block titel %}{{ 'Actie bewerken' if actie else 'Nieuwe actie' }}{% endblock %}
+{% block venster_titel %}
+<a href="{{ url_for('kiosk_acties') }}" class="cs-terug">{{ icoon('terug') }}Acties</a>
+<div class="cs-titel"><h1>{{ self.titel() }}</h1></div>
+{% endblock %}
 {% block inhoud %}
 <div class="kt">
-{% include '_kt_kop.html' %}
-<h1>{{ 'Actie bewerken' if actie else 'Nieuwe actie' }}</h1>
-<p class="subtitel"><a href="{{ url_for('kiosk_acties') }}">&larr; Terug naar acties</a></p>
-
+<link rel="stylesheet" href="{{ url_for('static', filename='kantine_tv_beheer.css') }}?v={{ kt_stijl_versie }}">
 <div class="kaart" style="max-width:560px">
     <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

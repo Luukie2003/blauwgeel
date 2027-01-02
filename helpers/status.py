@@ -235,8 +235,8 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
                     detail += f", voor de herstart op {datum_lang(fasen['periode']['eerste_open'])}"
             taken.append(_taak(f"Vandaag bestellen bij {lev['naam']}", detail,
                                "prognose_stop" if fase == sluitperiode.VOOR else "bestellijst", urgent=True))
-        # Evenementen in de komende 7 dagen (zie Start > Agenda), en voor een beheerder twee weken vooruit wat er
-        # nog moet gebeuren voor een feest dat bij Start > Feesten is klaargezet (2.30.0).
+        # Evenementen in de komende 7 dagen (zie Agenda), en voor een beheerder twee weken vooruit wat er
+        # nog moet gebeuren voor een feest dat bij Agenda > Feesten is klaargezet (2.30.0).
         import feesten
         from evenementen import voor_tekst
 
@@ -342,7 +342,7 @@ def bouw_taken(db, rol, secties, gebruiker_id=None, systeembeheerder=False):
         # Een geplande taak (agenda, weer, ...) die twee keer is mislukt of niet meer draait: één kleine tabel lezen.
         stil = taakstatus.problemen(db)
         if len(stil) == 1:
-            detail = stil[0]["melding"] or "Kijk bij Systeemstatus wat er misgaat"
+            detail = stil[0]["melding"] or "Kijk bij Geplande taken wat er misgaat"
             taken.append(
                 _taak(
                     f"{stil[0]['naam']}: {stil[0]['tekst'].lower()}",

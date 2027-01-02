@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% block titel %}Diashow · Kantine-tv{% endblock %}
+{% block venster_titel %}{% set kt_titel = "Diashow" %}{% include '_kt_kop.html' %}{% endblock %}
 {% block inhoud %}
 {# Diashow (1.79.0): welke onderdelen meedraaien en in welke volgorde (slepen, of de pijltjes op een tablet), de
    standen en Man of the Match, de eigen sjablonen en de Club van 20, met rechts een live voorbeeld. De volgorde gaat
    als volgnummers mee met hetzelfde formulier als vroeger (kiosk_scherm_instellingen). #}
 <div class="kt">
-{% include '_kt_kop.html' %}
 {% from '_kt_ikonen.html' import ikoon %}
 {% set onderdelen = [] %}
 {% for sleutel, titel, uitleg in [
     ('sponsoren', "Dia's en mededelingen", "De dia's van het tabblad Dia's, elk met zijn eigen duur."),
     ('club_van_20', 'Club van 20', 'De leden en de werving. Titel, namen per dia en wie erop komt: bij Club van 20 → Scherm en werving.'),
-    ('wedstrijden', 'Wedstrijden', 'De komende thuiswedstrijden uit de agenda (Club instellingen). Niets gepland: dan slaat hij dit over.'),
+    ('wedstrijden', 'Wedstrijden', 'De komende thuiswedstrijden uit de gekoppelde teamagenda\'s. Niets gepland: dan slaat hij dit over.'),
     ('standen', 'Standen', 'Een dia per poule. Werk de teams wekelijks bij, hieronder.'),
     ('motm', 'Man of the Match', 'Eén dia met de uitslagen van het weekend en de Man of the Match. De teams vul je hieronder in.'),
     ('seizoen', 'Seizoen in cijfers', "Het seizoen tot nu toe in getallen en de toppers van de bar en de keuken, zonder bedragen: twee dia's. Bekijk ze eerst bij Rapporten → Seizoen in cijfers."),

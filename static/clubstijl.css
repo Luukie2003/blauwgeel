@@ -83,29 +83,52 @@ a { color: var(--blauw); }
 .menu-dropdown { border-color: var(--rand); box-shadow: 0 6px 18px rgba(20, 39, 94, 0.12); }
 .menu-dropdown .menu-label { font-style: normal; }
 
-/* ---------- Het menu: lijn-iconen, en een gele streep bij waar je bent ---------- */
-.app-zijbalk { width: 236px; background: var(--kaart); border-right: 1px solid var(--rand); min-height: calc(100vh - 62px); padding: 0.5rem 0 1rem; }
-.zijbalk-kop { display: none; }
+/* ---------- Het menu: lijn-iconen, en een gele streep bij waar je bent ----------
+   Een onderdeel met één pagina (of alleen tabbladen) is een link, een onderdeel met meer regels een knop die uitklapt:
+   allebei .zijbalk-groepkop. Tussen de blokken (.nieuw-blok) zit wat ruimte. */
+.app-zijbalk { width: 236px; background: var(--kaart); border-right: 1px solid var(--rand); min-height: calc(100vh - 62px); padding: 0.6rem 0 1rem; }
 .zijbalk-groep:not(:first-child) { border-top: 0; }
-.zijbalk-groepkop { padding: 0.55rem 1.1rem; font-size: 1rem; font-weight: 600; border-left: 4px solid transparent; }
-.zijbalk-groepkop:hover { background: #f7f4ec; }
-.zijbalk-groep.heeft-actief .zijbalk-groepkop { color: var(--blauw-donker); border-left-color: var(--geel); background: #fdf8e1; }
+.zijbalk-groep.nieuw-blok { margin-top: 0.9rem; }
+.app-zijbalk .zijbalk-groepkop { display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 1.1rem; font-size: 1rem; font-weight: 600; color: var(--tekst); border-left: 4px solid transparent; }
+.app-zijbalk .zijbalk-groepkop:hover { background: #f7f4ec; }
+.app-zijbalk .zijbalk-groep.heeft-actief .zijbalk-groepkop { color: var(--blauw-donker); border-left-color: var(--geel); background: #fdf8e1; }
+.app-zijbalk :is(a, button):focus-visible, .tabbladen a:focus-visible { outline: 2px solid var(--blauw); outline-offset: -2px; }
 .zijbalk-groepnaam { gap: 0.7rem; }
 .zijbalk-icoon { width: 20px; display: inline-flex; }
 .zijbalk-icoon .cs-i { width: 19px; height: 19px; }
-.zijbalk-groep-pijl { font-size: 0.6rem; color: #a59f90; }
+/* De pijltjes zijn getekend: het teken uit de letter was zo klein dat je niet zag dat er iets uitklapt. */
+.zijbalk-groep-pijl, .zijbalk-toggle-pijl, .menu-trigger-pijl { flex: none; width: 0.48rem; height: 0.48rem; margin: -0.2rem 0.15rem 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.15s ease; }
+.zijbalk-groep-pijl { color: #8d8677; }
+.zijbalk-groep.dicht .zijbalk-groep-pijl { transform: rotate(-45deg); margin-top: 0; }
+.app-zijbalk.open .zijbalk-toggle-pijl, .menu-item.open .menu-trigger-pijl { transform: rotate(-135deg); margin-top: 0.25rem; }
 .app-zijbalk ul { padding: 0 0 0.45rem; }
 .app-zijbalk a { padding: 0.34rem 1rem 0.34rem 3.1rem; font-size: 0.93rem; color: var(--tekst-zacht); border-left: 4px solid transparent; }
 .app-zijbalk a:hover { background: #f7f4ec; color: var(--tekst); }
 .app-zijbalk a.actief { background: none; border-left-color: transparent; color: var(--blauw-donker); font-weight: 600; }
 .app-zijbalk .zijbalk-favorieten a { color: var(--tekst); }
 .zijbalk-toggle { background: var(--blauw); }
+@media (min-width: 721px) {
+    .app-zijbalk { align-self: stretch; }  /* wit tot onderaan de pagina, met het menu zelf altijd in beeld */
+    .zijbalk-vast { position: sticky; top: 0.6rem; max-height: calc(100vh - 0.6rem); overflow-y: auto; }
+}
+
+/* ---------- De tabbladen (2.38.0): de pagina's die in het menu samen één regel zijn ----------
+   Overal dezelfde balk op dezelfde plek, boven de titel. Smalle schermen: knoppen die over twee rijen lopen, dan valt er
+   geen tabblad buiten beeld. */
+.tabbladen { display: flex; flex-wrap: wrap; gap: 0 1.7rem; margin: -0.6rem 0 1.5rem; border-bottom: 1px solid var(--rand); }
+.tabbladen a { margin-bottom: -1px; padding: 0.45rem 0 0.6rem; border-bottom: 3px solid transparent; color: var(--tekst-zacht); font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.tabbladen a:hover { border-bottom-color: var(--rand); color: var(--tekst); text-decoration: none; }
+.tabbladen a.actief { border-bottom-color: var(--geel); color: var(--blauw-donker); }
+@media (max-width: 900px) {
+    .tabbladen { gap: 0.4rem; margin: 0 0 1.1rem; border-bottom: 0; }
+    .tabbladen a { margin: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--rand); border-radius: var(--radius); background: var(--kaart); font-size: 0.95rem; }
+    .tabbladen a:hover { border-color: var(--rand); background: #f7f4ec; }
+    .tabbladen a.actief { border-color: var(--geel-donker); background: #fdf8e1; }
+}
 
 /* ---------- De pagina: een grote titel in de sportletter, de inhoud direct op het papier ---------- */
 main { padding: 1.6rem 2rem 2.5rem; }
 .venster-titel { background: none; border: 0; border-radius: 0; padding: 0 0 1rem; font: 700 2.2rem/1 var(--cs-koppen); color: var(--tekst); letter-spacing: 0.01em; }
-/* De kantine-tv heeft zijn eigen kop met tabbladen. */
-.venster-titel:has(+ .venster-inhoud .kt) { display: none; }
 .venster-inhoud { background: none; border: 0; padding: 0; }
 .subtitel { font-size: 0.95rem; }
 .kaart { border-color: var(--rand); padding: 1.1rem 1.25rem; }
@@ -149,8 +172,6 @@ footer { font-size: 0.8rem; padding: 1.5rem 1rem 2rem; }
     --kt-radius: var(--radius);
     --kt-schaduw: none;
 }
-.kt .kt-kop h1 { font: 700 2.2rem/1 var(--cs-koppen); color: var(--tekst); letter-spacing: 0.01em; }
-.kt .kt-kop h1 svg { width: 1.7rem; height: 1.7rem; color: var(--blauw); }
 
 /* ---------- Onderdelen voor 2.0-pagina's ---------- */
 .cs-i { width: 18px; height: 18px; flex: none; }
@@ -634,6 +655,9 @@ main.cs-ingang-inhoud { display: flex; flex-direction: column; align-items: cent
     .loop-product { font-size: 2.1rem; }
     /* Het menu wordt op een telefoon een uitklapbalk boven de pagina (zie style.css): niet de breedte van hierboven. */
     .app-zijbalk { width: 100%; min-height: auto; padding: 0; border-right: 0; border-bottom: 1px solid var(--rand); }
+    .app-zijbalk a { padding: 0.65rem 1rem 0.65rem 3.1rem; font-size: 1rem; }
+    .app-zijbalk .zijbalk-groepkop { padding: 0.72rem 1rem; }
+    .zijbalk-groep.nieuw-blok { margin-top: 0; border-top: 1px solid var(--rand); }
 }
 
 /* Alle rapporten (2.27.0): de onderwerpen naast elkaar, per rapport een regel om op te klikken. */
@@ -646,6 +670,32 @@ main.cs-ingang-inhoud { display: flex; flex-direction: column; align-items: cent
 .cs-rapportlijst strong { display: block; font-weight: 600; }
 .cs-rapportlijst small { display: block; margin-top: 0.1rem; color: var(--tekst-zacht); font-size: 0.86rem; }
 @media (max-width: 600px) { .cs-rapporten { grid-template-columns: 1fr; } }
+
+/* Beheer (2.38.0, templates/beheer.html): dezelfde regels, met rechts hoe het ervoor staat. */
+.cs-beheer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; align-items: start; }
+.cs-rapportlijst.met-stand a { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem 1.2rem; }
+.cs-rapportlijst.met-stand a > :last-child:not(:first-child) { flex: none; text-align: right; }
+.cs-rapportlijst small { overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .cs-beheer { grid-template-columns: minmax(0, 1fr); } }
+/* De gebruiksstatistieken: per dag een staaf (ook 90 passen er op een telefoon), wat niemand opende, per onderdeel, en de rest van de pagina's achter een klik. */
+.gs-dagen { display: flex; align-items: stretch; gap: 2px; height: 130px; border-bottom: 1px solid var(--rand); }
+.gs-dagen span { flex: 1; display: flex; align-items: flex-end; min-width: 0; }
+.gs-dagen i { width: 100%; background: var(--blauw); border-radius: 2px 2px 0 0; }
+.gs-dagen span:hover i { background: var(--geel-donker); }
+.gs-as { display: flex; justify-content: space-between; gap: 0.3rem 1rem; margin: 0.4rem 0 0; }
+.gs-niet { margin: 0; padding: 0.35rem 1.1rem 0.7rem; }
+.gs-niet > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0 0.9rem; padding: 0.45rem 0; border-top: 1px solid var(--rand-licht); }
+.gs-niet > div:first-child { border-top: 0; }
+.gs-niet dt { font-weight: 600; }
+.gs-niet dd { margin: 0; color: var(--tekst-zacht); }
+.gs-rest > summary { padding: 0.7rem 1.1rem; border-top: 1px solid var(--rand); color: var(--blauw); font-weight: 600; cursor: pointer; }
+.gs-rest thead { display: none; }
+.gs-paginas { table-layout: fixed; }  /* vaste kolommen, zodat de rest er recht onder komt */
+.gs-paginas :is(th, td):nth-child(2), .gs-paginas :is(th, td):nth-child(3) { width: 6rem; }
+.gs-paginas :is(th, td):nth-child(4) { width: 9.5rem; }
+.gs-inloggen { margin: 0; padding: 0.75rem 1.1rem 0.75rem 2.2rem; }
+/* Kom je van Beheer bij een deel van een pagina uit (#mail), dan wijst een gele streep aan welk deel. */
+fieldset.groupbox:target { box-shadow: inset 4px 0 0 var(--geel); scroll-margin-top: 1rem; }
 
 /* 'Was er iets bijzonders?' en wat de prognose wist (2.28.0, templates/_iets_bijzonders.html). */
 .cs-iets-bijzonders { margin: 0.6rem 0; padding: 0.75rem 0.9rem; border-left: 4px solid var(--geel); background: #fdf8e1; border-radius: 0 var(--radius) var(--radius) 0; }

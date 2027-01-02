@@ -1,4 +1,4 @@
-/* Start > Agenda (2.34.0, templates/agenda.html; rustiger sinds 2.36.0): wat er als eerste aankomt, een kalender per maand met
+/* Agenda (2.34.0, templates/agenda.html; rustiger sinds 2.36.0): wat er als eerste aankomt, een kalender per maand met
    ernaast de dag die je aanwijst, en de lijsten eronder. En Agenda koppelen (agenda_koppelen.html). De kleuren betekenen overal
    hetzelfde: donkerblauw is een thuiswedstrijd (op de kalender het hele vakje), geel een feest, lichtgeel iets rustigs, en de
    kleur van papier een dag dat de kantine dicht is. */

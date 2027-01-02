@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block titel %}Club instellingen{% endblock %}
+{% block titel %}Teamagenda's{% endblock %}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>{{ self.titel() }}</h1>
 </div>
 {% endblock %}
 {% block inhoud %}
-<p class="subtitel">Koppel de team-agenda's (iCal-links, bijv. van Sportlink), zodat het dashboard laat zien welke dagen er thuis gespeeld wordt.</p>
+<p class="subtitel">Koppel de agenda's van de teams (iCal-links, bijv. van Sportlink). Dan komen hun wedstrijden vanzelf in de Agenda, op de tv en in de prognose.</p>
 
 <div class="kaart">
     <div class="actiebalk">
-        <h2 style="margin:0">Teamagenda's</h2>
+        <h2 style="margin:0">Gekoppelde teams</h2>
         <div style="display:flex; gap:0.5rem">
             <form method="post" action="{{ url_for('club_agenda_controleren') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -24,7 +24,7 @@
     </div>
     <p class="tekst-zacht" style="margin-top:-0.4rem">
         "Controleren" test of de links nog bereikbaar zijn, zonder iets aan te passen.
-        "Nu verversen" haalt de wedstrijden echt op en werkt het dashboard bij
+        "Nu verversen" haalt de wedstrijden echt op
         (gebeurt ook automatisch, elke nacht). Er staan nu
         <strong>{{ aantal_wedstrijden }}</strong> komende wedstrijden in het systeem.
         Bekijk ze, samen met de gespeelde wedstrijden, op

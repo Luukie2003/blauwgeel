@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta
 from helpers.mededelingen import TAG_PATROON
 from helpers.tijd import vandaag_amsterdam
 from helpers.toegang import heeft_sectie_toegang
-from navigatie import NAV_ITEMS
+from navigatie import NAV_ITEMS, volledige_naam
 from rechten import BEHEERDER_ENDPOINTS, ENDPOINT_SECTIE, OPEN_ENDPOINTS
 
 SOORT_EIGEN = "eigen"
@@ -131,8 +131,8 @@ def _nav_item(endpoint):
 
 
 def pagina_keuzes():
-    """[(waarde, label)] voor 'Een pagina uit het menu': alle pagina's in de zijbalk, met de groep erbij."""
-    return [(f"{SOORT_PAGINA}{i['url_endpoint']}", f"{i['groep']} → {i['label']}") for i in NAV_ITEMS]
+    """[(waarde, label)] voor 'Een pagina uit het menu': alle pagina's van de site, met het onderdeel erbij."""
+    return [(f"{SOORT_PAGINA}{i['url_endpoint']}", volledige_naam(i)) for i in NAV_ITEMS]
 
 
 def doel(soort):

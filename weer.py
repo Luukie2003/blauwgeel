@@ -119,7 +119,7 @@ def ververs_weer(db_pad=None, mislukt=None):
     """Haalt de verwachting op en vervangt de inhoud van de
     weer_voorspelling-tabel. Geeft het aantal weggeschreven dagen terug, of
     None als het ophalen mislukte. Geef je een lijst mee als 'mislukt', dan
-    komt de reden daarin (voor de systeemstatus)."""
+    komt de reden daarin (voor de geplande taken)."""
     db_pad = db_pad or DB_PAD
     if not Path(db_pad).exists():
         print("[weer] Database bestaat nog niet -- niets te doen.")
@@ -161,7 +161,7 @@ def ververs_weer(db_pad=None, mislukt=None):
 
 
 def dagelijkse_taak(db_pad=None):
-    """Wat de PythonAnywhere-taak elke dag doet: het weer verversen en de uitkomst vastleggen voor de systeemstatus
+    """Wat de PythonAnywhere-taak elke dag doet: het weer verversen en de uitkomst vastleggen voor de geplande taken
     (taakstatus.py)."""
     import taakstatus
 

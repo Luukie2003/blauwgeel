@@ -1,5 +1,5 @@
 """De bereikbaarheidscontrole (uptime_check.py): één mislukte poging is nog geen storing. Pas als de site na een paar
-pogingen, met een minuut ertussen, nog niet reageert, gaat er een mail uit; een hapering staat wel in de systeemstatus."""
+pogingen, met een minuut ertussen, nog niet reageert, gaat er een mail uit; een hapering staat wel bij de geplande taken."""
 
 from datetime import datetime
 

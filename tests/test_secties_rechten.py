@@ -165,7 +165,7 @@ def test_vrijwilliger_zonder_club_sectie_wordt_geweerd_bij_club_instellingen(cli
 
 def test_vrijwilliger_met_club_sectie_mag_club_instellingen_maar_niet_accounts(client, db):
     """'club' geeft alleen club_instellingen zelf vrij (zie NAV_ITEM_SECTIE in
-    app.py) -- Accounts/Back-ups/Instellingen in dezelfde zijbalkgroep blijven
+    navigatie.py) -- Beheer, met Accounts, Back-ups en Instellingen, blijft
     beheerder-only, ook met deze sectie."""
     _maak_vrijwilliger(db, "wel_club", "club")
     _login(client, "wel_club")
@@ -178,5 +178,5 @@ def test_vrijwilliger_met_club_sectie_mag_club_instellingen_maar_niet_accounts(c
 
     resp = client.get("/", follow_redirects=True)
     assert b'href="/club-instellingen"' in resp.data
-    assert b'href="/accounts"' not in resp.data
-    assert b'href="/backups"' not in resp.data
+    assert b'href="/beheer"' not in resp.data
+    assert b"alleen voor beheerders" in client.get("/beheer", follow_redirects=True).data

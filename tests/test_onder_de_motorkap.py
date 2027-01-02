@@ -30,9 +30,10 @@ def test_bezoeken_aan_de_inlogpagina_krijgen_een_soort(client, db):
     assert soorten == ["bot", "doorverwezen", "direct"]
 
 
-def test_bots_tellen_niet_mee_in_de_statistiek(ingelogde_client, client, db):
+def test_bots_tellen_niet_mee_in_de_statistiek(ingelogde_client, app, db):
+    bot = app.test_client()
     for _ in range(3):
-        client.get("/login", headers={"User-Agent": GOOGLE})
+        bot.get("/login", headers={"User-Agent": GOOGLE})
     tekst = ingelogde_client.get("/gebruiksstatistieken").data.decode()
     assert "door een zoekmachine of ander programma" in tekst and "<strong>3</strong> keer door een zoekmachine" in tekst
     assert "In totaal kwamen er 3 bezoeken van programma" in tekst
@@ -62,11 +63,11 @@ def test_een_traag_deel_van_een_pagina_wordt_apart_bewaard(ingelogde_client, db,
 
 def test_de_statistiek_toont_de_snelheid(ingelogde_client, db):
     for duur in (100, 200, 300, 5000):
-        db.execute("INSERT INTO paginabezoeken (endpoint, weergave_modus, datum, duur_ms) VALUES ('tellen', 'desktop', datetime('now', 'localtime'), ?)", (duur,))
+        db.execute("INSERT INTO paginabezoeken (endpoint, gebruiker_id, weergave_modus, datum, duur_ms) VALUES ('tellen', 1, 'desktop', strftime('%Y-%m-%d %H:%M', 'now', 'localtime'), ?)", (duur,))
     db.execute("INSERT INTO trage_verzoeken (endpoint, duur_ms, datum) VALUES ('prognose_resultaat', 4200, datetime('now', 'localtime'))")
     db.commit()
     tekst = ingelogde_client.get("/gebruiksstatistieken").data.decode()
-    assert "Snelheid" in tekst and "Tellen" in tekst and "Prognose resultaat" in tekst and "4,2 s" in tekst
+    assert "Snelheid" in tekst and "Voorraad tellen" in tekst and "Prognose resultaat" in tekst and "4,2 s" in tekst
 
 
 # ---------- Foutmeldingen ----------

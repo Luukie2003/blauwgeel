@@ -1,7 +1,12 @@
 /* Het beheer van de kantine-tv (1.79.0): een moderne stijl die alleen geldt binnen <div class="kt">, zodat de rest
-   van de site blijft zoals hij is. Bovenaan elke pagina staat _kt_kop.html (de titel, de tv's die aan staan en de
-   tabbladen); daaronder kaarten, tegels, schakelaars en labels. Wat nog met de gewone onderdelen van de site is
+   van de site blijft zoals hij is. Bovenaan elk tabblad staat _kt_kop.html (de titel en de tv's die aan
+   staan); daaronder kaarten, tegels, schakelaars en labels. Wat nog met de gewone onderdelen van de site is
    gebouwd (.kaart, .btn, fieldset.groupbox, tabellen) krijgt hier dezelfde ronde, rustige vormgeving. */
+
+/* Een pagina met een voorbeeld van een dia laadt ook kiosk_scherm_stijl.css, en die zet op :root een paar kleuren voor het
+   donkere tv-scherm. Op de pagina zelf gelden weer de gewone (clubstijl.css), in het voorbeeld die van de tv. */
+html:root { --tekst-zacht: #5f6575; --blauw-donker: #14275e; }
+.kiosk-voorbeeld-venster, .bouwer-venster, .dia-voorbeeld { --tekst-zacht: #b9c2e0; --blauw-donker: #0f1f4d; }
 
 .kt {
     --kt-kaart: #ffffff;
@@ -32,25 +37,6 @@
 /* Het plaatje op de tegel van een griezeldia, zolang de dia zelf nog laadt. */
 .kt-tegel-beeld.kt-tegel-beeld--griezel { background: radial-gradient(ellipse 80% 65% at 50% 38%, #40125a, #08020e 76%); }
 
-/* ---------- De kop met tabbladen ---------- */
-.kt-kop { margin: -0.2rem 0 1.2rem; }
-.kt-kop-rij { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
-.kt-kop h1 { margin: 0; font-size: 1.45rem; font-weight: 700; color: var(--kt-blauw); display: flex; align-items: center; gap: 0.5rem; }
-.kt-kop h1 svg { width: 1.6rem; height: 1.6rem; }
-.kt-kop-rechts { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-.kt-tabs {
-    display: flex; gap: 0.2rem; overflow-x: auto; border-bottom: 1px solid var(--kt-rand);
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
-}
-.kt-tabs::-webkit-scrollbar { display: none; }
-.kt-tab {
-    display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.6rem 0.9rem 0.7rem; white-space: nowrap;
-    color: var(--kt-zacht); font-weight: 600; font-size: 0.95rem; border-bottom: 3px solid transparent; margin-bottom: -1px;
-    border-radius: 8px 8px 0 0;
-}
-.kt-tab svg { width: 1.1rem; height: 1.1rem; }
-.kt-tab:hover { color: var(--kt-tekst); background: var(--kt-blauw-licht); text-decoration: none; }
-.kt-tab.actief { color: var(--kt-blauw); border-bottom-color: var(--kt-geel); }
 .kt-subtabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0 0 1rem; }
 
 /* ---------- Kaarten en indeling ---------- */

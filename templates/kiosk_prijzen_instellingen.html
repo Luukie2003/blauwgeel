@@ -1,13 +1,12 @@
 {% extends basis_template %}
 {% block titel %}Prijzenscherm instellen{% endblock %}
+{% block venster_titel %}{% set kt_titel = "Prijzenscherm" %}{% include '_kt_kop.html' %}{% endblock %}
 {% block inhoud %}
 <div class="kt">
-{% include '_kt_kop.html' %}
-
+{% include "_kiosk_prijzen_subnav.html" %}
 <p class="subtitel">
     Vink aan welke producten op het prijzenscherm getoond moeten worden en sla in één keer alles op.
 </p>
-{% include "_kiosk_prijzen_subnav.html" %}
 
 {% if op_de_tv %}
 <div class="kaart" id="uitverkocht">
@@ -47,7 +46,7 @@
     <h2 style="margin-top:0">Wedstrijddag-welkomstbanner</h2>
     <p class="tekst-zacht" style="margin-top:-0.4rem">
         Speelt de club vandaag thuis (volgens de agenda uit
-        <a href="{{ url_for('club_instellingen') }}">Club instellingen</a>), dan toont het prijzenscherm
+        <a href="{{ url_for('club_instellingen') }}">Teamagenda's</a>), dan toont het prijzenscherm
         deze tekst als banner bovenaan, en af en toe ook groot in beeld. Gebruik <code>{tegenstander}</code>
         als plaatshouder -- die wordt automatisch vervangen door de naam uit de agenda, bijv. "Welkom Haren!".
         Is de aanvangstijd bekend, dan is de banner actief vanaf een uur voor aanvang tot een uur voor de

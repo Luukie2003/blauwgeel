@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block titel %}Tv's · Kantine-tv{% endblock %}
+{% block venster_titel %}{% set kt_titel = "Tv's" %}{% include '_kt_kop.html' %}{% endblock %}
 {% block inhoud %}
 {# Tv's (1.79.0): per gekoppelde tv kiezen wat hij toont en hoe groot, opnieuw laden of ontkoppelen; een nieuwe tv
    koppelen; en de vaste adressen van de drie schermen, met een live voorbeeld en QR-code. #}
 <div class="kt">
-{% include '_kt_kop.html' %}
 {% from '_kt_ikonen.html' import ikoon %}
 <style>
     .kt-tv-velden { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.6rem; margin-top: 0.8rem; }

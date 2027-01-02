@@ -36,7 +36,7 @@ def test_een_nieuwe_module_heeft_hoofdnummer_0():
 
 def test_elke_menugroep_komt_in_het_overzicht_voor():
     """Komt er een nieuwe groep in het menu, dan hoort die ook een module te krijgen (zie CLAUDE.md)."""
-    sleutel = {"Start": "Overzicht", "Beheer": "beheer"}
+    sleutel = {"Agenda": "Wedstrijdagenda"}
     namen = " | ".join(m["naam"] for m in MODULES).lower()
     for groep in NAV_GROEP_VOLGORDE:
         assert sleutel.get(groep, groep).lower() in namen, f"geen module voor menugroep {groep!r}"

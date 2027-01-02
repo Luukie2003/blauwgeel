@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titel %}Aanmeldingen · Club van 20{% endblock %}
+{% block titel %}Aanmeldingen{% endblock %}
 {% block venster_titel %}
 <div class="cs-titel">
     <h1>{{ self.titel() }}</h1>
@@ -13,7 +13,6 @@
 </p>
 
 <div class="actiebalk" style="justify-content:flex-start; gap:0.5rem; margin-bottom:1rem">
-    <a href="{{ url_for('club_van_20_overzicht') }}" class="btn btn-rand">&larr; Alle leden</a>
     <a href="{{ url_for('club_van_20_instellingen') }}" class="btn btn-rand">Instellingen aanmelden</a>
     <a href="{{ url_for('club_van_20_aanmelden') }}" class="btn btn-rand" target="_blank" rel="noopener">Aanmeldformulier &nearr;</a>
 </div>

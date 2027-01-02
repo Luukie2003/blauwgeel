@@ -334,8 +334,8 @@ def meet_opslag():
 
 
 def dagelijkse_taak(argv=()):
-    """Wat de PythonAnywhere-taak elke dag doet. Geeft de exitcode terug (0 = goed). De uitkomst komt ook in de
-    systeemstatus (taakstatus.py)."""
+    """Wat de PythonAnywhere-taak elke dag doet. Geeft de exitcode terug (0 = goed). De uitkomst komt ook bij de
+    geplande taken (taakstatus.py)."""
     if "--herstelcontrole" in argv:
         # Los een herstelcontrole draaien op de nieuwste back-up, bijv. na een wijziging.
         bestanden = sorted(BACKUP_MAP.glob("voorraad-????-??-??.db"))

@@ -134,13 +134,13 @@ def test_de_margepagina_met_een_onbekende_periode_gebruikt_de_standaard(ingelogd
     assert "Laatste 13 weken" in ingelogde_client.get("/rapporten/marge?weken=abc").data.decode()
 
 
-def test_de_marge_is_alleen_voor_beheerders_en_staat_in_het_menu(ingelogde_client, app, db):
-    assert 'href="/rapporten/marge"' in ingelogde_client.get("/").data.decode()
+def test_de_marge_is_alleen_voor_beheerders_en_staat_bij_de_rapporten(ingelogde_client, app, db):
+    assert 'href="/rapporten/marge"' in ingelogde_client.get("/rapporten").data.decode()
     _maak_vrijwilliger(db, "bakker", "voorraad")
     klant = app.test_client()
     _login(klant, "bakker")
     assert "alleen voor beheerders" in klant.get("/rapporten/marge", follow_redirects=True).data.decode()
-    assert 'href="/rapporten/marge"' not in klant.get("/").data.decode()
+    assert 'href="/rapporten/marge"' not in klant.get("/rapporten").data.decode()
 
 
 # ---------- Derving ----------

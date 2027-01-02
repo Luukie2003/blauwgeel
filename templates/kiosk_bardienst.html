@@ -1,16 +1,13 @@
 {% extends "base.html" %}
 {% block titel %}Bardienst{% endblock %}
+{% block venster_titel %}{% set kt_titel = "Prijzenscherm" %}{% include '_kt_kop.html' %}{% endblock %}
 {% block inhoud %}
 <div class="kt">
-{% include '_kt_kop.html' %}
-<h1>Bardienst</h1>
+{% include "_kiosk_prijzen_subnav.html" %}
 <p class="subtitel">
     Plan per dag wie er bardienst heeft; het prijzenscherm toont dit vanzelf onderaan in een
     gele balk zodra de klok in de ingestelde tijd valt.
-    <a href="{{ url_for('kiosk_prijzen_instellingen') }}">&larr; Terug naar Prijzenscherm &amp; acties</a>
 </p>
-
-{% include "_kiosk_prijzen_subnav.html" %}
 
 <div class="kaart" style="max-width:760px">
     <h2 style="margin-top:0">Nieuwe bardienst</h2>

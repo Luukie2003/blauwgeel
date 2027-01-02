@@ -81,7 +81,7 @@ def motm_resultaat_klopt(uitslag, resultaat):
 
 def bereken_wedstrijd_geschiedenis(db, limiet=25, inclusief_afgelast=False):
     """De laatst gespeelde wedstrijden (alle teams, thuis en uit) --
-    gedeeld tussen de Wedstrijden-pagina en Club instellingen. Afgelaste
+    gedeeld tussen de Wedstrijden-pagina en Teamagenda's. Afgelaste
     wedstrijden zijn niet gespeeld en doen niet mee, behalve met
     inclusief_afgelast=True (de Wedstrijden-pagina, waar je een afgelasting
     ook achteraf kunt zetten of terugdraaien)."""
@@ -108,7 +108,7 @@ OVERIG_TEAM = "Overig"  # een zelf toegevoegde wedstrijd van een team zonder gek
 
 
 def agenda_teams(db):
-    """De teams met een gekoppelde agenda (Club instellingen), op naam."""
+    """De teams met een gekoppelde agenda (Beheer > Teamagenda's), op naam."""
     return [r[0] for r in db.execute(
         "SELECT DISTINCT team FROM agenda_feeds WHERE team IS NOT NULL AND team != '' ORDER BY team COLLATE NOCASE"
     ).fetchall()]

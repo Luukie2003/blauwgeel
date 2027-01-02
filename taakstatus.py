@@ -1,7 +1,7 @@
-"""Systeemstatus: wanneer elke geplande taak op PythonAnywhere voor het laatst heeft gedraaid en gelukt is. Zo valt een
+"""Wanneer elke geplande taak op PythonAnywhere voor het laatst heeft gedraaid en gelukt is. Zo valt een
 taak op die stilletjes mislukt (een agenda-link die niet meer werkt, een weerbericht dat niet binnenkomt) of die helemaal
 niet meer draait. Alleen voor de systeembeheerder, het account dat eigenaar is (zie mail.systeembeheerder_adres): op
-Beheer > Systeemstatus, bij 'Wat moet er nu?' en met één mail per probleem.
+Beheer > Geplande taken, bij 'Wat moet er nu?' en met één mail per probleem.
 
 Elke taak meldt zich aan het eind met registreer(). Daarbij wordt ook gekeken of een ándere taak te lang niet gelukt is:
 zolang er nog één taak draait (de bereikbaarheidscontrole draait elk uur), valt een stilgevallen taak dus op.
@@ -152,7 +152,7 @@ def meld_problemen(conn, nu=None):
             regels.append(f"  De laatste keer ({leesbaar(t['laatst_gedraaid'])}): {t['melding']}")
     regels += [
         "",
-        f"Bekijk de systeemstatus: {SITE_URL}/beheer/systeemstatus",
+        f"Bekijk de geplande taken: {SITE_URL}/beheer/systeemstatus",
         "",
         "Je krijgt deze mail één keer per probleem; zodra de taak weer lukt, staat hij weer op groen. "
         "Deze mail gaat alleen naar de systeembeheerder.",

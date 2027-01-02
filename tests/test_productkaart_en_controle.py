@@ -141,14 +141,13 @@ def test_de_pagina_alleen_voor_beheerders(ingelogde_client, client, db):
     _product(db, "Onder Inkoop", inkoopprijs=60.0)
     tekst = ingelogde_client.get("/producten/gegevenscontrole").data.decode()
     assert "Verkoopprijs onder de inkoopprijs" in tekst and "Onder Inkoop" in tekst
-    menu = ingelogde_client.get("/").data.decode()
-    assert 'href="/producten/gegevenscontrole"' in menu
+    assert 'href="/producten/gegevenscontrole"' in ingelogde_client.get("/producten").data.decode()  # als tabblad
 
     _maak_vrijwilliger(db, "vrijwilliger", "voorraad")
     ander = client.application.test_client()
     _login(ander, "vrijwilliger")
     assert "alleen voor beheerders" in ander.get("/producten/gegevenscontrole", follow_redirects=True).data.decode()
-    assert 'href="/producten/gegevenscontrole"' not in ander.get("/").data.decode()
+    assert 'href="/producten/gegevenscontrole"' not in ander.get("/producten").data.decode()
 
 
 # ---------- Kaartbetalingen en Omzet en kassa ----------

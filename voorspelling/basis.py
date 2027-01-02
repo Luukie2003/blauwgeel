@@ -51,7 +51,7 @@ _LEGE_DAG = {
     "teams": (), "weekend": False,
 }
 
-# Per groep (bijv. 'UC', zie Start > Agenda) leert het model een bijstelling bovenop de soort (druk of rustig):
+# Per groep (bijv. 'UC', zie Agenda) leert het model een bijstelling bovenop de soort (druk of rustig):
 # een effect 'groep:uc' dat bij 0 begint. Zo leren 'UC Lunch' en 'UC Activiteit' samen hoe UC afwijkt van een
 # gemiddeld evenement van die soort, ook als het aantal mensen niet bekend is.
 GROEP_PREFIX = "groep:"
@@ -328,7 +328,7 @@ def lees_kalender(db, van, tot):
 
 
 def lees_evenementen(db, van, tot):
-    """{datum (tekst): [(naam, soort, groep, personen), ...]} van de evenementen van van t/m tot (date-objecten), zie Start >
+    """{datum (tekst): [(naam, soort, groep, personen), ...]} van de evenementen van van t/m tot (date-objecten), zie
     Agenda. Soort is 'druk' of 'rustig'; groep is bijv. 'UC' of None; personen is het aantal mensen of None."""
     uitkomst = {}
     try:

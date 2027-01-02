@@ -109,7 +109,7 @@ KOLOM_MIGRATIES = [
     ("evenementen", "niet_nodig", "TEXT NOT NULL DEFAULT ''"),
     ("evenementen", "besteld_op", "TEXT"),
     # De agenda (2.34.0, zie evenementen.py): wat voor iets het is ('feest', 'toernooi', ...), voor hoeveel mensen, en wat je
-    # erover moet weten. klaargezet: iemand is er bij Start > Feesten mee bezig; de tijden alleen zeggen dat niet meer, want
+    # erover moet weten. klaargezet: iemand is er bij Agenda > Feesten mee bezig; de tijden alleen zeggen dat niet meer, want
     # die vul je sinds 2.34.0 ook op de agenda in.
     ("evenementen", "type", "TEXT"),
     ("evenementen", "personen", "INTEGER"),
@@ -862,7 +862,7 @@ def _m9_eenheden_in_de_vaste_schrijfwijze(db):
 
 
 def _m10_feesten_met_tijden_zijn_klaargezet(db):
-    """Tot 2.34.0 vulde je de tijden van een evenement alleen in bij Start > Feesten, en was een evenement met een begintijd
+    """Tot 2.34.0 vulde je de tijden van een evenement alleen in bij Agenda > Feesten, en was een evenement met een begintijd
     dus een feest waar iemand mee bezig was. Nu kan dat ook op de agenda en staat het apart (klaargezet)."""
     db.execute("UPDATE evenementen SET klaargezet = 1 WHERE begin_tijd IS NOT NULL")
 
@@ -902,7 +902,7 @@ def migreer_genummerd(db):
 
 
 def _migreer_taakstatus(db):
-    """De systeemstatus (taakstatus.py): de tabel met een rij per geplande taak. De tabel staat bewust daar en niet in
+    """De geplande taken (taakstatus.py): de tabel met een rij per taak. De tabel staat bewust daar en niet in
     schema.sql: de taken zelf (die buiten de app draaien) maken hem ook aan als hij er nog niet is."""
     taakstatus.zorg_voor_tabel(db)
 

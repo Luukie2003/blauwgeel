@@ -1,10 +1,15 @@
 {% extends "base.html" %}
+{% from '_iconen.html' import icoon %}
 {# Wat er verandert als je de geplakte stand overneemt (2.30.0, standen_plakken.py). Alleen te zien als er iets na te kijken
    valt: teams die erbij komen of eraf gaan, een oude stand, of een poule die de site niet herkent. #}
-{% block titel %}Stand overnemen · Kantine-tv{% endblock %}
+{% block titel %}Stand overnemen{% endblock %}
+{% block venster_titel %}
+<a href="{{ url_for('kiosk_diashow') }}" class="cs-terug">{{ icoon('terug') }}Diashow</a>
+<div class="cs-titel"><h1>{{ self.titel() }}</h1></div>
+{% endblock %}
 {% block inhoud %}
 <div class="kt">
-{% include '_kt_kop.html' %}
+<link rel="stylesheet" href="{{ url_for('static', filename='kantine_tv_beheer.css') }}?v={{ kt_stijl_versie }}">
 <form method="post" action="{{ url_for('kiosk_stand_plakken') }}" id="stand-overnemen">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <textarea name="tekst" hidden>{{ tekst }}</textarea>

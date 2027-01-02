@@ -11,8 +11,10 @@ document.addEventListener("click", function (e) {
 });
 
 document.addEventListener("click", function (e) {
-    if (e.target.closest("#zijbalk-toggle")) {
-        document.getElementById("app-zijbalk").classList.toggle("open");
+    var menuknop = e.target.closest("#zijbalk-toggle");
+    if (menuknop) {
+        var menuOpen = document.getElementById("app-zijbalk").classList.toggle("open");
+        menuknop.setAttribute("aria-expanded", menuOpen ? "true" : "false");
     }
     // Eenvoudige weergave: "Alle onderdelen" klapt het hele menu onder de favorieten uit en weer in.
     var alles = e.target.closest("#zijbalk-alles-knop");
@@ -24,38 +26,19 @@ document.addEventListener("click", function (e) {
 });
 
 // ---------- Zijbalk: één groep tegelijk open ----------
-// Alleen de groep met de pagina waar je nu bent staat open; de rest is dicht. Klik je op een
-// andere groep, dan klapt die open en de vorige dicht (een accordeon), zodat het menu nooit
-// uitgroeit tot een lange lijst. Een groep die je zelf dichtklikt blijft dicht tot je naar een
-// andere pagina gaat. Er wordt bewust niets onthouden: elke pagina begint weer overzichtelijk.
-//
-// Dit script staat vóór de zijbalk in de HTML (zie base.html), dus de groepen bestaan nog niet
-// op het moment dat dit script geparsed wordt -- vandaar dat alles tot na DOMContentLoaded wacht.
-document.addEventListener("DOMContentLoaded", function () {
-    var groepen = document.querySelectorAll(".zijbalk-groep");
-    if (!groepen.length) return;
-
-    // De sleutel van de vorige versie (meerdere groepen onthouden) is niet meer nodig.
-    try { localStorage.removeItem("zijbalk-open-groepen"); } catch (e) { /* niet erg */ }
-
-    function zet(groep, open) {
-        groep.classList.toggle("dicht", !open);
-        var knop = groep.querySelector(".zijbalk-groepkop");
-        if (knop) knop.setAttribute("aria-expanded", open ? "true" : "false");
-    }
-
-    groepen.forEach(function (groep) {
-        var heeftActieveLink = !!groep.querySelector("a.actief");
-        groep.classList.toggle("heeft-actief", heeftActieveLink);
-        zet(groep, heeftActieveLink);
-    });
-
-    document.addEventListener("click", function (e) {
-        var knop = e.target.closest(".zijbalk-groepkop");
-        if (!knop) return;
-        var groep = knop.closest(".zijbalk-groep");
-        var openen = groep.classList.contains("dicht");
-        groepen.forEach(function (andere) { zet(andere, andere === groep && openen); });
+// De pagina komt al binnen met alleen de groep open waar je nu bent (zie base.html). Klik je op een andere groep, dan
+// klapt die open en de vorige dicht (een accordeon), zodat het menu nooit uitgroeit tot een lange lijst. Een groep die je
+// zelf dichtklikt blijft dicht tot je naar een andere pagina gaat. Er wordt bewust niets onthouden: elke pagina begint
+// weer overzichtelijk. Een onderdeel met maar één regel is een gewone link en heeft geen knop.
+document.addEventListener("click", function (e) {
+    var knop = e.target.closest("button.zijbalk-groepkop");
+    if (!knop) return;
+    var groep = knop.closest(".zijbalk-groep");
+    var openen = groep.classList.contains("dicht");
+    document.querySelectorAll("button.zijbalk-groepkop").forEach(function (andere) {
+        var open = andere === knop && openen;
+        andere.closest(".zijbalk-groep").classList.toggle("dicht", !open);
+        andere.setAttribute("aria-expanded", open ? "true" : "false");
     });
 });
 

@@ -23,7 +23,7 @@ def test_pagina_toont_komende_en_gespeelde_wedstrijden(ingelogde_client, db):
 
 
 def test_vrijwilliger_mag_wedstrijden_pagina_wel_bekijken(client, db, csrf):
-    """In tegenstelling tot Club instellingen (beheerder-only) is deze
+    """In tegenstelling tot Teamagenda's (beheerder-only) is deze
     pagina voor iedereen -- staat in het Beeld-menu, niet Accounts."""
     db.execute(
         "INSERT INTO gebruikers (naam, wachtwoord_hash, rol, aangemaakt_op) "

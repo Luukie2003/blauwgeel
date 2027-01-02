@@ -2,7 +2,7 @@
 komende wedstrijden in de database, zodat het dashboard kan laten zien welk
 weekend het druk wordt -- handig om de verwachte omzet mee in te schatten.
 
-De feed-links worden beheerd via Club instellingen in de app (tabel
+De feed-links worden beheerd via Beheer > Teamagenda's in de app (tabel
 agenda_feeds) -- dit script leest ze rechtstreeks uit de database, er is
 geen los configbestand meer nodig.
 
@@ -157,7 +157,7 @@ def _haal_feed_op_met_pogingen(url, pogingen):
 
 def controleer_feeds(urls):
     """Test elke feed-link zonder de database te wijzigen -- voor de
-    'Controleren'-knop in Club instellingen."""
+    'Controleren'-knop bij Teamagenda's."""
     resultaten = []
     for url in urls:
         try:
@@ -347,7 +347,7 @@ def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1, weg=None):
     teamnaam per feed bij zodra die bekend is. Geeft het aantal nieuw
     toegevoegde wedstrijden terug, of None als er geen feeds zijn
     ingesteld. Geef je een lijst mee als 'mislukt', dan komt daar per feed
-    die niet lukte {"feed", "team", "fout"} in (voor de systeemstatus), en
+    die niet lukte {"feed", "team", "fout"} in (voor de geplande taken), en
     als 'weg' de wedstrijden die van de site verdwenen omdat de agenda ze
     niet meer heeft (zie _markeer_verdwenen_wedstrijden).
     pogingen: hoe vaak een feed met een netwerkfout geprobeerd wordt (zie
@@ -445,7 +445,7 @@ def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1, weg=None):
 
 
 def dagelijkse_taak(db_pad=None):
-    """Wat de PythonAnywhere-taak elke dag doet: de agenda's verversen en de uitkomst vastleggen voor de systeemstatus
+    """Wat de PythonAnywhere-taak elke dag doet: de agenda's verversen en de uitkomst vastleggen voor de geplande taken
     (taakstatus.py), met de teams waarvan de agenda-link niet lukte."""
     import taakstatus
 

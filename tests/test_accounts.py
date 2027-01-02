@@ -265,6 +265,7 @@ def test_laatst_actief_leesbaar():
 
     nu = datetime(2026, 10, 14, 15, 0)
     assert format_laatst_actief("2026-10-14 09:05", nu) == "vandaag 09:05"
+    assert format_laatst_actief("2026-10-14 09:05:30", nu) == "vandaag 09:05"  # met seconden mag ook
     assert format_laatst_actief("2026-10-13 21:40", nu) == "gisteren 21:40"
     assert format_laatst_actief("2026-10-10 12:00", nu) == "4 dagen geleden"
     assert format_laatst_actief("2026-09-01 12:00", nu) == "01-09-2026"

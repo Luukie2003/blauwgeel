@@ -60,14 +60,15 @@ from helpers import (
     secties_lijst,
     stemming_is_open,
 )
-from navigatie import (  # noqa: F401
+from navigatie import (
+    bouw_menu,
     favoriete_items,
     NAV_GROEP_ALLEEN_BEHEERDER,
-    NAV_GROEP_ICOON,
     NAV_GROEP_SECTIE,
     NAV_ITEM_ALLEEN_BEHEERDER,
     NAV_ITEM_ALLEEN_EIGENAAR,
     NAV_ITEM_SECTIE,
+    NAV_ITEM_VOOR_IEDEREEN,
     NAV_ITEMS,
 )
 from rechten import (  # noqa: F401
@@ -309,8 +310,10 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
     def _nav_item_zichtbaar(item, gebruiker_rol, gebruiker_secties):
         # Een los item-vlak (NAV_ITEM_SECTIE) wint altijd van de groepregels
         # hieronder -- daarmee kan 1 item uit een verder beheerder-only groep
-        # (bijv. "Club instellingen" in de groep "Beheer") toch aan een
+        # (bijv. "Teamagenda's" in de groep "Beheer") toch aan een
         # vrijwilliger met de juiste sectie getoond worden.
+        if item["url_endpoint"] in NAV_ITEM_VOOR_IEDEREEN:
+            return True
         if item["url_endpoint"] in NAV_ITEM_ALLEEN_EIGENAAR:
             return bool(session.get("eigenaar"))
         if item["url_endpoint"] in NAV_ITEM_ALLEEN_BEHEERDER:
@@ -323,7 +326,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
         return True
 
     # De zoekfunctie (routes/zoeken.py) zoekt ook in de pagina's van de app zelf,
-    # en mag alleen de pagina's tonen die dit account in de zijbalk ziet.
+    # en mag alleen de pagina's tonen die dit account mag zien.
     app.extensions["zichtbare_nav_items"] = lambda: [
         item
         for item in NAV_ITEMS
@@ -356,7 +359,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
                 if gebruiker:
                     eenvoudig = bool(gebruiker["eenvoudig"])
                     favorieten = favoriete_items(zichtbare_nav_items, gebruiker["favorieten"])
-                # Aantal aanmeldingen dat op goedkeuring wacht, als badge in de zijbalk.
+                # Aantal aanmeldingen dat op goedkeuring wacht, als getal in het menu en op het tabblad.
                 if heeft_sectie_toegang(gebruiker_rol, gebruiker_secties, "club_van_20"):
                     club_aanmeldingen_open = aantal_openstaand(get_db())
         sectie_toegang = {
@@ -364,9 +367,9 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
         }
         return {
             "nav_items": zichtbare_nav_items,
+            "menu": bouw_menu(zichtbare_nav_items, request.endpoint, {"club_van_20_aanmeldingen": club_aanmeldingen_open}),
             "eenvoudig": eenvoudig,
             "favoriete_nav": favorieten,
-            "nav_groep_icoon": NAV_GROEP_ICOON,
             "sectie_toegang": sectie_toegang,
             "club_aanmeldingen_open": club_aanmeldingen_open,
             "actieve_nav": actieve_nav,
@@ -454,17 +457,18 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
 
     @app.after_request
     def log_paginabezoek(response):
-        """Registreert paginabezoeken voor Club > Gebruiksstatistieken (zie
+        """Registreert paginabezoeken voor Beheer > Gebruiksstatistieken (zie
         routes/gebruik.py) -- alleen gewone volledige paginabezoeken tellen
         mee: een echte GET-navigatie (geen AJAX-fetch die maar een stukje
         JSON ophaalt), geen technisch/polling-verkeer (zie
-        GEBRUIK_NIET_LOGGEN hierboven) en geen foutpagina's (status >= 400),
-        want de view heeft dan mogelijk niet eens gecommit."""
+        GEBRUIK_NIET_LOGGEN hierboven) en alleen een pagina die er ook kwam:
+        geen foutpagina en (sinds 2.38.0) geen doorverwijzing, zoals naar de
+        inlogpagina als je nog niet bent ingelogd."""
         start = g.get("verzoek_start")
         duur_ms = round((time.perf_counter() - start) * 1000) if start is not None else None
         if (
             request.method == "GET"
-            and response.status_code < 400
+            and 200 <= response.status_code < 300
             and request.endpoint is not None
             and request.endpoint not in GEBRUIK_NIET_LOGGEN
             and not is_ajax_verzoek()
@@ -514,7 +518,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
 
     def _ontvanger_foutmeldingen():
         """Alleen de systeembeheerder (mail.systeembeheerder_adres). Heeft die geen e-mailadres, dan het vaste adres
-        voor meldingen (Club > Instellingen), en anders het standaardadres."""
+        voor meldingen (Beheer > Mail en privacy), en anders het standaardadres."""
         try:
             db = get_db()
             adres = mail.systeembeheerder_adres(db)
@@ -567,6 +571,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
         auth,
         barcodes,
         bardienstrapport,
+        beheer,
         bestellijst,
         boeken,
         boodschappenlijst,
@@ -620,6 +625,7 @@ def create_app(database_path=None, admin_wachtwoord=None, sjablonen_voorladen=Fa
     auth.register_routes(app)
     barcodes.register_routes(app)
     bardienstrapport.register_routes(app)
+    beheer.register_routes(app)
     bestellijst.register_routes(app)
     boeken.register_routes(app)
     boodschappenlijst.register_routes(app)

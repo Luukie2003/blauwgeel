@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 BEWAARTERMIJNEN = [
     # Voor de gebruiksstatistieken -- zie de privacyverklaring ("2 jaar").
     ("paginabezoeken", "datum", 730, None),
-    # Wie wat deed (Club > Logboek).
+    # Wie wat deed (Beheer > Logboek).
     ("logboek", "datum", 730, None),
     # Tellers van mislukte inlogpogingen. Een nog lopende blokkade blijft staan.
     ("login_pogingen", "laatste_poging", 30, "(geblokkeerd_tot IS NULL OR geblokkeerd_tot < :nu)"),

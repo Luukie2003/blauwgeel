@@ -5,6 +5,7 @@ from flask import current_app, jsonify, render_template, request, session, url_f
 import barcodes
 from database import get_db
 from helpers import euros, heeft_sectie_toegang
+from navigatie import zoekt_op
 
 MIN_TEKENS = 2
 LIMIET_LIVE = 4
@@ -79,11 +80,10 @@ def zoek_alles(db, term, rol, secties, nav_items, limiet):
     voorwaarden = "naam LIKE :p ESCAPE '\\' OR opmerking LIKE :p ESCAPE '\\'" + (" OR datum LIKE :d" if datum else "")
 
     # Pagina's van de app zelf ("kassa tellen", "back-ups", ...)
-    laag = term.lower()
     toevoegen(
         "Pagina's",
-        [i for i in nav_items if laag in i["label"].lower() or laag in i["groep"].lower()],
-        lambda i: {"titel": i["label"], "detail": i["groep"], "url": url_for(i["url_endpoint"])},
+        [i for i in nav_items if zoekt_op(i, term)],
+        lambda i: {"titel": i["label"], "detail": "" if i["groep"] == i["label"] else i["groep"], "url": url_for(i["url_endpoint"])},
     )
 
     if mag("voorraad"):

@@ -279,9 +279,9 @@ class TestKluisRechten:
         _maak_vrijwilliger(db, "kassa_vrijwilliger3", "kassa")
         _login(client, "kassa_vrijwilliger3")
 
-        resp = client.get("/")
+        resp = client.get("/kassa/tellen")
         assert resp.status_code == 200
-        assert b'href="/kluis/tellen"' not in resp.data
+        assert b"/kluis/" not in resp.data
 
     def test_kluis_groep_verschijnt_in_zijbalk_voor_beheerder(self, ingelogde_client):
         resp = ingelogde_client.get("/")

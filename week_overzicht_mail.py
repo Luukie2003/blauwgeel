@@ -75,7 +75,7 @@ def bouw_mailtekst(overzicht):
 
 
 def main(nu=None):
-    """De taak van elke ochtend. De uitkomst komt ook in de systeemstatus (taakstatus.py)."""
+    """De taak van elke ochtend. De uitkomst komt ook bij de geplande taken (taakstatus.py)."""
     if (nu or datetime.now()).weekday() != 0:
         print("Geen maandag -- niets te doen.")
         taakstatus.registreer("weekoverzicht", True, "Geen maandag, niets te doen")

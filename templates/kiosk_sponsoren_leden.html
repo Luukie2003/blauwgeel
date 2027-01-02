@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block titel %}Dia's · Kantine-tv{% endblock %}
+{% block venster_titel %}{% set kt_titel = "Dia's" %}{% include '_kt_kop.html' %}{% endblock %}
 {% block inhoud %}
 {# Dia's (1.79.0): links de mappen (met één klik aan of uit), rechts elke dia als tegel met een plaatje van hoe hij
    eruitziet, een schakelaar, Nu groot, Voorbeeld en Bewerken. Per map: de mappen die aan staan eerst, dan Algemeen,
    dan de mappen die uit staan. Filteren en zoeken gebeurt in de browser. #}
 <div class="kt">
-{% include '_kt_kop.html' %}
 {% from '_kt_ikonen.html' import ikoon %}
 {% set terug_dias = url_for('kiosk_sponsoren_leden') %}
 {% set map_status_label = {'aan': ('Aan', 'kt-pil--aan'), 'uit': ('Uit', 'kt-pil--uit'), 'straks': ('Straks', 'kt-pil--blauw'), 'voorbij': ('Voorbij', 'kt-pil--uit')} %}

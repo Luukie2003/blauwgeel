@@ -1,4 +1,4 @@
-"""Kaartjes printen: de instellingen (ontwerp, hardlopers, vellen, kleur), de pagina en de pdf."""
+"""Turfkaartjes: de instellingen (ontwerp, hardlopers, vellen, kleur), de pagina en de pdf."""
 
 import re
 
@@ -194,7 +194,7 @@ def test_pagina_toont_de_ontwerpen_en_de_hardlopers(ingelogde_client):
         assert f'value="{optie.sleutel}"' in tekst and f"{optie.breedte} &times; {optie.hoogte} mm" in tekst
     assert "Pils tap" in tekst and 'name="hardlopers"' in tekst and 'name="vellen"' in tekst and 'name="zwartwit"' in tekst
     assert "/kaartjes/pdf?voorbeeld=1" in tekst  # het voorbeeld in de pagina
-    assert "Kaartjes printen" in tekst
+    assert "<h1>Turfkaartjes</h1>" in tekst
 
 
 def test_opslaan_via_de_pagina(ingelogde_client, db):

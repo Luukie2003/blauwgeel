@@ -116,4 +116,4 @@ def test_pagina_en_menu_zijn_niet_voor_vrijwilligers(client, db):
     client.post("/login", data={"naam": "vrijwilliger", "wachtwoord": "geheim123", "csrf_token": _csrf(client)})
 
     assert client.get("/rapporten/bardiensten").status_code == 302
-    assert b"Omzet per bardienst" not in client.get("/rapporten/seizoenen").data  # niet in de zijbalk
+    assert b"Omzet per bardienst" not in client.get("/rapporten").data  # en hij staat er ook niet bij

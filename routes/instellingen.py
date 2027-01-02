@@ -68,7 +68,7 @@ def register_routes(app):
             privacy_contact=rij["privacy_contact"] if rij else None,
         )
 
-    # ---------- Club instellingen (teamagenda's) ----------
+    # ---------- Teamagenda's (Beheer) ----------
 
     @app.route("/club-instellingen")
     def club_instellingen():
