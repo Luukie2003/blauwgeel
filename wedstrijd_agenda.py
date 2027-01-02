@@ -256,7 +256,9 @@ def zet_volgen(db, gebruiker_id, getoond, gekozen, vandaag):
 
 def teams_om_te_volgen(db, vandaag):
     """De teams met een gekoppelde agenda en die waarvan er nog een wedstrijd komt: eerst 1, 2 en 3, dan de rest op naam."""
-    komend = {r["team"] for r in db.execute("SELECT DISTINCT team FROM wedstrijden WHERE datum >= ?", (vandaag.isoformat(),))}
+    komend = {r["team"] for r in db.execute(
+        "SELECT DISTINCT team FROM wedstrijden WHERE datum >= ? AND afgelast_bron IS NOT 'weg'", (vandaag.isoformat(),)
+    )}
     teams = (komend | set(agenda_teams(db))) - {None, ""}
 
     def volgorde(team):
@@ -276,7 +278,7 @@ def wedstrijden_met_keuze(db, gebruiker_id, van, tot=None):
         """SELECT w.id, w.datum, w.tijd, w.team, w.omschrijving, w.thuis, w.afgelast, w.handmatig, w.locatie,
                   a.bardienst, a.erbij
            FROM wedstrijden w LEFT JOIN wedstrijd_aanwezig a ON a.wedstrijd_id = w.id AND a.gebruiker_id = ?
-           WHERE w.datum >= ? AND w.datum <= ?
+           WHERE w.datum >= ? AND w.datum <= ? AND w.afgelast_bron IS NOT 'weg'
            ORDER BY w.datum, COALESCE(NULLIF(w.tijd, ''), '99:99'), w.team, w.id""",
         (gebruiker_id, van.isoformat(), tot.isoformat() if tot else "9999-12-31"),
     ):

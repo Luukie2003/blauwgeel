@@ -16,7 +16,7 @@ virtualenv nodig)."""
 import re
 import sqlite3
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -171,47 +171,67 @@ def controleer_feeds(urls):
 def _werk_afgelasting_bij(conn, team, wedstrijden):
     """Wedstrijden die al in de database stonden: zet ze op afgelast als de agenda dat
     nu meldt, en haal een afgelasting weg die alleen de agenda had gezet als de agenda
-    weer zegt dat de wedstrijd gewoon doorgaat. Wat iemand handmatig heeft gekozen
-    (afgelast of juist "toch spelen") blijft staan."""
+    weer zegt dat de wedstrijd gewoon doorgaat. Ook een wedstrijd die een tijd niet in de
+    agenda stond ('weg', zie _markeer_verdwenen_wedstrijden) komt zo terug. Wat iemand
+    handmatig heeft gekozen (afgelast of juist "toch spelen") blijft staan. Geeft de
+    (datum, omschrijving) terug van wat er weer doorgaat."""
+    terug = set()
     for wedstrijd in wedstrijden:
+        sleutel = (wedstrijd["datum"], wedstrijd["omschrijving"])
         if wedstrijd["afgelast"]:
             conn.execute(
                 """UPDATE wedstrijden SET afgelast = 1, afgelast_bron = 'agenda'
                    WHERE team = ? AND datum = ? AND omschrijving = ?
-                         AND afgelast = 0 AND afgelast_bron IS NOT 'handmatig'""",
-                (team, wedstrijd["datum"], wedstrijd["omschrijving"]),
+                         AND (afgelast = 0 OR afgelast_bron = 'weg') AND afgelast_bron IS NOT 'handmatig'""",
+                (team, *sleutel),
             )
-        else:
-            conn.execute(
-                """UPDATE wedstrijden SET afgelast = 0, afgelast_bron = NULL
-                   WHERE team = ? AND datum = ? AND omschrijving = ?
-                         AND afgelast = 1 AND afgelast_bron = 'agenda'""",
-                (team, wedstrijd["datum"], wedstrijd["omschrijving"]),
-            )
+        elif conn.execute(
+            """UPDATE wedstrijden SET afgelast = 0, afgelast_bron = NULL
+               WHERE team = ? AND datum = ? AND omschrijving = ?
+                     AND afgelast = 1 AND afgelast_bron IN ('agenda', 'weg')""",
+            (team, *sleutel),
+        ).rowcount:
+            terug.add(sleutel)
+    return terug
 
 
 def _markeer_verdwenen_wedstrijden(conn, team, wedstrijden, dagen_vooruit=14, vandaag=None):
-    """Een wedstrijd van de komende dagen die nog in de database staat maar niet
-    meer in de feed van dit team (afgelast en uit de agenda gehaald, of verzet
-    naar een andere datum), gaat als afgelast door. Alleen als de feed zelf
-    nog wedstrijden op of na die datum bevat: een feed die opeens leeg of
-    afgekapt is mag niet voor een stapel valse afgelastingen zorgen."""
+    """Een komende wedstrijd die nog in de database staat maar niet meer in de agenda van dit team: eruit gehaald, verzet
+    naar een andere dag, of de tegenstander is uit de poule gestapt. In de komende twee weken gaat hij als afgelast door
+    ('agenda'): dat hij niet doorgaat, moet je dan zien. Verder weg verdwijnt hij van de site ('weg', 2.37.2): hij staat in
+    geen enkele lijst meer en telt nergens mee, ook later niet. De rij blijft wel bestaan, met wat iemand erbij had
+    aangevinkt, zodat alles er weer staat als de agenda hem terugzet (_werk_afgelasting_bij).
+
+    Een agenda die opeens leeg of afgekapt is, mag niet voor een stapel valse afgelastingen zorgen. Wat na de laatste
+    wedstrijd in de agenda komt, blijft daarom staan. Alleen verder weg, en als het om één speeldag gaat, verdwijnt het toch:
+    dan is de laatste wedstrijd van het seizoen eruit. En er verdwijnt niets als dat meer wedstrijden zijn dan de agenda er
+    zelf nog heeft. Geeft terug wat er van de site verdwenen is."""
     if not wedstrijden:
-        return
+        return []
     vandaag = vandaag or datetime.now(ZoneInfo("Europe/Amsterdam")).date()
-    grens = vandaag.fromordinal(vandaag.toordinal() + dagen_vooruit).isoformat()
+    grens = (vandaag + timedelta(days=dagen_vooruit)).isoformat()
     in_feed = {(w["datum"], w["omschrijving"]) for w in wedstrijden}
     laatste_in_feed = max(w["datum"] for w in wedstrijden)
-    for rij in conn.execute(
-        """SELECT id, datum, omschrijving FROM wedstrijden
-           WHERE team = ? AND afgelast = 0 AND afgelast_bron IS NOT 'handmatig' AND handmatig = 0
-                 AND datum >= ? AND datum <= ?""",
-        (team, vandaag.isoformat(), grens),
-    ).fetchall():
-        if (rij["datum"], rij["omschrijving"]) not in in_feed and laatste_in_feed >= rij["datum"]:
-            conn.execute(
-                "UPDATE wedstrijden SET afgelast = 1, afgelast_bron = 'agenda' WHERE id = ?", (rij["id"],)
-            )
+    verdwenen = [
+        rij
+        for rij in conn.execute(
+            """SELECT id, team, datum, omschrijving, afgelast FROM wedstrijden
+               WHERE team = ? AND handmatig = 0 AND datum >= ?
+                     AND COALESCE(afgelast_bron, '') NOT IN ('handmatig', 'weg')""",
+            (team, vandaag.isoformat()),
+        ).fetchall()
+        if (rij["datum"], rij["omschrijving"]) not in in_feed
+    ]
+    afgelast = [r for r in verdwenen if r["datum"] <= min(grens, laatste_in_feed) and not r["afgelast"]]
+
+    speeldagen_erna = {r["datum"] for r in verdwenen if r["datum"] > laatste_in_feed and not r["afgelast"]}
+    weg = [r for r in verdwenen if r["datum"] > grens and (r["datum"] <= laatste_in_feed or len(speeldagen_erna) <= 1)]
+    if len(weg) > sum(datum >= vandaag.isoformat() for datum, _ in in_feed):
+        weg = []
+
+    for bron, rijen in (("agenda", afgelast), ("weg", weg)):
+        conn.executemany("UPDATE wedstrijden SET afgelast = 1, afgelast_bron = ? WHERE id = ?", [(bron, r["id"]) for r in rijen])
+    return weg
 
 
 def _tabel_bestaat(conn, naam):
@@ -270,35 +290,42 @@ def _zet_vinkjes_op_echte(conn, team, vinkjes):
 
 def _verhuis_vinkjes(conn, team, wedstrijden, nieuw, vandaag=None):
     """Verzet de agenda een wedstrijd naar een andere dag, dan wordt dat een nieuwe rij (de datum hoort bij de sleutel)
-    en blijft de oude staan, tot hij als afgelast doorgaat. Wat iemand bij de oude had aangevinkt (wedstrijd_agenda.py),
-    geldt daarna voor de nieuwe: zo schuift de afspraak in zijn agenda mee. Alleen als het zeker is: de oude gaat volgens
-    de agenda niet (meer) door, terwijl de agenda die dag nog wel beslaat, en dezelfde wedstrijd (team, omschrijving, en
-    thuis of uit) is bij deze verversing precies één keer op een andere dag binnengekomen, vanaf vandaag. nieuw: de (datum,
-    omschrijving) die bij deze verversing voor het eerst binnenkwamen. Speelt een team twee keer thuis tegen dezelfde club
-    (competitie en beker), dan gaat het vinkje dus niet naar de wedstrijd die er al stond als de andere zonder nieuwe
-    datum uit de agenda verdwijnt."""
+    en gaat de oude als afgelast door of verdwijnt hij (_markeer_verdwenen_wedstrijden). Wat iemand bij de oude had
+    aangevinkt (wedstrijd_agenda.py), geldt daarna voor de nieuwe: zo schuift de afspraak in zijn agenda mee. Alleen als het
+    zeker is: de oude gaat volgens de agenda niet (meer) door, terwijl de agenda die dag nog wel beslaat, en dezelfde
+    wedstrijd (team, omschrijving, en thuis of uit) is bij deze verversing precies één keer op een andere dag binnengekomen,
+    vanaf vandaag. nieuw: de (datum, omschrijving) die bij deze verversing voor het eerst binnenkwamen of weer doorgaan.
+    Speelt een team twee keer thuis tegen dezelfde club (competitie en beker), dan gaat het vinkje dus niet naar de
+    wedstrijd die er al stond als de andere zonder nieuwe datum uit de agenda verdwijnt.
+
+    Krijgt het team op dezelfde dag een andere tegenstander (of schrijft de agenda de naam opeens anders), dan gaat het
+    vinkje naar die wedstrijd: je staat die middag nog steeds achter de bar."""
     if not wedstrijden or not nieuw or not _tabel_bestaat(conn, "wedstrijd_aanwezig"):
         return
     vandaag = (vandaag or datetime.now(ZoneInfo("Europe/Amsterdam")).date()).isoformat()
     doorgaand = {(w["datum"], w["omschrijving"]) for w in wedstrijden if not w["afgelast"]}
     laatste_in_feed = max(w["datum"] for w in wedstrijden)
     for rij in conn.execute(
-        """SELECT DISTINCT w.id, w.datum, w.omschrijving, w.thuis FROM wedstrijden w
+        """SELECT DISTINCT w.id, w.datum, w.omschrijving, w.thuis, w.afgelast, w.afgelast_bron FROM wedstrijden w
            JOIN wedstrijd_aanwezig a ON a.wedstrijd_id = w.id WHERE w.team = ? AND w.handmatig = 0 AND w.datum >= ?""",
         (team, vandaag),
     ).fetchall():
-        if (rij["datum"], rij["omschrijving"]) in doorgaand or rij["datum"] > laatste_in_feed:
+        valt_buiten_de_agenda = rij["datum"] > laatste_in_feed and rij["afgelast_bron"] != "weg"
+        if (rij["datum"], rij["omschrijving"]) in doorgaand or valt_buiten_de_agenda:
             continue
-        andere_dagen = {
-            w["datum"] for w in wedstrijden
-            if w["omschrijving"] == rij["omschrijving"] and w["datum"] != rij["datum"] and w["datum"] >= vandaag
-            and w["thuis"] == bool(rij["thuis"]) and not w["afgelast"] and (w["datum"], w["omschrijving"]) in nieuw
+        binnengekomen = {
+            (w["datum"], w["omschrijving"]) for w in wedstrijden
+            if (w["datum"], w["omschrijving"]) in nieuw and not w["afgelast"] and w["datum"] >= vandaag
+            and w["thuis"] == bool(rij["thuis"])
         }
-        if len(andere_dagen) != 1:
+        naar = {w for w in binnengekomen if w[1] == rij["omschrijving"]}
+        if not naar and rij["afgelast"]:
+            naar = {w for w in binnengekomen if w[0] == rij["datum"]}
+        if len(naar) != 1:
             continue
         doel = conn.execute(
             "SELECT id FROM wedstrijden WHERE team = ? AND datum = ? AND omschrijving = ? AND thuis = ?",
-            (team, andere_dagen.pop(), rij["omschrijving"], rij["thuis"]),
+            (team, *naar.pop(), rij["thuis"]),
         ).fetchone()
         if doel is None:
             continue
@@ -310,7 +337,7 @@ def _verhuis_vinkjes(conn, team, wedstrijden, nieuw, vandaag=None):
         conn.execute("DELETE FROM wedstrijd_aanwezig WHERE wedstrijd_id = ?", (rij["id"],))
 
 
-def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1):
+def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1, weg=None):
     """Haalt alle ingestelde feeds op en voegt nieuwe wedstrijden toe aan de
     database -- zowel komende als al gespeelde, want gespeelde wedstrijden
     blijven bewust bewaard als geschiedenis in plaats van verwijderd te
@@ -320,7 +347,9 @@ def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1):
     teamnaam per feed bij zodra die bekend is. Geeft het aantal nieuw
     toegevoegde wedstrijden terug, of None als er geen feeds zijn
     ingesteld. Geef je een lijst mee als 'mislukt', dan komt daar per feed
-    die niet lukte {"feed", "team", "fout"} in (voor de systeemstatus).
+    die niet lukte {"feed", "team", "fout"} in (voor de systeemstatus), en
+    als 'weg' de wedstrijden die van de site verdwenen omdat de agenda ze
+    niet meer heeft (zie _markeer_verdwenen_wedstrijden).
     pogingen: hoe vaak een feed met een netwerkfout geprobeerd wordt (zie
     TAAK_POGINGEN). Eerst wordt alles opgehaald en pas daarna geschreven:
     zo blijft de database niet bezet terwijl er gewacht wordt."""
@@ -349,11 +378,14 @@ def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1):
         opgehaald.append((feed, team, wedstrijden))
 
     _zorg_voor_kolommen(conn)
-    aantal = 0
+    per_team = {}  # twee links van hetzelfde team zijn samen één agenda: wat in de ene niet staat, is daarmee nog niet weg
     for feed, team, wedstrijden in opgehaald:
         conn.execute("UPDATE agenda_feeds SET team = ? WHERE id = ?", (team, feed["id"]))
+        per_team.setdefault(team, []).extend(wedstrijden)
+    aantal, verdwenen = 0, []
+    for team, wedstrijden in per_team.items():
         vinkjes = _vervang_handmatige_wedstrijden(conn, team, wedstrijden)
-        nieuw = set()  # wat bij deze verversing voor het eerst binnenkomt (zie _verhuis_vinkjes)
+        nieuw = set()  # wat bij deze verversing voor het eerst binnenkomt of weer doorgaat (zie _verhuis_vinkjes)
         for wedstrijd in wedstrijden:
             cursor = conn.execute(
                 """INSERT OR IGNORE INTO wedstrijden (team, datum, omschrijving, thuis, tijd, afgelast, afgelast_bron)
@@ -400,13 +432,15 @@ def ververs_wedstrijden(db_pad=None, mislukt=None, pogingen=1):
                 )
 
         _zet_vinkjes_op_echte(conn, team, vinkjes)
-        _werk_afgelasting_bij(conn, team, wedstrijden)
-        _markeer_verdwenen_wedstrijden(conn, team, wedstrijden)
+        nieuw |= _werk_afgelasting_bij(conn, team, wedstrijden)
+        verdwenen += _markeer_verdwenen_wedstrijden(conn, team, wedstrijden)
         _verhuis_vinkjes(conn, team, wedstrijden, nieuw)
 
     conn.commit()
     conn.close()
-    print(f"[agenda] {aantal} nieuwe wedstrijden toegevoegd")
+    print(f"[agenda] {aantal} nieuwe wedstrijden toegevoegd, {len(verdwenen)} niet meer in de agenda")
+    if weg is not None:
+        weg += [{"team": r["team"], "datum": r["datum"], "omschrijving": r["omschrijving"]} for r in verdwenen]
     return aantal
 
 
@@ -415,9 +449,9 @@ def dagelijkse_taak(db_pad=None):
     (taakstatus.py), met de teams waarvan de agenda-link niet lukte."""
     import taakstatus
 
-    mislukt = []
+    mislukt, weg = [], []
     try:
-        aantal = ververs_wedstrijden(db_pad, mislukt=mislukt, pogingen=TAAK_POGINGEN)
+        aantal = ververs_wedstrijden(db_pad, mislukt=mislukt, pogingen=TAAK_POGINGEN, weg=weg)
     except Exception as fout:
         taakstatus.registreer("agenda", False, f"Verversen gecrasht: {fout}", db_pad=db_pad)
         raise
@@ -427,7 +461,8 @@ def dagelijkse_taak(db_pad=None):
     elif aantal is None:
         taakstatus.registreer("agenda", True, "Geen agenda-links ingesteld, niets te doen", db_pad=db_pad)
     else:
-        taakstatus.registreer("agenda", True, f"{aantal} nieuwe wedstrijden", db_pad=db_pad)
+        niet_meer = f", {len(weg)} niet meer op voetbal.nl" if weg else ""
+        taakstatus.registreer("agenda", True, f"{aantal} nieuwe wedstrijden{niet_meer}", db_pad=db_pad)
     return aantal
 
 

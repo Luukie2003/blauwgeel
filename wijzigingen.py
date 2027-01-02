@@ -6,8 +6,16 @@ WIJZIGINGEN een item toevoegen (zie CLAUDE.md)."""
 # Handmatig bijgehouden versie-overzicht voor de Help-pagina. Geen
 # geautomatiseerd systeem (geen releases/tags) -- gewoon een leesbaar logje
 # van wat er is toegevoegd, bijgewerkt bij noemenswaardige wijzigingen.
-HUIDIGE_VERSIE = "2.37.1"
+HUIDIGE_VERSIE = "2.37.2"
 WIJZIGINGEN = [
+    {
+        "versie": "2.37.2",
+        "datum": "2 januari 2027",
+        "punten": [
+            "Een wedstrijd die niet meer op voetbal.nl staat, verdwijnt nu ook van de Agenda, uit de prognose en uit de agenda op je telefoon, voor het hele seizoen. Eerder keek de site maar twee weken vooruit, waardoor een wedstrijd tegen een club die uit de poule was gestapt gewoon bleef staan. Valt een wedstrijd binnen twee weken weg, dan zie je hem nog wel, als afgelast.",
+            "Zet voetbal.nl een wedstrijd terug, dan staat hij er weer, met je bardienst. Krijgt een team die dag een andere tegenstander, dan gaat je bardienst daarheen.",
+        ],
+    },
     {
         "versie": "2.37.1",
         "datum": "1 januari 2027",
@@ -1841,13 +1849,13 @@ MODULES = [
      "inhoud": "Inloggen, rollen en rechten per sectie, tablet-code, blokkeren en overal uitloggen"},
     {"naam": "Back-ups & beheer", "versie": "1.11.2", "sinds": "0.2.0", "laatst": "2.37.0",
      "inhoud": "Dagelijkse back-up en herstelcontrole, logboek, opslag, gebruiksstatistieken, privacy"},
-    {"naam": "Overzicht & prikbord", "versie": "1.20.1", "sinds": "0.2.0", "laatst": "2.37.0",
+    {"naam": "Overzicht & prikbord", "versie": "1.20.2", "sinds": "0.2.0", "laatst": "2.37.2",
      "inhoud": "Dashboard, 'Wat moet er nu?', de agenda (een kalender per maand met de thuis- en uitwedstrijden, alle evenementen en voor wie ze zijn, wat je wanneer moet bestellen en doen, en de plek voor open en dicht en de verkoopdagen), prikbord (ook met foto's), zoekbalk en de tips-pagina"},
     {"naam": "Taken", "versie": "0.4.0", "sinds": "1.43.0", "laatst": "2.30.0",
      "inhoud": "Eigen taken voor mensen bij 'Wat moet er nu?': terugkerend, met checklists, en de vraag 'Taak afgerond?' na het opslaan, ook de taken voor een feest"},
     {"naam": "Feesten", "versie": "0.3.0", "sinds": "2.30.0", "laatst": "2.35.0",
      "inhoud": "Een feest klaarzetten met voor wie en voor hoeveel mensen, het affiche op de tv, dia's, acties, bardienst, taken en de bestelling, een eerder feest nog een keer doen, en achteraf hoe het ging, ook per persoon"},
-    {"naam": "Wedstrijdagenda", "versie": "0.3.1", "sinds": "2.32.0", "laatst": "2.37.1",
+    {"naam": "Wedstrijdagenda", "versie": "0.3.2", "sinds": "2.32.0", "laatst": "2.37.2",
      "inhoud": "Agenda koppelen: met je eigen link in je telefoonagenda de thuis- en uitwedstrijden van de teams die je volgt, losse wedstrijden, de feesten en andere evenementen, en je bardienst met van hoe laat tot hoe laat; alles schuift mee als er iets verzet of afgelast wordt"},
     {"naam": "Techniek & beveiliging", "versie": "1.10.5", "sinds": "1.1.0", "laatst": "2.31.0",
      "inhoud": "Geautomatiseerde tests, beveiligingsheaders, de noodstop, bereikbaarheidscontrole, systeemstatus, snelheid"},

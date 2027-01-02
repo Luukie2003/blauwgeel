@@ -96,7 +96,8 @@ def bereken_wedstrijd_geschiedenis(db, limiet=25, inclusief_afgelast=False):
             "handmatig": w["handmatig"],
         }
         for w in db.execute(
-            f"""SELECT * FROM wedstrijden WHERE datum < ? {"" if inclusief_afgelast else "AND afgelast = 0"}
+            f"""SELECT * FROM wedstrijden
+                WHERE datum < ? AND {"afgelast_bron IS NOT 'weg'" if inclusief_afgelast else "afgelast = 0"}
                 ORDER BY datum DESC, team LIMIT ?""",
             (vandaag_amsterdam().isoformat(), limiet),
         ).fetchall()
@@ -116,7 +117,7 @@ def agenda_teams(db):
 def voeg_thuiswedstrijd_toe(db, datum, tijd="", team="", omschrijving=""):
     """Zet zelf een thuiswedstrijd in de lijst, voor als de teamagenda 'm (nog) niet heeft. Geeft een foutmelding
     terug, of None als het gelukt is. Zie agenda.py: komt de wedstrijd later in de agenda van hetzelfde team, dan
-    vervangt die deze."""
+    vervangt die deze. Is hij juist uit die agenda verdwenen ('weg'), dan staat hij nergens en mag je hem zelf terugzetten."""
     try:
         dag = date.fromisoformat((datum or "").strip())
     except ValueError:
@@ -129,13 +130,16 @@ def voeg_thuiswedstrijd_toe(db, datum, tijd="", team="", omschrijving=""):
         "Thuiswedstrijd" if team == OVERIG_TEAM else f"{team} thuis"
     )
     bestaat = db.execute(
-        "SELECT 1 FROM wedstrijden WHERE team = ? AND datum = ? AND omschrijving = ?", (team, dag.isoformat(), omschrijving)
+        "SELECT 1 FROM wedstrijden WHERE team = ? AND datum = ? AND omschrijving = ? AND afgelast_bron IS NOT 'weg'",
+        (team, dag.isoformat(), omschrijving),
     ).fetchone()
     if bestaat:
         return f"'{omschrijving}' staat op {dag.strftime('%d-%m-%Y')} al in de lijst."
     db.execute(
         """INSERT INTO wedstrijden (team, datum, omschrijving, thuis, tijd, afgelast, afgelast_bron, handmatig)
-           VALUES (?, ?, ?, 1, ?, 0, 'handmatig', 1)""",
+           VALUES (?, ?, ?, 1, ?, 0, 'handmatig', 1)
+           ON CONFLICT (team, datum, omschrijving) DO UPDATE SET thuis = 1, tijd = excluded.tijd, locatie = NULL,
+               afgelast = 0, afgelast_bron = 'handmatig', handmatig = 1""",
         (team, dag.isoformat(), omschrijving, tijd or None),
     )
     db.commit()
@@ -167,7 +171,7 @@ def bereken_komende_thuiswedstrijden(db, dagen=14, inclusief_afgelast=False):
     rijen = db.execute(
         f"""SELECT id, datum, tijd, team, omschrijving, afgelast, handmatig FROM wedstrijden
            WHERE thuis = 1 AND datum >= ? AND datum <= ?
-           {"" if inclusief_afgelast else "AND afgelast = 0"}
+           AND {"afgelast_bron IS NOT 'weg'" if inclusief_afgelast else "afgelast = 0"}
            ORDER BY datum, team""",
         (vandaag, grens),
     ).fetchall()

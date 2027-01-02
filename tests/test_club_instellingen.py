@@ -40,7 +40,7 @@ def test_verversen_gebruikt_agenda_module(ingelogde_client, db, monkeypatch):
     functie als de geplande dagelijkse taak), niet zijn eigen logica."""
     aangeroepen_met = {}
 
-    def nep_ververs(db_pad=None, vandaag=None):
+    def nep_ververs(db_pad=None, weg=None):
         aangeroepen_met["db_pad"] = db_pad
         return 7
 

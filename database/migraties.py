@@ -225,6 +225,10 @@ KOLOM_MIGRATIES = [
     # kassa-herinnering. afgelast_bron zegt wie dat bepaalde: 'agenda' (de feed
     # meldt het, zie agenda.py) of 'handmatig' (iemand heeft het zelf gezet, ook
     # "toch spelen"); een handmatige keuze overschrijft de synchronisatie nooit.
+    # 'weg' (2.37.2): stond meer dan twee weken vooruit niet meer in de feed, zoals
+    # bij een club die uit de poule stapt. Zo'n wedstrijd staat ook niet meer als
+    # afgelast in een lijst: wie de afgelaste wél laat zien, vraagt dus om
+    # afgelast_bron IS NOT 'weg'.
     ("wedstrijden", "afgelast", "INTEGER NOT NULL DEFAULT 0"),
     ("wedstrijden", "afgelast_bron", "TEXT"),
     # handmatig = 1: zelf toegevoegd op de Wedstrijden-pagina, omdat de teamagenda 'm (nog) niet heeft. Zo'n wedstrijd

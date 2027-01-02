@@ -263,9 +263,9 @@ def zoek_alles(db, term, rol, secties, nav_items, limiet):
         "Wedstrijden",
         db.execute(
             """SELECT team, datum, omschrijving, thuis, afgelast FROM wedstrijden
-               WHERE team LIKE :p ESCAPE '\\' OR omschrijving LIKE :p ESCAPE '\\'"""
+               WHERE afgelast_bron IS NOT 'weg' AND (team LIKE :p ESCAPE '\\' OR omschrijving LIKE :p ESCAPE '\\'"""
             + (" OR datum LIKE :d" if datum else "")
-            + " ORDER BY datum DESC LIMIT :max",
+            + ") ORDER BY datum DESC LIMIT :max",
             {"p": patroon, "d": datum, "max": limiet + 1},
         ).fetchall(),
         lambda r: {

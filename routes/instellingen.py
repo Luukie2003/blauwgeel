@@ -75,7 +75,7 @@ def register_routes(app):
         db = get_db()
         feeds = db.execute("SELECT * FROM agenda_feeds ORDER BY id").fetchall()
         aantal_wedstrijden = db.execute(
-            "SELECT COUNT(*) AS n FROM wedstrijden WHERE datum >= ?", (date.today().isoformat(),)
+            "SELECT COUNT(*) AS n FROM wedstrijden WHERE datum >= ? AND afgelast_bron IS NOT 'weg'", (date.today().isoformat(),)
         ).fetchone()["n"]
         return render_template(
             "club_instellingen.html",
@@ -111,11 +111,13 @@ def register_routes(app):
 
     @app.route("/club-instellingen/verversen", methods=["POST"])
     def club_agenda_verversen():
-        aantal = agenda.ververs_wedstrijden(db_pad=current_app.config["DATABASE"])
+        weg = []
+        aantal = agenda.ververs_wedstrijden(db_pad=current_app.config["DATABASE"], weg=weg)
         if aantal is None:
             flash("Geen agenda-links ingesteld om te verversen.", "error")
         else:
-            flash(f"Agenda's ververst: {aantal} nieuwe wedstrijden toegevoegd.", "success")
+            niet_meer = f", en {len(weg)} weggehaald die niet meer op voetbal.nl staa{'t' if len(weg) == 1 else 'n'}" if weg else ""
+            flash(f"Agenda's ververst: {aantal} nieuwe wedstrijden toegevoegd{niet_meer}.", "success")
         return redirect(url_for("club_instellingen"))
 
     @app.route("/club-instellingen/controleren", methods=["POST"])

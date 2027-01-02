@@ -65,7 +65,8 @@ def bouw_dagen(db, vandaag, van, tot, doen=None):
         {**dict(w), "kort": team_kort(w)}
         for w in db.execute(
             """SELECT id, datum, tijd, team, omschrijving, afgelast, handmatig FROM wedstrijden
-               WHERE thuis = 1 AND datum >= ? AND datum <= ? ORDER BY datum, COALESCE(tijd, ''), team""",
+               WHERE thuis = 1 AND afgelast_bron IS NOT 'weg' AND datum >= ? AND datum <= ?
+               ORDER BY datum, COALESCE(tijd, ''), team""",
             (van_iso, tot_iso),
         ).fetchall()
     ])
